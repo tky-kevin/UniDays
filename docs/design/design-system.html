@@ -25,7 +25,7 @@
   .type-row:last-child { border-bottom: 0; }
   .type-row .tag { min-width: 132px; color: var(--muted); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
   .space-demo { display: flex; align-items: flex-end; gap: var(--space-3); }
-  .space-demo div { background: var(--teal-tint); border: 1px solid #a2cbc0; border-radius: var(--radius-tag); width: 28px; }
+  .space-demo div { background: var(--teal-tint); border: 1px solid #b9c8dc; border-radius: var(--radius-tag); width: 28px; }
   .space-demo span { display: block; font-size: var(--fs-xs); color: var(--muted); text-align: center; }
   table.ds { min-width: 0; font-size: var(--fs-sm); }
   .ds-note { font-size: var(--fs-xs); color: var(--muted); margin-top: var(--space-2); }
@@ -37,8 +37,8 @@
 <header class="app-header">
   <div class="page-width header-content">
     <div class="brand">
-      <span class="brand-mark" aria-hidden="true">
-        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h6l3 2 3-2h6v15h-6l-3 2-3-2H3Z"/><path d="M12 6v15"/></svg>
+      <span class="brand-mark" aria-hidden="true" style="background:#fff;border:1px solid var(--line);padding:2px">
+        <img src="../../public/icon-zh.png" alt="" width="26" height="26" style="object-fit:contain" />
       </span>
       <div><h1>NTOUER <span>Academic Planner</span></h1><p>設計系統預覽 · Iteration 2</p></div>
     </div>
@@ -63,24 +63,24 @@
 
     <h3 style="font-size:var(--fs-h3);margin-bottom:var(--space-3)">文字與結構</h3>
     <div class="ds-grid ds-swatches">
-      <div class="swatch"><div class="chipwrap"><div class="chip" style="background-color:var(--ink)"></div></div><div class="meta"><code>--ink</code>#12343d<span class="ratio">13.26 標題／數字</span></div></div>
+      <div class="swatch"><div class="chipwrap"><div class="chip" style="background-color:var(--ink)"></div></div><div class="meta"><code>--ink</code>#23282d<span class="ratio">13.26 標題／數字</span></div></div>
       <div class="swatch"><div class="chipwrap"><div class="chip" style="background-color:var(--fg)"></div></div><div class="meta"><code>--fg</code>#243b43<span class="ratio">10.85 內文</span></div></div>
       <div class="swatch"><div class="chipwrap"><div class="chip" style="background-color:var(--muted)"></div></div><div class="meta"><code>--muted</code>#5c7077<span class="ratio">5.20 次要文字</span></div></div>
       <div class="swatch"><div class="chipwrap"><div class="chip" style="background-color:var(--line)"></div></div><div class="meta"><code>--line</code>#d9e2e5<span class="ratio">1.32 邊框（裝飾）</span></div></div>
       <div class="swatch"><div class="chipwrap"><div class="chip" style="background-color:var(--line-subtle)"></div></div><div class="meta"><code>--line-subtle</code>#e8eef0<span class="ratio">表格分隔線</span></div></div>
-      <div class="swatch"><div class="chipwrap"><div class="chip" style="background-color:var(--bg)"></div></div><div class="meta"><code>--bg</code>#f3f6f7<span class="ratio">頁面底色</span></div></div>
+      <div class="swatch"><div class="chipwrap"><div class="chip" style="background-color:var(--bg)"></div></div><div class="meta"><code>--bg</code>#ffffff<span class="ratio">頁面底色</span></div></div>
       <div class="swatch"><div class="chipwrap"><div class="chip" style="background-color:var(--surface)"></div></div><div class="meta"><code>--surface</code>#ffffff<span class="ratio">卡片底</span></div></div>
       <div class="swatch"><div class="chipwrap"><div class="chip" style="background-color:var(--surface-alt)"></div></div><div class="meta"><code>--surface-alt</code>#f6f8f9<span class="ratio">表頭底</span></div></div>
     </div>
 
     <h3 style="font-size:var(--fs-h3);margin:var(--space-6) 0 var(--space-3)">主色與互動</h3>
     <div class="ds-grid ds-swatches">
-      <div class="swatch"><div class="chipwrap"><div class="chip" style="background-color:var(--teal)"></div></div><div class="meta"><code>--teal</code>#086d65<span class="ratio">6.20 主要動作</span></div></div>
+      <div class="swatch"><div class="chipwrap"><div class="chip" style="background-color:var(--teal)"></div></div><div class="meta"><code>--teal</code>#4a6fa5<span class="ratio">6.20 主要動作</span></div></div>
       <div class="swatch"><div class="chipwrap"><div class="chip" style="background-color:var(--teal-hover)"></div></div><div class="meta"><code>--teal-hover</code>#04554e<span class="ratio">8.70 白字 on hover</span></div></div>
       <div class="swatch"><div class="chipwrap"><div class="chip" style="background-color:var(--teal-active)"></div></div><div class="meta"><code>--teal-active</code>#03473f<span class="ratio">按下態</span></div></div>
       <div class="swatch"><div class="chipwrap"><div class="chip" style="background-color:var(--teal-tint)"></div></div><div class="meta"><code>--teal-tint</code>#e9f4f1<span class="ratio">5.52 teal on tint</span></div></div>
       <div class="swatch"><div class="chipwrap"><div class="chip" style="background-color:var(--focus)"></div></div><div class="meta"><code>--focus</code>#167e98<span class="ratio">4.70 焦點環</span></div></div>
-      <div class="swatch"><div class="chipwrap"><div class="chip" style="background-color:var(--warning)"></div></div><div class="meta"><code>--warning</code>#915317<span class="ratio">5.59 未達標</span></div></div>
+      <div class="swatch"><div class="chipwrap"><div class="chip" style="background-color:var(--warning)"></div></div><div class="meta"><code>--warning</code>#8a6a2f<span class="ratio">5.59 未達標</span></div></div>
       <div class="swatch"><div class="chipwrap"><div class="chip" style="background-color:var(--warning-tint)"></div></div><div class="meta"><code>--warning-tint</code>#fff4e4<span class="ratio">警示底</span></div></div>
       <div class="swatch"><div class="chipwrap"><div class="chip" style="background-color:var(--step-border)"></div></div><div class="meta"><code>--step-border</code>#78898f<span class="ratio">3.64 步驟圓圈</span></div></div>
     </div>
@@ -101,8 +101,8 @@
     <h2 id="c-type">2. 字體</h2>
     <p class="lead">字級收斂為 4 級（原本 20 多個介於 .6–.875rem 的值）。數字一律用等寬（tabular-nums），缺額並排時才看得出大小關係。</p>
     <div class="panel">
-      <div class="type-row"><span class="tag">--fs-display · 2.3rem</span><strong style="font-size:var(--fs-display);font-weight:var(--weight-bold);letter-spacing:-.03em;font-variant-numeric:tabular-nums;color:var(--ink);line-height:1.2">135</strong></div>
-      <div class="type-row"><span class="tag">--fs-h1 · 1.65rem</span><span style="font-size:var(--fs-h1);font-weight:var(--weight-bold);letter-spacing:-.025em;color:var(--ink)">畢業進度</span></div>
+      <div class="type-row"><span class="tag">--fs-display · 2.125rem</span><strong style="font-size:var(--fs-display);font-weight:var(--weight-bold);letter-spacing:-.03em;font-variant-numeric:tabular-nums;color:var(--ink);line-height:1.2">135</strong></div>
+      <div class="type-row"><span class="tag">--fs-h1 · 1.625rem</span><span style="font-size:var(--fs-h1);font-weight:var(--weight-bold);letter-spacing:-.025em;color:var(--ink)">畢業進度</span></div>
       <div class="type-row"><span class="tag">--fs-h2 · 1.35rem</span><span style="font-size:var(--fs-h2);font-weight:var(--weight-bold);letter-spacing:-.025em;color:var(--ink)">NTOUER Academic Planner</span></div>
       <div class="type-row"><span class="tag">--fs-h3 · 1rem</span><span style="font-size:var(--fs-h3);font-weight:var(--weight-bold);color:var(--ink)">已載入修課紀錄</span></div>
       <div class="type-row"><span class="tag">--fs-body · .875rem</span><span style="font-size:var(--fs-body)">系內選修至少 46 學分，核心選修 12 學分需為白名單課程。</span></div>
@@ -130,9 +130,9 @@
         <div style="height:48px"><span>12</span></div>
       </div>
       <div class="row" style="margin-top:var(--space-6)">
-        <div style="width:96px;height:56px;background:var(--surface-alt);border:var(--border);border-radius:var(--radius-surface);display:grid;place-items:center;font-size:var(--fs-xs);color:var(--muted)">12px 面板</div>
+        <div style="width:96px;height:56px;background:var(--surface-alt);border:var(--border);border-radius:var(--radius-surface);display:grid;place-items:center;font-size:var(--fs-xs);color:var(--muted)">4px 面板</div>
         <div style="width:96px;height:56px;background:var(--surface-alt);border:var(--border);border-radius:var(--radius-block);display:grid;place-items:center;font-size:var(--fs-xs);color:var(--muted)">8px 區塊</div>
-        <div style="width:96px;height:56px;background:var(--surface-alt);border:var(--border);border-radius:var(--radius-control);display:grid;place-items:center;font-size:var(--fs-xs);color:var(--muted)">7px 控制項</div>
+        <div style="width:96px;height:56px;background:var(--surface-alt);border:var(--border);border-radius:var(--radius-control);display:grid;place-items:center;font-size:var(--fs-xs);color:var(--muted)">3px 控制項</div>
         <div style="width:96px;height:56px;background:var(--surface-alt);border:var(--border);border-radius:var(--radius-tag);display:grid;place-items:center;font-size:var(--fs-xs);color:var(--muted)">4px 標籤</div>
       </div>
     </div>
