@@ -972,6 +972,39 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 
+  /api/me/plan/export:
+    get:
+      tags: [student]
+      operationId: exportPlan
+      summary: 匯出本人修課計畫（擴充與剪貼簿共用，S1 僅凍結契約，實作見 S4）
+      description: |
+        S1 契約凍結：回傳 `plan-export v1` JSON，App 與瀏覽器擴充共用同一形狀。
+        欄位凍結後 UI 重寫與擴充不得再改形狀，只准加可選欄位。
+      parameters:
+        - in: query
+          name: term
+          schema: { type: string, pattern: '^[0-9]{3}-[1-4]$' }
+          description: 省略時取最新學期
+      responses:
+        '200':
+          description: 計畫匯出內容
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanExportResponse'
+        '400':
+          description: 學期格式不合法
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 請先登入
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
 components:
   securitySchemes:
     sessionCookie:
@@ -1828,3 +1861,35 @@ components:
             properties:
               courseCode: { type: string, minLength: 1, maxLength: 40 }
               sectionId: { type: string, maxLength: 20 }
+
+    PlanExportItem:
+      type: object
+      required: [courseCode, sectionId, order]
+      properties:
+        courseCode: { type: string, minLength: 1, maxLength: 40 }
+        sectionId: { type: string, maxLength: 20 }
+        order: { type: integer, minimum: 0 }
+        backupFor: { type: [string, 'null'] }
+
+    PlanExportData:
+      type: object
+      description: plan-export v1，App 與擴充共用，fill-only，失敗停手
+      required: [format, term, items, exportedAt]
+      properties:
+        format: { type: string, const: plan-export-v1 }
+        term: { type: string, pattern: '^[0-9]{3}-[1-4]$' }
+        items:
+          type: array
+          maxItems: 30
+          items:
+            $ref: '#/components/schemas/PlanExportItem'
+        exportedAt: { type: string, format: date-time }
+
+    PlanExportResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          $ref: '#/components/schemas/PlanExportData'
+        meta:
+          $ref: '#/components/schemas/Meta'
