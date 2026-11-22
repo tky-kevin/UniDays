@@ -50,7 +50,7 @@
     "pools": [
       { "poolId": "ce", "name": "共同教育", "min": 28, "selectors": ["category:CE"] },
       { "poolId": "req", "name": "系訂必修", "min": 50, "selectors": ["category:REQ"] },
-      { "poolId": "inner", "name": "系內選修", "min": 46, "selectors": ["owner:own", "tag:program"] },
+      { "poolId": "inner", "name": "系內選修", "min": 46, "selectors": ["tag:inner"] },
       { "poolId": "outside", "name": "外系選修", "selectors": ["owner:other"] }
     ],
     "caps": [

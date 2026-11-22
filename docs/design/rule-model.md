@@ -74,13 +74,15 @@
   "totalMin": 135,
   "precedence": ["ce", "req", "inner", "outside"],   // 同課符合多池時的歸屬順序
   "pools": [
-    { "poolId": "inner", "min": 46, "selectors": ["owner:own", "tag:program"] }
+    { "poolId": "inner", "min": 46, "selectors": ["tag:inner"] }
   ],
   "caps": [
     { "capId": "CAP-COLLEGE", "selectors": ["tag:collegeNonProgram"], "max": 6, "clauseId": "C03" }
   ]
 }
 ```
+
+池的 `selectors` 之間是 OR；`inner` 只收已確認為系內選修的紀錄（分類器標 `inner`）。不要用 `owner:own` 當成員條件——AIS 同步的紀錄 owner 一律是 `own`，會把未分類課程也灌進系內選修池。
 
 上限有三種語意，本模型分開表達：
 
