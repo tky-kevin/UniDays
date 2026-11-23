@@ -7,7 +7,7 @@ import path from 'node:path'
 export type CourseCategory = 'CE' | 'REQ' | 'ELE' | 'unknown'
 
 export interface ClassificationPattern {
-  kind: 'exact' | 'prefix' | 'contains' | 'regex' | 'codePrefix'
+  kind: 'exact' | 'prefix' | 'contains' | 'regex' | 'code' | 'codePrefix'
   value: string
 }
 
@@ -87,7 +87,14 @@ export function matchesCodePrefix(prefix: string, courseCode: string): boolean {
   return value !== '' && code.startsWith(value)
 }
 
+/** 完整 AIS 課號：比課名更精確，用來區分同名課程（例如微積分上／下）。 */
+export function matchesCode(code: string, courseCode: string): boolean {
+  const value = code.trim().toUpperCase()
+  return value !== '' && courseCode.trim().toUpperCase() === value
+}
+
 function matchesName(pattern: ClassificationPattern, normalizedName: string, courseCode: string): boolean {
+  if (pattern.kind === 'code') return matchesCode(pattern.value, courseCode)
   if (pattern.kind === 'codePrefix') return matchesCodePrefix(pattern.value, courseCode)
   return matches(pattern, normalizedName)
 }
@@ -165,9 +172,16 @@ export function classifyCourse(table: ClassificationTable, input: ClassifyInput)
     }
   }
 
-  // 先比課名（必修／共同教育優先），再用課號前綴（系所／體育）兜底。
+  // 完整課號最精確，先套用；同名課程（微積分上／下）才不會在 canonical 階段被合併。
   for (const rule of table.rules) {
-    if (rule.match.kind === 'codePrefix') continue
+    if (rule.match.kind !== 'code') continue
+    if (!matchesCode(rule.match.value, input.courseCode)) continue
+    return classified(rule, fallbackCode)
+  }
+
+  // 再比課名（必修／共同教育優先），最後用課號前綴（系所／體育）兜底。
+  for (const rule of table.rules) {
+    if (rule.match.kind === 'code' || rule.match.kind === 'codePrefix') continue
     if (!matchesName(rule.match, normalized, input.courseCode)) continue
     return classified(rule, fallbackCode)
   }
