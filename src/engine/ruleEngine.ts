@@ -139,6 +139,8 @@ export interface RequirementResult {
   missingCount?: number
   statusKey?: string
   children?: RequirementResult[]
+  /** 學生手動設定（student_condition_overrides）；true 時 state 不是引擎算出來的。 */
+  manual?: boolean
 }
 
 export interface EvaluationOptions {
