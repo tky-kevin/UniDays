@@ -1,6 +1,8 @@
 // 課程分類：把 AIS 修課紀錄對到規則包需要的 category（CE／REQ／ELE）與 tag。
 // 資料來源是 data/rules/113-cse-classification.json（官方檢核表與修業規定，逐條附 locator）。
 // 原則：對不上就回 unknown 並附理由；不得用課名相似度猜分類（Issue #18 的同一條規矩）。
+// S2 純度契約：classifyCourse／normalizeCourseName／parseClassificationTable 為純函式；
+// 只有 loadClassificationTable 碰檔案系統（IO 邊界），引擎與路由不得直讀 JSON。
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 
