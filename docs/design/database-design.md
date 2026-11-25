@@ -2,9 +2,11 @@
 
 Extends: system-design.md §9（資料模型的概覽版）
 
-NTOUER Academic Planner｜Iteration 2｜2026/11/16
+NTOUER Academic Planner｜Iteration 2｜2026/11/17
 
 本文件是**欄位級細節的唯一真相**：型別、`NOT NULL`、主鍵與外鍵、索引與其存在的理由、遷移順序、seed、快取與保留政策。`system-design.md` §9 只保留「有哪幾張表、各自負責什麼」的概覽並連回本文件；兩邊衝突時以本文件為準，並回頭修 §9。
+
+**I2 收尾（2026/11/17）**：修課紀錄修正、條件覆蓋與管理端版本清單沿用既有 `student_records`、`student_overrides`、`student_condition_overrides`、`rule_bundles`、`rule_versions`，**沒有新遷移**。
 
 前置決策見 [ADR-0001](adr/0001-rules-as-data-immutable-versions.md)（規則即資料、版本不可變）、[ADR-0002](adr/0002-postgresql-jsonb.md)（PostgreSQL ＋ jsonb）、[ADR-0003](adr/0003-google-oidc-identity.md)（Google OIDC、後端工作階段）、[ADR-0004](adr/0004-migration-tooling.md)（migration 工具與順序）。
 
@@ -288,10 +290,15 @@ erDiagram
 | `course_code` | `text` | 否 | — | pk 之一 |
 | `section_id` | `text` | 否 | `''` | pk 之一。未取得班別時為空字串 |
 | `sort` | `integer` | 否 | `0` | 同 term 內的排序 |
+| `course_name` | `text` | 是 | — | 加入當下的課名快照；主檔未收錄時仍可顯示 |
+| `credits` | `numeric(4,1)` | 是 | — | 加入當下的學分快照 |
+| `category` | `text` | 否 | `unknown` | 快照分類；實際檢核仍以分類器為準 |
+| `tags` | `text[]` | 否 | `'{}'` | 快照標籤 |
+| `source` | `text` | 否 | `catalog` | `catalog`／`manual`／`seed` |
 | `updated_at` | `timestamptz` | 否 | `now()` | — |
 
 - `pk (user_id, term, course_code, section_id)`、`idx (user_id, term, sort)`。
-- 理由：`section_id` 預設空字串而不是 null，是為了讓它參與主鍵（主鍵欄位不可為 null）；同一門課可能有多個班別，因此班別是鍵的一部分。
+- 理由：`section_id` 預設空字串而不是 null，是為了讓它參與主鍵（主鍵欄位不可為 null）；同一門課可能有多個班別，因此班別是鍵的一部分。`course_name`／`credits`／`category`／`tags` 是加入當下的快照，讓主檔改名或尚未匯入時仍可顯示；what-if 重算仍以 `courses` 與分類器當下資料為準。
 
 ### 3.15 `student_sync_state`（同步狀態）
 
@@ -305,6 +312,103 @@ erDiagram
 
 - `pk (user_id)`。
 - 理由：畫面要顯示「資料時間」與「上次失敗」，而「最後成功時間」不能從 `student_records.synced_at` 推——同步成功但零筆新資料時，那個值不會更新。這是 TC-12 的必要欄位。
+
+### 3.16 `courses`（課程主檔）
+
+| 欄位 | 型別 | NULL | 預設 | 說明 |
+| --- | --- | --- | --- | --- |
+| `course_code` | `text` | 否 | — | pk。AIS 課號 |
+| `course_name_zh` | `text` | 否 | — | 中文課名 |
+| `course_name_en` | `text` | 是 | — | 英文課名 |
+| `credits` | `numeric(4,1)` | 否 | `0` | 學分 |
+| `hours` | `numeric(4,1)` | 是 | — | 時數 |
+| `department` | `text` | 是 | — | 開課系所顯示名稱 |
+| `department_id` | `text` | 是 | — | fk → `departments.dept_id` |
+| `requirement_kind` | `text` | 是 | — | `required`／`elective`／`generalEducation`／`unknown` |
+| `primary_area` | `text` | 是 | — | 主領域 |
+| `secondary_area` | `text` | 是 | — | 子領域 |
+| `curriculum_attribute` | `text` | 是 | — | 課程屬性 |
+| `english_medium` | `boolean` | 是 | — | 全程英語 |
+| `description` | `text` | 是 | — | 課程說明 |
+| `objective_zh`／`objective_en` | `text` | 是 | — | 教學目標 |
+| `prerequisites_text_zh`／`_en` | `text` | 是 | — | 先修原文；不解析就直接顯示 |
+| `core_competencies` | `text` | 是 | — | 核心能力 |
+| `sustainable_goals` | `text[]` | 否 | `'{}'` | 永續目標 |
+| `feature_domains` | `text[]` | 否 | `'{}'` | 課程特色領域 |
+| `source_pkno` | `text` | 是 | — | AIS 課程明細的 PKNO |
+| `last_seen_term` | `text` | 是 | — | 最後一次在目錄看到的學期 |
+| `raw` | `jsonb` | 否 | `'{}'` | 原始解析結果（不含 HTML／cookie） |
+| `updated_at` | `timestamptz` | 否 | `now()` | — |
+
+- `pk (course_code)`、`idx lower(course_name_zh)`、`idx (department, requirement_kind)`、`idx (primary_area, secondary_area)`。
+- 理由：課程主檔是 bounded catalog，只存已匯入的目標系所／學年學期；缺欄位保持 null，不補值。
+
+### 3.17 `course_offerings`（開課紀錄）
+
+| 欄位 | 型別 | NULL | 預設 | 說明 |
+| --- | --- | --- | --- | --- |
+| `offering_id` | `text` | 否 | — | pk。AIS identity key 的穩定雜湊 |
+| `course_code` | `text` | 否 | — | fk → `courses`，`on delete cascade` |
+| `term` | `text` | 否 | — | `115-1` |
+| `section` | `text` | 否 | `''` | 班別 |
+| `department` | `text` | 是 | — | 開課單位 |
+| `instructors` | `text[]` | 否 | `'{}'` | 授課教師 |
+| `requirement_kind` | `text` | 是 | — | 選別 |
+| `credits`／`hours` | `numeric(4,1)` | 否／是 | `0` | 學分／時數 |
+| `enrollment_limit_min`／`_max` | `integer` | 是 | — | 人數上下限 |
+| `enrollment` | `integer` | 是 | — | 選課人數 |
+| `meeting_slots` | `jsonb` | 否 | `'[]'` | `[{weekday, periodCode, sourceCode, room}]` |
+| `classroom` | `text` | 是 | — | 教室 |
+| `distance_learning` | `boolean` | 是 | — | 遠距 |
+| `schedule_status` | `text` | 否 | `unknown` | `complete`／`partial`／`not_scheduled`／`unknown` |
+| `source_pkno` | `text` | 是 | — | AIS PKNO |
+| `fetched_at` | `timestamptz` | 否 | `now()` | — |
+| `raw` | `jsonb` | 否 | `'{}'` | 原始解析結果 |
+
+- `pk (offering_id)`、`unique (course_code, term, department, section)`、`idx (course_code, term)`、`idx (term, department)`。
+- 理由：同一門課在不同學期／班別是不同 offering；歷史開課不代表未來會開。
+
+### 3.18 `course_prerequisites`（先修）
+
+| 欄位 | 型別 | NULL | 預設 | 說明 |
+| --- | --- | --- | --- | --- |
+| `course_code` | `text` | 否 | — | pk。fk → `courses` |
+| `prerequisite_text_zh`／`_en` | `text` | 是 | — | 原文 |
+| `prerequisite_codes` | `text[]` | 否 | `'{}'` | 解析出的課號；沒有解析就是空陣列 |
+| `confidence` | `text` | 否 | `text-only` | `parsed`／`text-only` |
+| `source` | `text` | 是 | — | 來源 |
+| `updated_at` | `timestamptz` | 否 | `now()` | — |
+
+- `pk (course_code)`、`check confidence in ('parsed','text-only')`。
+- 理由：先修是自由文字；只有解析出課號才敢做「已知先修」判斷，否則只顯示原文並標未驗證。
+
+### 3.19 `course_aliases`（課號別名）
+
+| 欄位 | 型別 | NULL | 預設 | 說明 |
+| --- | --- | --- | --- | --- |
+| `ais_course_code` | `text` | 否 | — | AIS 課號 |
+| `canonical_course_code` | `text` | 否 | — | 規則包／分類器用的 canonical 課號 |
+| `course_name` | `text` | 是 | — | 課名 |
+| `reason` | `text` | 是 | — | 為什麼是別名 |
+| `source` | `text` | 是 | — | 來源 |
+| `updated_at` | `timestamptz` | 否 | `now()` | — |
+
+- `pk (ais_course_code, canonical_course_code)`。
+- 理由：解決同名／上下的課號正規化；分類與規劃共用，不再只靠課名猜。
+
+### 3.20 `course_catalog_sync_state`（目錄匯入狀態）
+
+| 欄位 | 型別 | NULL | 預設 | 說明 |
+| --- | --- | --- | --- | --- |
+| `scope` | `text` | 否 | — | pk，例如 `113-1:cse` |
+| `last_success_at` | `timestamptz` | 是 | — | 最後成功 |
+| `last_result` | `text` | 否 | `unknown` | `ok`／`partial`／`failed`／`unknown` |
+| `coverage` | `jsonb` | 否 | `'{}'` | 頁數、筆數、缺 detail 數 |
+| `warnings` | `jsonb` | 否 | `'[]'` | 解析警告 |
+| `updated_at` | `timestamptz` | 否 | `now()` | — |
+
+- `pk (scope)`。
+- 理由：bounded ingestion 要能說「這個系所／學期抓到多少、缺多少」，不能默默假裝完整。
 
 ## 4. 索引總表與理由
 
@@ -325,6 +429,11 @@ erDiagram
 | `test_runs (version_id, at desc)` | 最近一次測試結果 | 送審前置檢查 |
 | `student_records (user_id, course_code)` | 同課多筆、去重 | 引擎輸入前的整理 |
 | `student_plans (user_id, term, sort)` | 讀取個人計畫 | 主鍵不含 `sort` |
+| `courses (lower(course_name_zh))` | 課程名稱搜尋 | `ilike` 前的等值／前綴查詢；資料量是目標系所 bounded catalog |
+| `courses (department, requirement_kind)` | 目錄篩選 | 系所／選別是最常用的兩個篩選 |
+| `courses (primary_area, secondary_area)` | 通識領域篩選 | 博雅與領域查詢 |
+| `course_offerings (course_code, term)` | 課程詳情、計畫風險 | 取某課的開課紀錄 |
+| `course_offerings (term, department)` | 規劃頁的學期／系所篩選 | 只查目標學期 |
 | `rule_bundles (dept_id, entry_year, program) unique` | 建立規則包 | 防重複 |
 
 **刻意不建的索引**：
@@ -357,6 +466,11 @@ erDiagram
 | 0016 | `create-indexes.sql` | 非唯一索引 | 前三段全部 |
 | 0017 | `create-triggers.sql` | 不可變性與稽核保護 | 全表 |
 | 0018 | `fix-clause-status.sql` | 修正 `rule_clauses.status` 語意（active／retired → verified／pending／conflict） | 0008 |
+| 0019 | `repair-clause-status-constraint.sql` | 修正 0018 重跑時被 Down 段落沖掉的 constraint | 0018 |
+| 0020 | `add-user-profile.sql` | `users` 的 `dept_id`／`entry_year`／`program` | `departments` |
+| 0021 | `add-student-record-classification.sql` | `student_records` 的 `tags`／`owner`／category 詞彙 | 0011 |
+| 0022 | `create-course-catalog.sql` | `courses`／`course_offerings`／`course_prerequisites`／`course_aliases`／`course_catalog_sync_state` | `departments` |
+| 0023 | `extend-student-plans.sql` | 計畫列的課名／學分／分類／標籤／來源快照 | 0014、0022 |
 | 0017 | `create-triggers.sql` | 不可變性與稽核保護 | 全表 |
 
 索引獨立成 0016 是為了讓「表長什麼樣」與「為了哪些查詢加速」在版控上一眼分開；表在建表當下是空的，延後建索引沒有成本。
