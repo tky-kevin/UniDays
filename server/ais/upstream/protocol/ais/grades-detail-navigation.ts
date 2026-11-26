@@ -22,7 +22,7 @@ export function parseGradesDetailRequest(
   ];
   if (actions.length === 0) return null;
   if (actions.length !== 1) {
-    throw new AisProtocolError("grades_detail_target_changed");
+    throw new AisProtocolError({ feature: "grades", reason: "detail_target_changed" });
   }
   const action = actions[0]!;
   const mode = decodeHtml(action[4] ?? "")
@@ -35,24 +35,24 @@ export function parseGradesDetailRequest(
     parts[0] !== "STNO" ||
     !/^[A-Za-z0-9_-]{1,80}$/u.test(parts[1] ?? "")
   ) {
-    throw new AisProtocolError("grades_detail_target_changed");
+    throw new AisProtocolError({ feature: "grades", reason: "detail_target_changed" });
   }
 
   const pages = [
     ...html.matchAll(/\bvar\s+viewpage\s*=\s*(["'])([^"']+\.aspx)\1/giu),
   ];
   if (pages.length !== 1) {
-    throw new AisProtocolError("grades_detail_target_changed");
+    throw new AisProtocolError({ feature: "grades", reason: "detail_target_changed" });
   }
   let url: URL;
   try {
     url = new URL(decodeHtml(pages[0]?.[2] ?? ""), queryUrl);
   } catch {
-    throw new AisProtocolError("grades_detail_target_changed");
+    throw new AisProtocolError({ feature: "grades", reason: "detail_target_changed" });
   }
   const expectedUrl = new URL(expectedDetailPath, queryUrl.origin);
   if (url.href !== expectedUrl.href) {
-    throw new AisProtocolError("grades_detail_target_changed");
+    throw new AisProtocolError({ feature: "grades", reason: "detail_target_changed" });
   }
 
   return {

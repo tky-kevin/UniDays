@@ -72,7 +72,7 @@ export class AisCourseCatalogSource implements CourseCatalogSource {
     const years = new Set(options.years.map((option) => option.value));
     for (const academicYear of this.selection.academicYears) {
       if (!years.has(academicYear)) {
-        throw new AisProtocolError("course_catalog_options_changed");
+        throw new AisProtocolError({ feature: "course_catalog", reason: "options_changed" });
       }
     }
     return this.selection.academicYears.map((academicYear) => ({
@@ -96,7 +96,7 @@ export class AisCourseCatalogSource implements CourseCatalogSource {
         state = mergeCourseCatalogCallbackState(stateFromBody(pageBody), raw);
         pagination = parseAisCourseCatalogPagination(raw);
         if (pagination.currentPage !== pageNumber) {
-          throw new AisProtocolError("course_catalog_pagination_changed");
+          throw new AisProtocolError({ feature: "course_catalog", reason: "pagination_changed" });
         }
       }
       const courses = parseAisCourseCatalogCallback(
@@ -119,12 +119,12 @@ export class AisCourseCatalogSource implements CourseCatalogSource {
     pageNumber: number,
   ): Promise<CourseCatalogSourcePage> {
     if (!Number.isSafeInteger(pageNumber) || pageNumber < 1) {
-      throw new AisProtocolError("course_catalog_pagination_changed");
+      throw new AisProtocolError({ feature: "course_catalog", reason: "pagination_changed" });
     }
     const opened = await this.openFirstListingPage(partition);
     let { state, raw, pagination } = opened;
     if (pageNumber > pagination.totalPages) {
-      throw new AisProtocolError("course_catalog_pagination_changed");
+      throw new AisProtocolError({ feature: "course_catalog", reason: "pagination_changed" });
     }
     if (pageNumber > 1) {
       const pageBody = buildCourseCatalogPageBody(state, pageNumber);
@@ -132,7 +132,7 @@ export class AisCourseCatalogSource implements CourseCatalogSource {
       state = mergeCourseCatalogCallbackState(stateFromBody(pageBody), raw);
       pagination = parseAisCourseCatalogPagination(raw);
       if (pagination.currentPage !== pageNumber) {
-        throw new AisProtocolError("course_catalog_pagination_changed");
+        throw new AisProtocolError({ feature: "course_catalog", reason: "pagination_changed" });
       }
     }
     const courses = parseAisCourseCatalogCallback(
@@ -156,7 +156,7 @@ export class AisCourseCatalogSource implements CourseCatalogSource {
         ? undefined
         : this.pageStates.get(reference.stateKey);
     if (reference === undefined || state === undefined) {
-      throw new AisProtocolError("course_detail_target_changed");
+      throw new AisProtocolError({ feature: "course_detail", reason: "target_changed" });
     }
     const detailBody = buildCourseCatalogDetailBody(
       state,
@@ -203,7 +203,7 @@ export class AisCourseCatalogSource implements CourseCatalogSource {
       entryUrl.pathname !== aisCourseCatalogRoutes.entry ||
       entryUrl.searchParams.get("progcd") !== "TKE2214"
     ) {
-      throw new AisProtocolError("course_catalog_public_entry_changed");
+      throw new AisProtocolError({ feature: "course_catalog", reason: "public_entry_changed" });
     }
 
     const entryResponse = await this.transport.execute({
@@ -269,14 +269,14 @@ export class AisCourseCatalogSource implements CourseCatalogSource {
     state = mergeCourseCatalogCallbackState(stateFromBody(queryBody), raw);
     let pagination = parseAisCourseCatalogPagination(raw);
     if (pagination.currentPage !== 1) {
-      throw new AisProtocolError("course_catalog_pagination_changed");
+      throw new AisProtocolError({ feature: "course_catalog", reason: "pagination_changed" });
     }
     const pageSizeBody = buildCourseCatalogPageSizeBody(state);
     raw = await this.callback("course_catalog_page_size", pageSizeBody);
     state = mergeCourseCatalogCallbackState(stateFromBody(pageSizeBody), raw);
     pagination = parseAisCourseCatalogPagination(raw);
     if (pagination.currentPage !== 1 || pagination.pageSize !== 100) {
-      throw new AisProtocolError("course_catalog_pagination_changed");
+      throw new AisProtocolError({ feature: "course_catalog", reason: "pagination_changed" });
     }
     return { state, raw, pagination };
   }
@@ -325,7 +325,7 @@ export class AisCourseCatalogSource implements CourseCatalogSource {
     if (contentType.startsWith("text/html")) {
       const html = aisText(response, operation, ["text/html"]);
       assertAuthenticatedHtml(html, operation);
-      throw new AisProtocolError("course_catalog_callback_changed");
+      throw new AisProtocolError({ feature: "course_catalog", reason: "callback_changed" });
     }
     return aisText(response, operation, ["text/plain"]);
   }

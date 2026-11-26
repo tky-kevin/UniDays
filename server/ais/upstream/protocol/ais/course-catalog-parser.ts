@@ -69,7 +69,7 @@ export function parseAisCourseCatalogCallback(
     throw new AisProtocolError("generic_error");
   const rows = tableRows(tableById(html, "DataGrid"));
   if (rows.length === 0)
-    throw new AisProtocolError("course_catalog_header_changed");
+    throw new AisProtocolError({ feature: "course_catalog", reason: "header_changed" });
   const header = cellsWithAttributes(rows[0] ?? "");
   if (isExactEmptyResult(header, rows)) return [];
   const headerLabels = header.map((cell) => cellText(cell.html));
@@ -160,7 +160,7 @@ function parseDetailEventTarget(html: string): string {
     /__doPostBack\(['"](DataGrid\$ctl\d{2,4}\$COSID)['"]/u,
   )?.[1];
   if (target === undefined)
-    throw new AisProtocolError("course_detail_target_changed");
+    throw new AisProtocolError({ feature: "course_detail", reason: "target_changed" });
   return target;
 }
 
@@ -262,7 +262,7 @@ function stableDigest(value: string): string {
 
 function assertIdentityToken(value: string): void {
   if (!/^[A-Za-z0-9_-]{1,128}$/u.test(value)) {
-    throw new AisProtocolError("course_catalog_contract_changed");
+    throw new AisProtocolError({ feature: "course_catalog", reason: "contract_changed" });
   }
 }
 

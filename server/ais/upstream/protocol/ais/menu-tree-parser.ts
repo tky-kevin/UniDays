@@ -373,5 +373,5 @@ function decodeJavaScriptString(value: string): string {
 }
 
 function contractChanged(): never {
-  throw new AisProtocolError("menu_tree_contract_changed");
+  throw new AisProtocolError({ feature: "menu", reason: "tree_contract_changed" });
 }

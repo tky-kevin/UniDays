@@ -1,6 +1,7 @@
 import { aisText } from "./ais-response.js";
 import { openAisFeature } from "./ais-feature-navigation.js";
 import { GatewayError } from "./gateway-error.js";
+import { aisPublicErrorCode } from "./public-error-code.js";
 import { toGradesApiResponse } from "./grades-response.js";
 import type { Clock, GatewaySessionStore } from "./ports/gateway-session.js";
 import {
@@ -189,7 +190,7 @@ export class GradesService {
             "contractChanged",
             operation,
             false,
-            `AIS_GRADES_${error.code.toUpperCase()}`,
+            aisPublicErrorCode("grades", error),
           );
         }
         throw new GatewayError(
