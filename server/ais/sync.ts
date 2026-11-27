@@ -515,6 +515,8 @@ function safeRequirementKind(label: string): ClassifyInput['aisRequirementKind']
 }
 
 function toSyncStatus(record: AcademicRecord): SyncRecordStatus {
+  // 成績已列出但尚未公布（例如本學期）＝修課中，不是未知。
+  if (record.outcome === 'unpublished') return 'inProgress'
   switch (record.status) {
     case 'passed':
       return 'passed'
