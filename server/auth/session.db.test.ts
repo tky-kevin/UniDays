@@ -5,6 +5,8 @@ import { createSession, hashToken, readSession, revokeSession } from './session.
 import type { QueryFn } from '../app.js'
 import { loadDotEnv, readConfig } from '../env.js'
 
+const USER_SUB = 'test-session-user'
+
 let pool: Pool
 let query: QueryFn
 let userId: string
@@ -16,13 +18,18 @@ beforeAll(async () => {
     const result = await pool.query(text, params ? [...params] : undefined)
     return { rows: result.rows }
   }
-  const rows = await pool.query("select user_id from users where google_sub = 'dev-student'")
-  if (rows.rowCount === 0) throw new Error('需要先跑 `npm run db:migrate` 與 `npm run db:seed`')
-  userId = rows.rows[0].user_id
+  const user = await pool.query(
+    `insert into users (google_sub, email, role)
+     values ($1, 'test-session@example.edu', 'student')
+     on conflict (google_sub) do update set email = excluded.email
+     returning user_id`,
+    [USER_SUB],
+  )
+  userId = user.rows[0].user_id
 })
 
 afterAll(async () => {
-  if (userId) await pool.query('delete from sessions where user_id = $1', [userId])
+  if (userId) await pool.query('delete from users where user_id = $1', [userId])
   await pool?.end()
 })
 
