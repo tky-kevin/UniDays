@@ -57,9 +57,10 @@ export interface StaticRoutesOptions {
 }
 
 /**
- * 回傳兩個 GET route：
- *   1. `/` 與具副檔名的檔案（含 admin-validate.html、admin-review.html）
- *   2. `/*` 單頁應用 fallback：沒有副檔名的路徑回 index.html，其餘 404
+ * 回傳 GET routes：
+ *   1. `/` 與具副檔名的靜態檔
+ *   2. 舊管理端 `.html` 網址的 302 轉址
+ *   3. `/*` 單頁應用 fallback：沒有副檔名的路徑回 index.html，其餘 404
  * 比 API／auth 路由晚掛，所以不會搶到它們。
  */
 export function createStaticRoutes({ root }: StaticRoutesOptions): Route[] {
@@ -82,6 +83,15 @@ export function createStaticRoutes({ root }: StaticRoutesOptions): Route[] {
     return serveFile(target)
   }
 
+  const redirect = (from: string, to: string): Route => ({
+    method: 'GET',
+    path: from,
+    handler: async () => ({
+      status: 302,
+      headers: { Location: to, 'Cache-Control': 'no-store' },
+    }),
+  })
+
   return [
     {
       method: 'GET',
@@ -91,6 +101,11 @@ export function createStaticRoutes({ root }: StaticRoutesOptions): Route[] {
         return reply ?? notFound(requestId, '/')
       },
     },
+    // 管理端已併進同一個 SPA：/admin、/admin/validate、/admin/review 由下面的
+    // SPA fallback 回 index.html；舊的 .html 網址只做 302 轉址。
+    redirect('/admin.html', '/admin'),
+    redirect('/admin-validate.html', '/admin/validate'),
+    redirect('/admin-review.html', '/admin/review'),
     {
       method: 'GET',
       path: '/*',
