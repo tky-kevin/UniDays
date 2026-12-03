@@ -3,7 +3,8 @@
 import { apiFetch } from './client'
 import type { ProgressData, Scenario } from '../data/mockProgress'
 
-export function loadProgress(scenario: Scenario): Promise<ProgressData> {
+export function loadProgress(scenario: Scenario, planTerm?: string): Promise<ProgressData> {
   const query = new URLSearchParams({ scenario, includeTrace: 'true' })
+  if (planTerm) query.set('planTerm', planTerm)
   return apiFetch<ProgressData>(`/api/me/progress?${query.toString()}`)
 }
