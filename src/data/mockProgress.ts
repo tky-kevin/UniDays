@@ -4,16 +4,6 @@ export type Scenario = 'completed' | 'inProgress' | 'planned'
 export type RequirementState = 'met' | 'notMet' | 'unknown'
 export type OverallState = 'complete' | 'unconfirmed' | 'incomplete'
 
-export interface ProgressRequirement {
-  id: string
-  name: string
-  state: RequirementState
-  credits?: number
-  min?: number
-  gap?: number
-  statusKey?: string
-}
-
 export interface ProgressTraceEntry {
   courseCode: string
   courseName: string | null
@@ -21,6 +11,33 @@ export interface ProgressTraceEntry {
   credits: number
   cappedBy: string | null
   excludedReason: string | null
+}
+
+export interface ProgressCountedEntry {
+  courseCode: string
+  credits: number
+  cappedBy?: string | null
+  note?: string
+}
+
+export interface ProgressRequirement {
+  id: string
+  name: string
+  state: RequirementState
+  kind?: string
+  clauseId?: string
+  required?: boolean
+  credits?: number
+  min?: number
+  gap?: number
+  statusKey?: string
+  counted?: ProgressCountedEntry[]
+  skipped?: ProgressCountedEntry[]
+  missing?: string[]
+  missingCount?: number
+  children?: ProgressRequirement[]
+  /** 學生手動設定；true 時 state 不是引擎算出來的。 */
+  manual?: boolean
 }
 
 export interface ProgressData {
@@ -33,6 +50,8 @@ export interface ProgressData {
   openConflicts: string[]
   trace?: ProgressTraceEntry[]
   dataSyncedAt: string | null
+  /** `scenario=planned` 時，重算所用的計畫學期。 */
+  planTerm?: string | null
 }
 
 /** `apiFetch` 從錯誤 envelope 帶回來的額外資訊；mock 階段可以完全不提供。 */
