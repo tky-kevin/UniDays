@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
+import '../admin.css'
 import { Alert } from '../components/Alert'
 import { AdminProblemPanel } from '../components/AdminProblemPanel'
+import { AdminShell } from '../components/AdminShell'
 import { EmptyState } from '../components/EmptyState'
-import { Icon } from '../components/Icon'
 import { Skeleton } from '../components/Skeleton'
 import * as adminApi from '../api/admin'
 import type {
@@ -42,7 +43,7 @@ export interface AdminReviewPageProps {
 
 type LoadState = 'missing' | 'loading' | 'ready' | 'error'
 type Outcome = AdminProblem | { kind: 'info'; title: string; message: string }
-type DiffDomain = '條件' | '條文' | '來源'
+type DiffDomain = '條件' | '條文' | '來源' | '採計配置'
 
 const AUDIT_PAGE_SIZE = 20
 
@@ -60,6 +61,7 @@ function mergeDiff(diff: AdminDiff | null): DomainDiffItem[] {
     ...diff.requirements.map((item) => ({ ...item, domain: '條件' as const })),
     ...diff.clauses.map((item) => ({ ...item, domain: '條文' as const })),
     ...diff.sources.map((item) => ({ ...item, domain: '來源' as const })),
+    ...(diff.allocation ?? []).map((item) => ({ ...item, domain: '採計配置' as const })),
   ]
 }
 
@@ -84,6 +86,7 @@ export default function AdminReviewPage({ versionId, api = adminApi }: AdminRevi
   const [busy, setBusy] = useState<'approve' | 'reject' | 'publish' | null>(null)
   const [outcome, setOutcome] = useState<Outcome | null>(null)
   const [published, setPublished] = useState<AdminPublishResult | null>(null)
+  const [reviewed, setReviewed] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
 
   useEffect(() => {
@@ -123,6 +126,14 @@ export default function AdminReviewPage({ versionId, api = adminApi }: AdminRevi
   const can = (action: 'approve' | 'reject' | 'publish'): boolean =>
     version?.allowedActions.includes(action) ?? false
   const diffItems = mergeDiff(diff)
+  const hasValidation = auditItems.some((item) => item.action === 'validated')
+  const hasTest = auditItems.some((item) => item.action === 'tested')
+  const impact = {
+    requirements: diff?.requirements.length ?? 0,
+    clauses: diff?.clauses.length ?? 0,
+    sources: diff?.sources.length ?? 0,
+    allocation: diff?.allocation?.length ?? 0,
+  }
 
   async function runApprove() {
     if (!version || busy) return
@@ -207,33 +218,15 @@ export default function AdminReviewPage({ versionId, api = adminApi }: AdminRevi
     }
   }
 
-  const headerVersionId = version?.versionId ?? requestedVersionId ?? '未指定'
+  const headerVersionId = version?.versionId ?? requestedVersionId ?? null
+
+  useEffect(() => {
+    document.title = `審核與發布${headerVersionId ? ` ${headerVersionId}` : ''}｜NTOUER Academic Planner（管理端）`
+  }, [headerVersionId])
   const rejectDisabled = !can('reject') || reason.trim().length === 0 || busy !== null
 
   return (
-    <>
-      <a className="skip-link" href="#main-content">
-        跳至主要內容
-      </a>
-      <header className="app-header">
-        <div className="page-width header-content">
-          <div className="brand">
-            <span className="brand-mark">
-              <Icon name="file" />
-            </span>
-            <div>
-              <h1>
-                NTOUER <span>Academic Planner</span>
-              </h1>
-              <p>規則管理端</p>
-            </div>
-          </div>
-          <span className="iteration-label">
-            管理端 <span>{headerVersionId}</span>
-          </span>
-        </div>
-      </header>
-
+    <AdminShell active="review" versionId={headerVersionId} subtitle="審核與發布">
       <main id="main-content" className="page-width admin-main">
         <div className="admin-intro">
           <h2>審核與差異</h2>
@@ -247,7 +240,7 @@ export default function AdminReviewPage({ versionId, api = adminApi }: AdminRevi
         {loadState === 'missing' ? (
           <EmptyState
             title="請指定 versionId"
-            description="在網址加上 ?versionId=<bundleId>@<versionNo>，例如 /admin-review.html?versionId=cse-113-day@2。"
+            description="在網址加上 ?versionId=<bundleId>@<versionNo>，例如 /admin/review?versionId=cse-113-day@2。"
           />
         ) : null}
 
@@ -343,6 +336,24 @@ export default function AdminReviewPage({ versionId, api = adminApi }: AdminRevi
                   相對 {diff?.previousVersionId ?? '（無前一版）'}：新增 {diff?.summary.added ?? 0}、刪除{' '}
                   {diff?.summary.removed ?? 0}、變更 {diff?.summary.changed ?? 0}。差異由結構比較產生。
                 </p>
+                <ul className="impact-summary" aria-label="影響摘要">
+                  <li>
+                    <span>條件</span>
+                    <strong>{impact.requirements}</strong>
+                  </li>
+                  <li>
+                    <span>條文</span>
+                    <strong>{impact.clauses}</strong>
+                  </li>
+                  <li>
+                    <span>來源</span>
+                    <strong>{impact.sources}</strong>
+                  </li>
+                  <li>
+                    <span>採計配置</span>
+                    <strong>{impact.allocation}</strong>
+                  </li>
+                </ul>
                 <div className="diff-view">
                   {DIFF_GROUPS.map(({ kind, label }) => {
                     const group = diffItems.filter((item) => item.kind === kind)
@@ -436,6 +447,24 @@ export default function AdminReviewPage({ versionId, api = adminApi }: AdminRevi
                 核准前後端會重驗權限與內容；發布後不可原地修改，只能從已發布版本複製新草稿。
                 proxy=true 表示由系統管理員代理發布、未經系所管理者審核，發布後畫面必須保留這個標示。
               </p>
+              <ul className="publish-checklist" aria-label="發布前檢查">
+                <li className={version.status === 'approved' ? 'checklist-ok' : 'checklist-pending'}>
+                  狀態已核准（目前：{statusLabel(version.status)}）
+                </li>
+                <li className={hasValidation ? 'checklist-ok' : 'checklist-pending'}>
+                  {hasValidation ? '已有結構驗證紀錄' : '尚未留下結構驗證紀錄'}
+                </li>
+                <li className={hasTest ? 'checklist-ok' : 'checklist-pending'}>
+                  {hasTest ? '已有測試紀錄' : '尚未留下測試紀錄'}
+                </li>
+                <li className={diffItems.length > 0 ? 'checklist-ok' : 'checklist-pending'}>
+                  差異已載入（{diffItems.length} 項）
+                </li>
+              </ul>
+              <label className="field field-check">
+                <input type="checkbox" checked={reviewed} onChange={(event) => setReviewed(event.target.checked)} />
+                <span>我已看過差異與影響摘要，並確認這是要發布的內容。</span>
+              </label>
               <div className="review-actions">
                 <button
                   className="button-secondary"
@@ -457,7 +486,7 @@ export default function AdminReviewPage({ versionId, api = adminApi }: AdminRevi
                   className="button-primary"
                   type="button"
                   onClick={runPublish}
-                  disabled={!can('publish') || busy !== null}
+                  disabled={!can('publish') || !reviewed || busy !== null}
                 >
                   {busy === 'publish' ? '發布中…' : '發布'}
                 </button>
@@ -472,11 +501,6 @@ export default function AdminReviewPage({ versionId, api = adminApi }: AdminRevi
           </>
         ) : null}
       </main>
-
-      <footer className="page-width app-footer">
-        <span>NTOUER Academic Planner · I2</span>
-        <p>退回必須填原因；核准與退回都會寫入 review_records。</p>
-      </footer>
-    </>
+    </AdminShell>
   )
 }
