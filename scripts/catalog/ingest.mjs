@@ -108,15 +108,19 @@ async function main() {
       if (!selectedDepartment(String(offering.department ?? ''))) continue
       const name = names.get(offering.courseCode) ?? offering.courseCode
       const kind = requirementKind(offering.sourceRequirement)
-      courses.set(offering.courseCode, {
-        courseCode: offering.courseCode,
-        courseName: name,
-        credits: Number(offering.credits ?? 0),
-        department: offering.department ?? null,
-        requirementKind: kind,
-        lastSeenTerm: term,
-        raw: { source: 'catalog-list', term: aisTerm, offering },
-      })
+      // S5 根本解：courses 是課號索引，同課號多班不准互蓋，first-wins。
+      // 每班的系／老師／時間住在 offerings（按 offeringId），不在這裡。
+      if (!courses.has(offering.courseCode)) {
+        courses.set(offering.courseCode, {
+          courseCode: offering.courseCode,
+          courseName: name,
+          credits: Number(offering.credits ?? 0),
+          department: offering.department ?? null,
+          requirementKind: kind,
+          lastSeenTerm: term,
+          raw: { source: 'catalog-list', term: aisTerm, offering },
+        })
+      }
       offerings.set(offering.offeringId, {
         ...offering,
         courseCode: offering.courseCode,
@@ -145,11 +149,15 @@ async function main() {
            (course_code, course_name_zh, credits, department, requirement_kind, last_seen_term, raw)
          values ($1, $2, $3, $4, $5, $6, $7::jsonb)
          on conflict (course_code) do update
-           set course_name_zh = excluded.course_name_zh,
-               credits = excluded.credits,
-               department = coalesce(excluded.department, courses.department),
+           -- S5 根本解：courses 是課號索引，同課號多班不互蓋。
+           -- 系／選別只填 null（first-known-wins），課名學分各班相同才可更新；
+           -- 每班差異欄（系／老師／時間／PKNO）以 offerings 為準。
+           set course_name_zh = coalesce(courses.course_name_zh, excluded.course_name_zh),
+               credits = case when courses.credits = 0 then excluded.credits else courses.credits end,
+               department = coalesce(courses.department, excluded.department),
                requirement_kind = case
-                 when excluded.requirement_kind = 'unknown' then courses.requirement_kind
+                 when courses.requirement_kind is not null and courses.requirement_kind != 'unknown'
+                   then courses.requirement_kind
                  else excluded.requirement_kind
                end,
                last_seen_term = excluded.last_seen_term,

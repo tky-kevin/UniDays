@@ -125,25 +125,27 @@ async function main() {
             core_competencies, sustainable_goals, feature_domains, source_pkno, last_seen_term, raw)
          values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22::jsonb)
          on conflict (course_code) do update
-           set course_name_zh = excluded.course_name_zh,
-               course_name_en = coalesce(excluded.course_name_en, courses.course_name_en),
-               credits = excluded.credits,
-               hours = coalesce(excluded.hours, courses.hours),
-               department = coalesce(excluded.department, courses.department),
-               requirement_kind = case when excluded.requirement_kind = 'unknown' then courses.requirement_kind else excluded.requirement_kind end,
-               primary_area = coalesce(excluded.primary_area, courses.primary_area),
-               secondary_area = coalesce(excluded.secondary_area, courses.secondary_area),
-               curriculum_attribute = coalesce(excluded.curriculum_attribute, courses.curriculum_attribute),
-               english_medium = coalesce(excluded.english_medium, courses.english_medium),
-               description = coalesce(excluded.description, courses.description),
-               objective_zh = coalesce(excluded.objective_zh, courses.objective_zh),
-               objective_en = coalesce(excluded.objective_en, courses.objective_en),
-               prerequisites_text_zh = coalesce(excluded.prerequisites_text_zh, courses.prerequisites_text_zh),
-               prerequisites_text_en = coalesce(excluded.prerequisites_text_en, courses.prerequisites_text_en),
-               core_competencies = coalesce(excluded.core_competencies, courses.core_competencies),
-               sustainable_goals = excluded.sustainable_goals,
-               feature_domains = excluded.feature_domains,
-               source_pkno = coalesce(excluded.source_pkno, courses.source_pkno),
+           -- S5 根本解：courses 是課號索引，同課號多班不互蓋，只填 null。
+           -- 每班差異欄（系／PKNO／時間）以 course_offerings 各列為準。
+           set course_name_zh = coalesce(courses.course_name_zh, excluded.course_name_zh),
+               course_name_en = coalesce(courses.course_name_en, excluded.course_name_en),
+               credits = case when courses.credits = 0 then excluded.credits else courses.credits end,
+               hours = coalesce(courses.hours, excluded.hours),
+               department = coalesce(courses.department, excluded.department),
+               requirement_kind = case when courses.requirement_kind is not null and courses.requirement_kind != 'unknown' then courses.requirement_kind else excluded.requirement_kind end,
+               primary_area = coalesce(courses.primary_area, excluded.primary_area),
+               secondary_area = coalesce(courses.secondary_area, excluded.secondary_area),
+               curriculum_attribute = coalesce(courses.curriculum_attribute, excluded.curriculum_attribute),
+               english_medium = coalesce(courses.english_medium, excluded.english_medium),
+               description = coalesce(courses.description, excluded.description),
+               objective_zh = coalesce(courses.objective_zh, excluded.objective_zh),
+               objective_en = coalesce(courses.objective_en, excluded.objective_en),
+               prerequisites_text_zh = coalesce(courses.prerequisites_text_zh, excluded.prerequisites_text_zh),
+               prerequisites_text_en = coalesce(courses.prerequisites_text_en, excluded.prerequisites_text_en),
+               core_competencies = coalesce(courses.core_competencies, excluded.core_competencies),
+               sustainable_goals = case when courses.sustainable_goals = '{}' then excluded.sustainable_goals else courses.sustainable_goals end,
+               feature_domains = case when courses.feature_domains = '{}' then excluded.feature_domains else courses.feature_domains end,
+               source_pkno = coalesce(courses.source_pkno, excluded.source_pkno),
                last_seen_term = excluded.last_seen_term,
                updated_at = now()`,
         [
@@ -178,6 +180,9 @@ async function main() {
                 classroom = $5,
                 distance_learning = $6,
                 hours = coalesce($7, hours),
+                -- S5 根本解：PKNO 按班存。每班 detail 頁 PKNO 不同，
+                -- 同課號多班不再共用 courses.source_pkno。
+                source_pkno = coalesce($9, source_pkno),
                 fetched_at = now(),
                 raw = raw || $8::jsonb
           where offering_id = $1 and course_code = $2`,
@@ -190,6 +195,7 @@ async function main() {
           detail.distanceLearningDisplay ? detail.distanceLearningDisplay.includes('是') : null,
           detail.hours ?? null,
           JSON.stringify({ detail }),
+          detail.sourceReference?.pkno ?? null,
         ],
       )
       if (prerequisites.zh || prerequisites.en) {
