@@ -4,6 +4,8 @@ import { apiFetch } from './client'
 export interface PlanItem {
   courseCode: string
   sectionId: string
+  offeringId: string
+  sourcePkno: string | null
   courseName: string
   credits: number
   category: string
@@ -52,15 +54,25 @@ export interface PlanData {
 export interface PlanInputItem {
   courseCode: string
   sectionId?: string
+  offeringId?: string
 }
 
 // plan-export v1：S1 僅凍結型別與 client，server 實作見 S4。
 // App 與瀏覽器擴充共用同一形狀，fill-only。
+// 主鍵是 offeringId（課號可重複）；sourcePkno 僅備援；display 只供人工確認。
 export interface PlanExportItem {
   courseCode: string
   sectionId: string
+  offeringId: string
+  sourcePkno: string | null
   order: number
   backupFor: string | null
+  display?: {
+    courseName: string
+    instructors: string[]
+    meetingSlots: Array<{ weekday: number; periodCode: string; room?: string | null }>
+    classroom: string | null
+  } | null
 }
 
 export interface PlanExportData {
@@ -80,7 +92,11 @@ export function savePlan(term: string, items: readonly PlanInputItem[]): Promise
     method: 'PUT',
     body: JSON.stringify({
       term,
-      items: items.map((item) => ({ courseCode: item.courseCode, sectionId: item.sectionId ?? '' })),
+      items: items.map((item) => ({
+        courseCode: item.courseCode,
+        sectionId: item.sectionId ?? '',
+        offeringId: item.offeringId ?? '',
+      })),
     }),
   })
 }
