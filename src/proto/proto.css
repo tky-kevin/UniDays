@@ -1,18 +1,27 @@
-/* 可點原型專用樣式（S9 前）。全部掛在 .proto 之下，不污染既有 styles.css。
-   規則：卡片圓角 14px、按鈕全 pill、輸入框 12px；全站唯一強調色海藍。 */
+/* 可點原型 v2：學 opencode.ai/data 的視覺 DNA。
+   紙白 #fbfbfb＋墨黑 #161616＋髮絲線，數字一律等寬 tabular，
+   標題靠字級＋字重分層（hero 64/800 → 段標 20/800 → 卡名 16/700）。
+   圓角全站統一 10px（卡片／按鈕／輸入框同一尺度）。
+   字體只用系統字棧，不拉外部 webfont（校網離線也正常）。
+   全部掛在 .proto 之下，不污染既有 styles.css。 */
 .proto {
-  --proto-ink: #16202b;
-  --proto-muted: #5d6b7a;
-  --proto-line: #e3e9ef;
-  --proto-bg: #f6f8fa;
+  --proto-bg: #fbfbfb;
   --proto-card: #ffffff;
-  --proto-accent: #0a5da8;
+  --proto-ink: #161616;
+  --proto-muted: #5c5c5c;
+  --proto-faint: #8a8a8a;
+  --proto-line: #e7e7e7;
+  --proto-line-strong: rgba(0, 0, 0, 0.28);
+  --proto-track: #ececec;
+  --proto-accent: #3b5cf6;
   --proto-accent-ink: #ffffff;
-  --proto-ok: #178a4c;
+  --proto-ok: #198b43;
+  --proto-bad: #b82d35;
   --proto-warn: #b25e09;
-  --proto-radius-card: 14px;
-  --proto-radius-input: 12px;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+  --proto-radius: 10px;
+  --proto-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+  --proto-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
+  font-family: var(--proto-sans);
   color: var(--proto-ink);
   background: var(--proto-bg);
   min-height: 100dvh;
@@ -31,6 +40,13 @@
   padding: 20px 16px 32px;
 }
 
+/* 數字／課號／時間：等寬 tabular */
+.proto-mono {
+  font-family: var(--proto-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
 /* 頂欄（桌面） */
 .proto-topbar {
   display: none;
@@ -39,8 +55,11 @@
 @media (min-width: 768px) {
   .proto-topbar {
     display: block;
-    background: var(--proto-card);
+    background: var(--proto-bg);
     border-bottom: 1px solid var(--proto-line);
+    position: sticky;
+    top: 0;
+    z-index: 10;
   }
   .proto-topbar-row {
     max-width: 720px;
@@ -53,7 +72,7 @@
   .proto-brand {
     font-weight: 800;
     font-size: 15px;
-    letter-spacing: 0.02em;
+    letter-spacing: -0.01em;
   }
   .proto-topnav {
     display: flex;
@@ -64,16 +83,16 @@
     color: var(--proto-muted);
     font-size: 14px;
     padding: 8px 14px;
-    border-radius: 999px;
+    border-radius: var(--proto-radius);
   }
   .proto-topnav a[aria-current='page'] {
     color: var(--proto-accent);
-    background: #e8f1fa;
+    background: #edf1fe;
     font-weight: 700;
   }
 }
 
-/* 底部頁籤（手機） */
+/* 底部頁籤（手機）：圖＋字 */
 .proto-tabbar {
   position: fixed;
   left: 0;
@@ -81,9 +100,9 @@
   bottom: 0;
   z-index: 20;
   display: flex;
-  background: rgba(255, 255, 255, 0.96);
+  background: rgba(251, 251, 251, 0.96);
   border-top: 1px solid var(--proto-line);
-  padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
+  padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
 }
 
 @media (min-width: 768px) {
@@ -94,73 +113,86 @@
 
 .proto-tabbar a {
   flex: 1;
-  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
   text-decoration: none;
-  color: var(--proto-muted);
-  font-size: 12px;
+  color: var(--proto-faint);
+  font-size: 11px;
+  font-weight: 600;
   padding: 8px 4px;
-  border-radius: 10px;
+  border-radius: 8px;
 }
 
 .proto-tabbar a[aria-current='page'] {
   color: var(--proto-accent);
-  font-weight: 700;
 }
 
 /* 原型標籤 */
 .proto-flag {
   display: inline-block;
-  font-size: 12px;
+  font-family: var(--proto-mono);
+  font-size: 11px;
   color: var(--proto-muted);
   border: 1px dashed #b9c6d2;
   border-radius: 999px;
   padding: 3px 12px;
-  margin-bottom: 12px;
+  margin-bottom: 14px;
 }
 
-/* Hero：一個大數字 */
+/* Hero：64px 等寬大數字 */
 .proto-hero {
   background: var(--proto-card);
   border: 1px solid var(--proto-line);
-  border-radius: var(--proto-radius-card);
+  border-radius: var(--proto-radius);
+  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.04);
   padding: 28px 24px;
   margin-bottom: 16px;
 }
 
 .proto-hero-kicker {
-  font-size: 14px;
+  font-family: var(--proto-mono);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
   color: var(--proto-muted);
-  margin-bottom: 8px;
+  margin-bottom: 10px;
 }
 
 .proto-hero-number {
-  font-size: 56px;
+  font-family: var(--proto-mono);
+  font-size: 64px;
   font-weight: 800;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.04em;
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
 
 .proto-hero-number small {
-  font-size: 22px;
+  font-size: 20px;
   font-weight: 600;
-  color: var(--proto-muted);
+  letter-spacing: 0;
+  color: var(--proto-faint);
 }
 
 .proto-hero-sub {
-  margin-top: 10px;
+  margin-top: 12px;
   font-size: 15px;
+  font-weight: 600;
 }
 
 .proto-hero-sub strong {
   color: var(--proto-warn);
+  font-family: var(--proto-mono);
+  font-variant-numeric: tabular-nums;
 }
 
 .proto-bar {
-  margin-top: 14px;
-  height: 8px;
+  margin-top: 16px;
+  height: 6px;
   border-radius: 999px;
-  background: #e7edf3;
+  background: var(--proto-track);
   overflow: hidden;
 }
 
@@ -171,17 +203,19 @@
   background: var(--proto-accent);
 }
 
-/* 區塊標題：不要 eyebrow，直接一句 */
+/* 段標：20px／800 */
 .proto-h2 {
-  font-size: 17px;
+  font-size: 20px;
   font-weight: 800;
-  margin: 24px 4px 10px;
+  letter-spacing: -0.02em;
+  margin: 28px 4px 12px;
 }
 
 .proto-card {
   background: var(--proto-card);
   border: 1px solid var(--proto-line);
-  border-radius: var(--proto-radius-card);
+  border-radius: var(--proto-radius);
+  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.04), 0 1px 2px -1px rgba(0, 0, 0, 0.06);
   padding: 16px;
 }
 
@@ -189,32 +223,53 @@
   margin-top: 10px;
 }
 
+@media (hover: hover) {
+  a.proto-card:hover,
+  div.proto-card:has(.proto-add:hover) {
+    border-color: var(--proto-line-strong);
+  }
+  .proto-gap-row:hover {
+    border-color: var(--proto-line-strong);
+  }
+}
+
+/* 缺口列：編號＋名＋數字（leaderboard 式） */
 .proto-gap {
-  display: flex;
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
   align-items: center;
   gap: 12px;
 }
 
+.proto-gap-rank {
+  font-family: var(--proto-mono);
+  font-size: 13px;
+  color: var(--proto-faint);
+  font-variant-numeric: tabular-nums;
+}
+
 .proto-gap-main {
-  flex: 1;
   min-width: 0;
 }
 
 .proto-gap-name {
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 700;
+  letter-spacing: -0.01em;
 }
 
 .proto-gap-detail {
-  font-size: 13px;
+  font-family: var(--proto-mono);
+  font-size: 12px;
   color: var(--proto-muted);
-  margin-top: 2px;
+  margin-top: 3px;
   font-variant-numeric: tabular-nums;
 }
 
 .proto-gap-short {
+  font-family: var(--proto-mono);
   font-size: 14px;
-  font-weight: 800;
+  font-weight: 700;
   color: var(--proto-warn);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
@@ -225,12 +280,13 @@
   align-items: center;
   gap: 8px;
   font-size: 14px;
+  font-weight: 600;
   color: var(--proto-ok);
 }
 
 .proto-pending {
   border: 1px solid var(--proto-line);
-  border-radius: var(--proto-radius-card);
+  border-radius: var(--proto-radius);
   background: var(--proto-card);
   margin-top: 10px;
 }
@@ -253,12 +309,12 @@
   color: var(--proto-muted);
 }
 
-/* 按鈕：全 pill，一行一字 */
+/* 按鈕：統一 10px */
 .proto-btn {
   display: inline-block;
   border: none;
   cursor: pointer;
-  border-radius: 999px;
+  border-radius: var(--proto-radius);
   font-size: 15px;
   font-weight: 700;
   padding: 12px 28px;
@@ -266,10 +322,11 @@
   color: var(--proto-accent-ink);
   text-decoration: none;
   white-space: nowrap;
+  box-shadow: 0 0 0 0.5px var(--proto-accent), 0 1px 1.5px 0 rgba(0, 0, 0, 0.2);
 }
 
 .proto-btn:active {
-  transform: scale(0.98);
+  transform: translateY(1px);
 }
 
 .proto-btn[disabled] {
@@ -281,6 +338,7 @@
   background: transparent;
   color: var(--proto-accent);
   border: 1px solid var(--proto-accent);
+  box-shadow: none;
 }
 
 .proto-btn-row {
@@ -295,17 +353,19 @@
   width: 100%;
   box-sizing: border-box;
   font-size: 16px;
+  font-family: inherit;
   padding: 13px 16px;
-  border-radius: var(--proto-radius-input);
-  border: 1px solid var(--proto-line);
+  border-radius: var(--proto-radius);
+  border: 1px solid var(--proto-line-strong);
   background: var(--proto-card);
   color: var(--proto-ink);
 }
 
 .proto-search::placeholder {
-  color: #93a1af;
+  color: #9aa0a6;
 }
 
+/* 課程卡 */
 .proto-course {
   display: flex;
   gap: 12px;
@@ -318,14 +378,16 @@
 }
 
 .proto-course-name {
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 700;
+  letter-spacing: -0.01em;
 }
 
 .proto-course-meta {
-  font-size: 13px;
+  font-family: var(--proto-mono);
+  font-size: 12px;
   color: var(--proto-muted);
-  margin-top: 3px;
+  margin-top: 4px;
 }
 
 .proto-add {
@@ -333,7 +395,7 @@
   border: 1px solid var(--proto-accent);
   background: transparent;
   color: var(--proto-accent);
-  border-radius: 999px;
+  border-radius: var(--proto-radius);
   font-size: 14px;
   font-weight: 700;
   padding: 8px 18px;
@@ -342,7 +404,7 @@
 }
 
 .proto-add:active {
-  transform: scale(0.98);
+  transform: translateY(1px);
 }
 
 .proto-add[disabled] {
@@ -363,7 +425,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 10px 0;
+  padding: 11px 0;
   border-top: 1px solid var(--proto-line);
   font-size: 14px;
 }
@@ -375,9 +437,11 @@
 .proto-plan-row-main {
   flex: 1;
   min-width: 0;
+  font-weight: 600;
 }
 
 .proto-plan-row-meta {
+  font-family: var(--proto-mono);
   color: var(--proto-muted);
   font-size: 12px;
   margin-top: 2px;
@@ -396,8 +460,8 @@
 .proto-toast {
   margin-top: 12px;
   font-size: 14px;
-  color: var(--proto-ok);
   font-weight: 700;
+  color: var(--proto-ok);
 }
 
 .proto-codebox {
@@ -405,27 +469,29 @@
   box-sizing: border-box;
   margin-top: 12px;
   font-size: 12px;
-  font-family: ui-monospace, monospace;
+  font-family: var(--proto-mono);
   border: 1px solid var(--proto-line);
-  border-radius: var(--proto-radius-input);
+  border-radius: var(--proto-radius);
   padding: 10px;
   background: var(--proto-bg);
   color: var(--proto-ink);
 }
 
-/* 成績 */
+/* 成績：學期微標＋列 */
 .proto-term {
-  font-size: 13px;
-  font-weight: 800;
+  font-family: var(--proto-mono);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
   color: var(--proto-muted);
-  margin: 20px 4px 8px;
+  margin: 24px 4px 8px;
 }
 
 .proto-record {
   display: flex;
   align-items: baseline;
   gap: 10px;
-  padding: 11px 0;
+  padding: 12px 0;
   border-top: 1px solid var(--proto-line);
   font-size: 14px;
 }
@@ -441,24 +507,27 @@
 }
 
 .proto-record-credits {
+  font-family: var(--proto-mono);
   color: var(--proto-muted);
   font-size: 12px;
   white-space: nowrap;
 }
 
 .proto-grade {
-  font-weight: 800;
+  font-family: var(--proto-mono);
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
-  min-width: 28px;
+  min-width: 32px;
   text-align: right;
 }
 
 /* 頁尾：免責只留一行 */
 .proto-footer {
-  margin-top: 32px;
+  margin-top: 36px;
   padding-top: 16px;
   border-top: 1px solid var(--proto-line);
-  font-size: 12px;
-  color: var(--proto-muted);
+  font-family: var(--proto-mono);
+  font-size: 11px;
+  color: var(--proto-faint);
   text-align: center;
 }

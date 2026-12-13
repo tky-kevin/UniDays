@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react'
+import { CalendarPlus, ChartBar, GraduationCap } from '@phosphor-icons/react'
 import './proto.css'
 
 const TABS = [
-  { href: '/proto', label: '進度' },
-  { href: '/proto/plan', label: '排課' },
-  { href: '/proto/records', label: '成績' },
+  { href: '/proto', label: '進度', Icon: ChartBar },
+  { href: '/proto/plan', label: '排課', Icon: CalendarPlus },
+  { href: '/proto/records', label: '成績', Icon: GraduationCap },
 ] as const
 
 export default function ProtoShell({
@@ -39,6 +40,7 @@ export default function ProtoShell({
       <nav className="proto-tabbar" aria-label="主導航">
         {TABS.map((tab, i) => (
           <a key={tab.href} href={tab.href} aria-current={i === index ? 'page' : undefined}>
+            <tab.Icon size={22} weight={i === index ? 'fill' : 'regular'} aria-hidden="true" />
             {tab.label}
           </a>
         ))}

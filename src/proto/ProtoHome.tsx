@@ -21,9 +21,10 @@ export default function ProtoHome() {
       </section>
 
       <h2 className="proto-h2">還沒達成的</h2>
-      {PROTO_GAPS.map((gap) => (
+      {PROTO_GAPS.map((gap, rank) => (
         <div className="proto-card" key={gap.id}>
           <div className="proto-gap">
+            <span className="proto-gap-rank">{String(rank + 1).padStart(2, '0')}</span>
             <div className="proto-gap-main">
               <div className="proto-gap-name">{gap.name}</div>
               <div className="proto-gap-detail">
