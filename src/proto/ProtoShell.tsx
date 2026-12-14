@@ -22,7 +22,10 @@ export default function ProtoShell({
     <div className="proto">
       <header className="proto-topbar">
         <div className="proto-topbar-row">
-          <span className="proto-brand">海大修課助手</span>
+          <a className="proto-brand" href="/proto">
+            <span className="proto-brand-mark" aria-hidden="true" />
+            海大修課助手
+          </a>
           <nav className="proto-topnav" aria-label="主導航">
             {TABS.map((tab, i) => (
               <a key={tab.href} href={tab.href} aria-current={i === index ? 'page' : undefined}>
@@ -30,6 +33,12 @@ export default function ProtoShell({
               </a>
             ))}
           </nav>
+          <div className="proto-top-right">
+            <span className="proto-term-pill">115-2</span>
+            <a className="proto-try" href="/proto/plan">
+              去排課
+            </a>
+          </div>
         </div>
       </header>
       <main className="proto-inner">
