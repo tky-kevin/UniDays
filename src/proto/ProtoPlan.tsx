@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react'
-import { Books } from '@phosphor-icons/react'
 import ProtoShell from './ProtoShell'
 import { PROTO_CATALOG, slotLabel } from './mock'
 import type { ProtoCourse } from './mock'
@@ -97,35 +96,20 @@ export default function ProtoPlan() {
 
   return (
     <ProtoShell active="plan">
-      <div className="proto-meta-row">
-        <div className="proto-meta-pills">
-          <span className="proto-meta-pill">115-2</span>
-          <span className="proto-meta-pill">
-            {picks.length} 門 · {totalCredits} 學分
-          </span>
-        </div>
-        {picks.length > 0 && (
-          <button className="proto-share" onClick={copy}>
-            複製選課碼
-          </button>
-        )}
-      </div>
-
       <section className="proto-hero" aria-label="排課">
-        <div className="proto-hero-title">
-          排課. <span>下學期想修什麼.</span>
-        </div>
+        <div className="proto-hero-dots" aria-hidden="true" />
+        <span className="proto-hero-meta">115-2 學期・登記抽籤</span>
+        <h1 className="proto-hero-title">Course Plan</h1>
+        <p className="proto-hero-copy">
+          搜尋課程，加入清單，儲存後複製選課碼。
+          選課時貼上即可逐筆填入。
+        </p>
       </section>
 
-      <section className="proto-sec" aria-label="課程結果">
-        <div className="proto-sec-head">
-          <h2 className="proto-h2">
-            課程. <span>搜到就加入清單.</span>
-          </h2>
-          <div className="proto-sec-controls">
-            <span className="proto-meta-pill">{results.length} 門</span>
-          </div>
-        </div>
+      <section className="proto-section" aria-label="課程搜尋">
+        <h2 className="proto-section-title">
+          <strong>Search.</strong> 下學期想修什麼？
+        </h2>
         <input
           className="proto-search"
           value={query}
@@ -133,62 +117,43 @@ export default function ProtoPlan() {
           placeholder="搜課名、老師、課號"
           aria-label="搜尋課程"
         />
-        <div style={{ marginTop: 12 }}>
-          <div className="proto-table-head" aria-hidden="true">
-            <span>Rank</span>
-            <span>課程</span>
-            <span>時間</span>
-            <span style={{ textAlign: 'right' }}>學分</span>
-          </div>
-          {results.map((course, i) => {
+        <div className="proto-cards" style={{ marginTop: 12 }}>
+          {results.map((course) => {
             const key = pickKey(course)
             const added = pickedKeys.has(key)
             return (
-              <div className="proto-row" key={key}>
-                <span className="proto-rank">{String(i + 1).padStart(2, '0')}</span>
-                <div className="proto-row-main">
-                  <span className="proto-iconbox">
-                    <Books size={13} aria-hidden="true" />
-                  </span>
-                  <span className="proto-row-name">{course.name}</span>
-                  <span className="proto-row-tag">{course.tag}</span>
+              <div className="proto-card" key={key}>
+                <div className="proto-card-top">
+                  <span>{course.code}</span>
+                  <span>{course.credits} 學分</span>
                 </div>
-                <div className="proto-row-bar" style={{ background: 'transparent', height: 'auto' }} aria-hidden="true">
-                  <div className="proto-plan-row-meta">
-                    {course.teachers.join('、')} · {course.slots.map(slotLabel).join('、')}
-                    <br />
-                    {course.code}
-                  </div>
+                <div className="proto-card-name">{course.name}</div>
+                <div className="proto-card-meta">
+                  {course.teachers.join('、')} · {course.slots.map(slotLabel).join('、')}
                 </div>
-                <div className="proto-row-nums">
-                  {course.credits} 學分
-                  <small>
-                    <button className="proto-add" disabled={added} onClick={() => add(course)} aria-label={added ? `已加入${course.name}` : `加入${course.name}`}>
-                      {added ? '已加入' : '加入'}
-                    </button>
-                  </small>
-                </div>
+                <div className="proto-card-meta">{course.tag}</div>
+                <button className="proto-add" disabled={added} onClick={() => add(course)}>
+                  {added ? '已加入' : '加入'}
+                </button>
               </div>
             )
           })}
         </div>
       </section>
 
-      <section className="proto-sec" aria-label="我的清單">
-        <div className="proto-sec-head">
-          <h2 className="proto-h2">
-            我的清單. <span>{picks.length} 門，共 {totalCredits} 學分.</span>
-          </h2>
-        </div>
-        <div className="proto-card" style={{ paddingTop: 6, paddingBottom: 6 }}>
+      <section className="proto-section" aria-label="我的清單">
+        <h2 className="proto-section-title">
+          <strong>Cart.</strong> 我的清單（{picks.length} 門，共 {totalCredits} 學分）。
+        </h2>
+        <div className="proto-list">
           {picks.length === 0 ? (
             <div className="proto-empty">還沒加入任何課，從上面搜尋加入吧</div>
           ) : (
             picks.map((pick) => (
-              <div className="proto-plan-row" key={pick.key}>
-                <div className="proto-plan-row-main">
-                  <div>{pick.course.name}</div>
-                  <div className="proto-plan-row-meta">
+              <div className="proto-list-row" key={pick.key}>
+                <div className="proto-list-main">
+                  <div className="proto-list-name">{pick.course.name}</div>
+                  <div className="proto-list-meta">
                     {pick.course.teachers.join('、')} · {pick.course.slots.map(slotLabel).join('、')}
                   </div>
                 </div>
@@ -199,7 +164,6 @@ export default function ProtoPlan() {
             ))
           )}
         </div>
-
         {picks.length > 0 && (
           <div className="proto-btn-row">
             <button className="proto-btn" onClick={() => setSaved(true)}>
