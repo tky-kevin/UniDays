@@ -99,7 +99,7 @@ export default function ProtoPlan() {
       <section className="proto-hero" aria-label="排課">
         <div className="proto-hero-dots" aria-hidden="true" />
         <span className="proto-hero-meta">115-2 學期・登記抽籤</span>
-        <h1 className="proto-hero-title">Course Plan</h1>
+        <h1 className="proto-hero-title">排課</h1>
         <p className="proto-hero-copy">
           搜尋課程，加入清單，儲存後複製選課碼。
           選課時貼上即可逐筆填入。
@@ -107,9 +107,7 @@ export default function ProtoPlan() {
       </section>
 
       <section className="proto-section" aria-label="課程搜尋">
-        <h2 className="proto-section-title">
-          <strong>Search.</strong> 下學期想修什麼？
-        </h2>
+        <h2 className="proto-section-title">下學期想修什麼</h2>
         <input
           className="proto-search"
           value={query}
@@ -143,7 +141,7 @@ export default function ProtoPlan() {
 
       <section className="proto-section" aria-label="我的清單">
         <h2 className="proto-section-title">
-          <strong>Cart.</strong> 我的清單（{picks.length} 門，共 {totalCredits} 學分）。
+          我的清單（{picks.length} 門，共 {totalCredits} 學分）
         </h2>
         <div className="proto-list">
           {picks.length === 0 ? (

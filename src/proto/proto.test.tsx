@@ -8,7 +8,7 @@ import ProtoPlan from './ProtoPlan'
 describe('可點原型（opencode 視覺）', () => {
   it('首頁只回答一個問題：還差幾學分', () => {
     render(<ProtoHome />)
-    expect(screen.getByRole('heading', { name: 'Graduation' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: '畢業進度' })).toBeTruthy()
     expect(screen.getByText('系內選修')).toBeTruthy()
     // 免責只留一行
     expect(screen.getByText('參考用，認定以系辦公告為準。')).toBeTruthy()

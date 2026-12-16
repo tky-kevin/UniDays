@@ -7,8 +7,8 @@ export default function ProtoHome() {
     <ProtoShell active="progress">
       <section className="proto-hero" aria-label="畢業進度">
         <div className="proto-hero-dots" aria-hidden="true" />
-        <span className="proto-hero-meta">Updated 12 月 6 日 03:14 GMT+8</span>
-        <h1 className="proto-hero-title">Graduation</h1>
+        <span className="proto-hero-meta">12 月 6 日更新</span>
+        <h1 className="proto-hero-title">畢業進度</h1>
         <p className="proto-hero-copy">
           已修 {PROTO_TOTAL_DONE} 學分，還差 {remaining} 學分。
           下面列出尚未達成的要求，達成的一律收起。
@@ -16,9 +16,7 @@ export default function ProtoHome() {
       </section>
 
       <section className="proto-section" aria-label="總學分">
-        <h2 className="proto-section-title">
-          <strong>Credits.</strong> 總學分進度。
-        </h2>
+        <h2 className="proto-section-title">總學分進度</h2>
         <div className="proto-big">
           {PROTO_TOTAL_DONE}
           <small>／{PROTO_TOTAL_NEED}</small>
@@ -29,9 +27,7 @@ export default function ProtoHome() {
       </section>
 
       <section className="proto-section" aria-label="尚未達成">
-        <h2 className="proto-section-title">
-          <strong>Gaps.</strong> 還沒達成的要求。
-        </h2>
+        <h2 className="proto-section-title">還沒達成的要求</h2>
         <div className="proto-rows">
           {PROTO_GAPS.map((gap, index) => {
             const short = gap.need - gap.done
@@ -65,9 +61,7 @@ export default function ProtoHome() {
       </section>
 
       <section className="proto-section" aria-label="已達成與待確認">
-        <h2 className="proto-section-title">
-          <strong>Done.</strong> 已達成與待確認。
-        </h2>
+        <h2 className="proto-section-title">已達成與待確認</h2>
         <div className="proto-card" style={{ flexDirection: 'row', alignItems: 'center', gap: 8, color: 'var(--ok)' }}>
           <span aria-hidden="true">✓</span>
           <span>{PROTO_MET_NOTE}</span>
