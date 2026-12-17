@@ -4,9 +4,6 @@ import { Skeleton } from './components/Skeleton'
 import ProgressPage from './pages/ProgressPage'
 import RecordsPage from './pages/RecordsPage'
 import PlanPage from './pages/PlanPage'
-import ProtoHome from './proto/ProtoHome'
-import ProtoPlan from './proto/ProtoPlan'
-import ProtoRecords from './proto/ProtoRecords'
 
 // 學生端與管理端共用同一個 SPA；管理端用 lazy 載入，避免學生首頁下載管理端程式碼。
 const AdminHomePage = lazy(() => import('./pages/AdminHomePage'))
@@ -38,10 +35,6 @@ export default function App() {
 
   if (path === '/records') return <RecordsPage />
   if (path === '/plan') return <PlanPage />
-  // S9 前可點原型（假資料）：/proto、/proto/plan、/proto/records
-  if (path === '/proto/plan') return <ProtoPlan />
-  if (path === '/proto/records') return <ProtoRecords />
-  if (path === '/proto') return <ProtoHome />
   if (path === '/admin') {
     return (
       <AdminRoute>

@@ -1,9 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Alert } from '../components/Alert'
-import { AppShell } from '../components/AppShell'
-import { EmptyState } from '../components/EmptyState'
-import { Skeleton } from '../components/Skeleton'
+import StudentShell from '../student/StudentShell'
 import { SyncDialog } from '../components/SyncDialog'
 import { ProgressApiError } from '../data/mockProgress'
 import { categoryLabel, recordStatusLabel } from '../data/recordLabels'
@@ -32,12 +29,11 @@ type Editor =
 const STATUS_OPTIONS = ['passed', 'failed', 'inProgress', 'transfer', 'waived', 'excluded', 'unknown']
 const CATEGORY_OPTIONS = ['CE', 'REQ', 'ELE', 'required', 'elective', 'unknown']
 
-type RecordTab = 'all' | 'pending' | 'overridden' | 'manual'
+type RecordTab = 'all' | 'pending' | 'manual'
 
 const RECORD_TABS: Array<{ value: RecordTab; label: string }> = [
   { value: 'all', label: '全部' },
   { value: 'pending', label: '待確認' },
-  { value: 'overridden', label: '已修正' },
   { value: 'manual', label: '個人新增' },
 ]
 
@@ -48,20 +44,10 @@ function formatTime(value: string | null): string {
   return date.toLocaleString('zh-TW', { dateStyle: 'medium', timeStyle: 'short' })
 }
 
-function statusClass(status: string): string {
-  if (status === 'passed' || status === 'transfer' || status === 'waived') return 'state-met'
-  if (status === 'failed') return 'state-notMet'
-  if (status === 'inProgress') return 'state-inprogress'
-  return 'state-unknown'
-}
-
-function displayTitle(record: StudentRecord): { title: string; secondary: string } {
-  const looksLikeCode = /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(record.courseCode) && /[0-9]/.test(record.courseCode)
-  const code = record.sourceCourseCode ?? (looksLikeCode ? record.courseCode : null)
-  const name = record.courseName && record.courseName !== code ? record.courseName : null
-  const title = name ?? record.courseName ?? code ?? record.courseCode
-  const secondary = code !== null && code !== title ? code : code === null ? '未提供課號' : '課名未提供'
-  return { title, secondary }
+function statusTone(status: string): 'ok' | 'warn' | undefined {
+  if (status === 'passed' || status === 'transfer' || status === 'waived') return 'ok'
+  if (status === 'failed') return 'warn'
+  return undefined
 }
 
 function RecordForm({
@@ -138,22 +124,7 @@ function RecordForm({
             <label htmlFor="record-code">課程代碼</label>
             <input id="record-code" value={courseCode} onChange={(event) => setCourseCode(event.target.value)} maxLength={40} />
           </div>
-        ) : (
-          <dl className="record-original">
-            <div>
-              <dt>原始學分</dt>
-              <dd>{editor.record.original.credits}</dd>
-            </div>
-            <div>
-              <dt>原始分類</dt>
-              <dd>{categoryLabel(editor.record.original.category)}</dd>
-            </div>
-            <div>
-              <dt>原始狀態</dt>
-              <dd>{recordStatusLabel(editor.record.original.status)}</dd>
-            </div>
-          </dl>
-        )}
+        ) : null}
 
         <div className="form-field">
           <label htmlFor="record-name">課程名稱</label>
@@ -273,37 +244,6 @@ function ImportDialog({ onClose, onImported }: { onClose: () => void; onImported
             placeholder="courseCode,courseName,credits,category,status,term"
           />
         </div>
-        {parsed.rows.length > 0 ? (
-          <div className="csv-preview">
-            <p>
-              預覽 {parsed.rows.length} 列（最多顯示前 5 列）
-            </p>
-            <table>
-              <thead>
-                <tr>
-                  <th>課號</th>
-                  <th>課名</th>
-                  <th>學分</th>
-                  <th>分類</th>
-                  <th>狀態</th>
-                  <th>學期</th>
-                </tr>
-              </thead>
-              <tbody>
-                {parsed.rows.slice(0, 5).map((row) => (
-                  <tr key={row.line}>
-                    <td>{row.courseCode}</td>
-                    <td>{row.courseName ?? '—'}</td>
-                    <td>{row.credits}</td>
-                    <td>{categoryLabel(row.category)}</td>
-                    <td>{recordStatusLabel(row.status)}</td>
-                    <td>{row.term ?? '—'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : null}
         {parsed.problems.length > 0 ? (
           <ul className="csv-problems" role="alert">
             {parsed.problems.slice(0, 8).map((problem, index) => (
@@ -311,7 +251,6 @@ function ImportDialog({ onClose, onImported }: { onClose: () => void; onImported
                 第 {problem.line} 列：{problem.message}
               </li>
             ))}
-            {parsed.problems.length > 8 ? <li>另有 {parsed.problems.length - 8} 個問題。</li> : null}
           </ul>
         ) : null}
         {error ? <p className="field-error">{error}</p> : null}
@@ -337,14 +276,15 @@ export default function RecordsPage({ load = loadRecords }: { load?: Loader }) {
   const [view, setView] = useState<View>({ status: 'loading' })
   const [reloadKey, setReloadKey] = useState(0)
   const [search, setSearch] = useState('')
-  const [statusFilter, setStatusFilter] = useState('all')
   const [tab, setTab] = useState<RecordTab>('all')
+  const [editMode, setEditMode] = useState(false)
   const [editor, setEditor] = useState<Editor | null>(null)
   const [importOpen, setImportOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
   const [syncOpen, setSyncOpen] = useState(false)
+  const [synced, setSynced] = useState(false)
 
   useEffect(() => {
     document.title = '修課紀錄｜NTOUER Academic Planner'
@@ -374,16 +314,14 @@ export default function RecordsPage({ load = loadRecords }: { load?: Loader }) {
 
   const reload = () => setReloadKey((key) => key + 1)
   const records = view.status === 'ready' ? view.records : []
-  const mixedSources =
-    records.some((record) => record.source === 'seed') && records.some((record) => record.source === 'ais')
+  const dataSyncedAt = view.status === 'ready' ? view.dataSyncedAt : null
+  const mixedSources = records.some((record) => record.source === 'seed') && records.some((record) => record.source === 'ais')
 
   const visible = useMemo(() => {
     const keyword = search.trim().toLowerCase()
     return records.filter((record) => {
       if (tab === 'pending' && record.category !== 'unknown') return false
-      if (tab === 'overridden' && record.overridden.length === 0) return false
       if (tab === 'manual' && record.source !== 'manual') return false
-      if (statusFilter !== 'all' && record.status !== statusFilter) return false
       if (keyword.length === 0) return true
       return (
         record.courseCode.toLowerCase().includes(keyword) ||
@@ -391,17 +329,18 @@ export default function RecordsPage({ load = loadRecords }: { load?: Loader }) {
         (record.term ?? '').toLowerCase().includes(keyword)
       )
     })
-  }, [records, search, statusFilter, tab])
+  }, [records, search, tab])
 
-  const tabCounts = useMemo(
-    () => ({
-      all: records.length,
-      pending: records.filter((record) => record.category === 'unknown').length,
-      overridden: records.filter((record) => record.overridden.length > 0).length,
-      manual: records.filter((record) => record.source === 'manual').length,
-    }),
-    [records],
-  )
+  const byTerm = useMemo(() => {
+    const groups = new Map<string, StudentRecord[]>()
+    for (const record of visible) {
+      const key = record.term ?? '未標示學期'
+      const list = groups.get(key) ?? []
+      list.push(record)
+      groups.set(key, list)
+    }
+    return [...groups.entries()].sort(([a], [b]) => (a > b ? -1 : a < b ? 1 : 0))
+  }, [visible])
 
   async function save(value: RecordPatch | ManualRecordInput) {
     if (!editor) return
@@ -468,202 +407,163 @@ export default function RecordsPage({ load = loadRecords }: { load?: Loader }) {
     }
   }
 
-  const notice =
-    view.status === 'ready'
-      ? `資料時間 ${formatTime(view.dataSyncedAt)}｜個人修正不會改寫教務系統`
-      : '個人修正只影響你的檢核結果，不會改寫教務系統資料。'
-
   return (
-    <AppShell active="records" notice={notice} noticeLabel="修課資料" signedOut={view.status === 'unauthenticated'}>
-      <main id="main-content" className="page-width progress-main">
-        <div className="progress-intro">
-          <div>
-            <h2>修課紀錄</h2>
-          </div>
-          <div className="intro-actions">
-            {view.status === 'unauthenticated' ? null : (
-              <button type="button" className="button-primary sync-button" onClick={() => setSyncOpen(true)}>
-                同步教務資料
-              </button>
-            )}
-          </div>
+    <StudentShell active="records">
+      <section className="stu-hero" aria-label="成績同步">
+        <div className="stu-hero-dots" aria-hidden="true" />
+        <span className="stu-hero-meta">上次同步 {formatTime(dataSyncedAt)}</span>
+        <h1 className="stu-hero-title">成績同步</h1>
+        <p className="stu-hero-copy">學校現在看到的我。同步後，進度頁的數字會跟著更新。</p>
+        <div className="stu-btn-row">
+          {view.status === 'unauthenticated' ? null : (
+            <button
+              type="button"
+              className="stu-btn"
+              onClick={() => {
+                setSynced(false)
+                setSyncOpen(true)
+              }}
+            >
+              同步成績
+            </button>
+          )}
+          <button
+            type="button"
+            className="stu-btn stu-btn-ghost"
+            aria-pressed={editMode}
+            onClick={() => setEditMode((mode) => !mode)}
+          >
+            {editMode ? '完成修正' : '修正資料'}
+          </button>
         </div>
+        {synced ? <div className="stu-toast">已是最新</div> : null}
+      </section>
 
-        {view.status === 'loading' ? <Skeleton /> : null}
+      {view.status === 'loading' ? (
+        <section className="stu-section" aria-label="載入中">
+          <p className="stu-empty">載入中…</p>
+        </section>
+      ) : null}
 
-        {view.status === 'unauthenticated' ? (
-          <section className="state-panel">
-            <h2>請用 Google 登入</h2>
-            <p>登入後才能看到你的修課紀錄。</p>
-            <a className="button-primary" href="/auth/google/start">
+      {view.status === 'unauthenticated' ? (
+        <section className="stu-section" aria-label="請登入">
+          <h2 className="stu-section-title">請用 Google 登入</h2>
+          <p className="stu-empty">登入後才能看到你的修課紀錄。</p>
+          <div className="stu-btn-row">
+            <a className="stu-btn" href="/auth/google/start">
               用 Google 登入
             </a>
-          </section>
-        ) : null}
+          </div>
+        </section>
+      ) : null}
 
-        {view.status === 'error' ? (
-          <section className="state-panel" role="alert">
-            <h2>無法載入修課紀錄</h2>
-            <p>{view.message}</p>
-            <p className="state-request-id">錯誤代碼：{view.code}｜請求編號：{view.requestId ?? '（未提供）'}</p>
-            <button type="button" className="button-secondary" onClick={reload}>
+      {view.status === 'error' ? (
+        <section className="stu-section" aria-label="載入失敗">
+          <h2 className="stu-section-title">載入失敗</h2>
+          <p className="stu-empty">
+            {view.message}（{view.code}）
+          </p>
+          <div className="stu-btn-row">
+            <button type="button" className="stu-btn" onClick={reload}>
               重新載入
             </button>
-          </section>
-        ) : null}
+          </div>
+        </section>
+      ) : null}
 
-        {view.status === 'ready' ? (
-          <>
-            {mixedSources ? (
-              <Alert tone="warning" title="種子資料與 AIS 資料同時存在">
-                這個帳號同時有種子示範紀錄與 AIS 同步紀錄，同名課程可能被算兩次。請重新執行{' '}
-                <code>npm run db:seed</code> 重置示範資料，或再同步一次讓 AIS 取代種子紀錄。
-              </Alert>
-            ) : null}
-            {toast ? (
-              <Alert tone="info" title="已更新">
-                {toast}
-              </Alert>
-            ) : null}
-            {actionError ? (
-              <Alert tone="danger" title="操作沒有完成">
-                {actionError}
-              </Alert>
-            ) : null}
-
-            <div className="record-tabs" role="tablist" aria-label="紀錄分類">
-              {RECORD_TABS.map((item) => (
-                <button
-                  key={item.value}
-                  type="button"
-                  role="tab"
-                  id={`record-tab-${item.value}`}
-                  aria-selected={tab === item.value}
-                  aria-controls="record-list-panel"
-                  className={`filter-button${tab === item.value ? ' is-active' : ''}`}
-                  onClick={() => setTab(item.value)}
-                >
-                  {item.label} <span className="tab-count">{tabCounts[item.value]}</span>
-                </button>
-              ))}
+      {view.status === 'ready' ? (
+        <section className="stu-section" aria-label="修課紀錄">
+          <h2 className="stu-section-title">修課紀錄</h2>
+          {mixedSources ? (
+            <p className="stu-empty">這個帳號同時有種子示範紀錄與 AIS 同步紀錄，同名課程可能被算兩次。</p>
+          ) : null}
+          {toast ? <div className="stu-toast">{toast}</div> : null}
+          {actionError ? <div className="stu-toast" style={{ color: 'var(--neg)' }}>{actionError}</div> : null}
+          <input
+            className="stu-search"
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="搜課名、課號、學期"
+            aria-label="搜尋修課紀錄"
+          />
+          <div className="stu-btn-row" role="group" aria-label="紀錄分類">
+            {RECORD_TABS.map((item) => (
+              <button
+                key={item.value}
+                type="button"
+                className={tab === item.value ? 'stu-btn' : 'stu-btn stu-btn-ghost'}
+                aria-pressed={tab === item.value}
+                onClick={() => setTab(item.value)}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+          {editMode ? (
+            <div className="stu-btn-row">
+              <button type="button" className="stu-btn stu-btn-ghost" onClick={() => setImportOpen(true)}>
+                匯入 CSV
+              </button>
+              <button type="button" className="stu-btn stu-btn-ghost" onClick={() => setEditor({ mode: 'create' })}>
+                新增個人紀錄
+              </button>
             </div>
-
-            <div className="record-toolbar" id="record-list-panel" role="tabpanel" aria-labelledby={`record-tab-${tab}`}>
-              <div className="filter-group">
-                <label className="sr-only" htmlFor="record-search">
-                  搜尋課程
-                </label>
-                <input
-                  id="record-search"
-                  className="search-input"
-                  type="search"
-                  placeholder="搜尋課名、課號或學期"
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                />
-                <label className="sr-only" htmlFor="record-filter">
-                  依狀態篩選
-                </label>
-                <select id="record-filter" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
-                  <option value="all">全部狀態</option>
-                  {STATUS_OPTIONS.map((value) => (
-                    <option key={value} value={value}>
-                      {recordStatusLabel(value)}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="record-toolbar-actions">
-                <button type="button" className="button-secondary" onClick={() => setImportOpen(true)}>
-                  匯入 CSV
-                </button>
-                <button type="button" className="button-primary" onClick={() => setEditor({ mode: 'create' })}>
-                  新增個人紀錄
-                </button>
-              </div>
-            </div>
-
-            {tab === 'pending' ? (
-              <Alert tone="info" title="待確認分類">
-                這些紀錄的課名或課號還沒對到官方分類；請按「編輯」選分類，或按「恢復原始值」回到 AIS 的判定。不確定的分類不會被當成已達成。
-              </Alert>
-            ) : null}
-
-            <p className="record-count">
-              共 {visible.length} 筆
-              {records.length !== visible.length ? `（全部 ${records.length} 筆）` : ''}
-              {search || statusFilter !== 'all' ? '，已套用篩選' : ''}
-            </p>
-
-            {visible.length === 0 ? (
-              <EmptyState title="沒有符合條件的紀錄" description="清除搜尋或切換狀態，或新增一筆個人紀錄。" />
-            ) : (
-              <ul className="record-list" aria-label="修課紀錄">
-                {visible.map((record) => (
-                  <li className="record-row" key={record.recordKey}>
-                    <div className="record-main">
-                      <div className="record-title">
-                        <strong>{displayTitle(record).title}</strong>
-                        <span className="record-code">{displayTitle(record).secondary}</span>
+          ) : null}
+          {visible.length === 0 ? (
+            <p className="stu-empty">沒有符合條件的紀錄。</p>
+          ) : (
+            byTerm.map(([term, items]) => (
+              <div key={term}>
+                <div className="stu-term">{term} 學期</div>
+                <div className="stu-list">
+                  {items.map((record) => (
+                    <div className="stu-list-row" key={record.recordKey}>
+                      <div className="stu-list-main">
+                        <div className="stu-list-name">
+                          {record.courseName ?? record.courseCode}
+                          {record.overridden.length > 0 ? '（已修正）' : ''}
+                        </div>
+                        <div className="stu-list-meta">
+                          {record.courseName ? `${record.courseCode}・` : ''}
+                          {record.credits} 學分・{categoryLabel(record.category)}
+                          {record.source === 'manual' ? '・個人新增' : ''}
+                        </div>
                       </div>
-                      <div className="record-badges">
-                        <span className="tag">
-                          {record.source === 'manual' ? '手動新增' : record.source === 'seed' ? '種子示範' : 'AIS'}
+                      <span className="stu-pill" data-tone={statusTone(record.status)}>
+                        {recordStatusLabel(record.status)}
+                      </span>
+                      {editMode ? (
+                        <span className="stu-row-actions">
+                          <button type="button" className="stu-remove" disabled={busy} onClick={() => setEditor({ mode: 'edit', record })}>
+                            編輯
+                          </button>
+                          {record.status === 'excluded' || record.overridden.length > 0 ? (
+                            <button type="button" className="stu-remove" disabled={busy} onClick={() => void restore(record)}>
+                              恢復
+                            </button>
+                          ) : (
+                            <button type="button" className="stu-remove" disabled={busy} onClick={() => void exclude(record)}>
+                              排除
+                            </button>
+                          )}
+                          {record.source === 'manual' ? (
+                            <button type="button" className="stu-remove" disabled={busy} onClick={() => void remove(record)}>
+                              刪除
+                            </button>
+                          ) : null}
                         </span>
-                        {record.overridden.length > 0 ? <span className="manual-pill">已修正</span> : null}
-                        {record.owner === 'other' ? <span className="tag">外系</span> : null}
-                      </div>
-                    </div>
-                    <dl className="record-meta">
-                      <div>
-                        <dt>學分</dt>
-                        <dd>{record.credits}</dd>
-                      </div>
-                      <div>
-                        <dt>分類</dt>
-                        <dd>{categoryLabel(record.category)}</dd>
-                      </div>
-                      <div>
-                        <dt>狀態</dt>
-                        <dd>
-                          <span className={`state-pill ${statusClass(record.status)}`}>{recordStatusLabel(record.status)}</span>
-                        </dd>
-                      </div>
-                      <div>
-                        <dt>學期</dt>
-                        <dd>{record.term ?? '—'}</dd>
-                      </div>
-                    </dl>
-                    <div className="record-actions">
-                      <button type="button" className="text-button" disabled={busy} onClick={() => setEditor({ mode: 'edit', record })}>
-                        編輯
-                      </button>
-                      {record.status === 'excluded' || record.overridden.length > 0 ? (
-                        <button type="button" className="text-button" disabled={busy} onClick={() => void restore(record)}>
-                          恢復原始值
-                        </button>
-                      ) : (
-                        <button type="button" className="text-button danger" disabled={busy} onClick={() => void exclude(record)}>
-                          排除
-                        </button>
-                      )}
-                      {record.source === 'manual' ? (
-                        <button type="button" className="text-button danger" disabled={busy} onClick={() => void remove(record)}>
-                          刪除
-                        </button>
                       ) : null}
                     </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </>
-        ) : null}
-      </main>
-
-      {editor ? (
-        <RecordForm editor={editor} busy={busy} onCancel={() => setEditor(null)} onSave={save} />
+                  ))}
+                </div>
+              </div>
+            ))
+          )}
+        </section>
       ) : null}
+
+      {editor ? <RecordForm editor={editor} busy={busy} onCancel={() => setEditor(null)} onSave={save} /> : null}
       {importOpen ? (
         <ImportDialog
           onClose={() => setImportOpen(false)}
@@ -673,7 +573,15 @@ export default function RecordsPage({ load = loadRecords }: { load?: Loader }) {
           }}
         />
       ) : null}
-      {syncOpen ? <SyncDialog onClose={() => setSyncOpen(false)} onSynced={reload} /> : null}
-    </AppShell>
+      {syncOpen ? (
+        <SyncDialog
+          onClose={() => setSyncOpen(false)}
+          onSynced={() => {
+            setSynced(true)
+            reload()
+          }}
+        />
+      ) : null}
+    </StudentShell>
   )
 }

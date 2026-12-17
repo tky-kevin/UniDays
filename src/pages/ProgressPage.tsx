@@ -1,13 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { Alert } from '../components/Alert'
-import { AppShell } from '../components/AppShell'
-import { EmptyState } from '../components/EmptyState'
-import { ErrorState } from '../components/ErrorState'
-import { ProfileForm } from '../components/ProfileForm'
-import { Skeleton } from '../components/Skeleton'
+import { useEffect, useMemo, useState } from 'react'
+import StudentShell from '../student/StudentShell'
 import { SyncDialog } from '../components/SyncDialog'
+import { ProfileForm } from '../components/ProfileForm'
 import { ProgressApiError } from '../data/mockProgress'
-import type { ProgressCountedEntry, ProgressData, ProgressRequirement, Scenario } from '../data/mockProgress'
+import type { ProgressData, ProgressRequirement, Scenario } from '../data/mockProgress'
 import { loadProgress } from '../api/progress'
 import { loadRuleVersion } from '../api/rules'
 import type { RuleVersionDetail } from '../api/rules'
@@ -25,69 +21,39 @@ type View =
   | { status: 'unauthenticated' }
   | { status: 'profile'; requestId: string | null; message: string }
 
-type Filter = 'all' | 'notMet' | 'unknown' | 'met'
-
-const OVERALL_LABEL = {
-  complete: '已滿足',
-  unconfirmed: '尚有條件待確認',
-  incomplete: '尚未完成',
-} as const
-
-const STATE_LABEL = {
-  met: '已達成',
-  notMet: '未達成',
-  unknown: '尚未確認',
-} as const
-
-const SCENARIO_BUTTONS: Array<{ value: Scenario; label: string }> = [
-  { value: 'completed', label: '已完成' },
-  { value: 'inProgress', label: '含修課中' },
-]
-
-const FILTERS: Array<{ value: Filter; label: string }> = [
-  { value: 'all', label: '全部' },
-  { value: 'notMet', label: '未達成' },
-  { value: 'unknown', label: '待確認' },
-  { value: 'met', label: '已達成' },
-]
-
-type GroupKey = 'pools' | 'required' | 'core' | 'ce' | 'status' | 'other'
-
-const GROUP_LABEL: Record<GroupKey, string> = {
-  pools: '學分池',
-  required: '指定必修',
-  core: '核心與系內選修',
-  ce: '共同教育',
-  status: '非學分條件',
-  other: '其他條件',
-}
-
-const GROUP_ORDER: GroupKey[] = ['pools', 'required', 'core', 'ce', 'status', 'other']
-
-/**
- * 規則包沒有明講「這一組叫什麼」，所以用已知 ID 與 kind 做保守分組；
- * 認不出來的節點放「其他條件」，不猜它的學分歸屬。
- */
-function groupOf(requirement: ProgressRequirement): GroupKey {
-  const id = requirement.id
-  if (['R01', 'R02', 'R03', 'R05', 'R06'].includes(id)) return 'pools'
-  if (id === 'R04') return 'required'
-  if (id === 'R07') return 'core'
-  if (/^R(0[89]|1[0-4])$/.test(id)) return 'ce'
-  if (/^R(1[5-9])$/.test(id)) return 'status'
-  if (requirement.kind === 'total' || requirement.kind === 'pool') return 'pools'
-  if (requirement.kind === 'courseSet') return 'required'
-  if (requirement.kind === 'status') return 'status'
-  if (requirement.kind === 'credits') return 'ce'
-  return 'other'
-}
-
 function gapOf(requirement: ProgressRequirement): number {
   if (requirement.gap !== undefined) return requirement.gap
   if (requirement.credits !== undefined && requirement.min !== undefined) {
     return Math.max(0, requirement.min - requirement.credits)
   }
   return requirement.state === 'met' ? 0 : 1
+}
+
+/** 列出還差什麼：一句學生看得懂的話。 */
+function subLabel(requirement: ProgressRequirement): string | null {
+  if (requirement.credits !== undefined && requirement.min !== undefined) {
+    return `已修 ${requirement.credits}／應修 ${requirement.min}`
+  }
+  if (requirement.missingCount !== undefined && requirement.missingCount > 0) {
+    return `還缺 ${requirement.missingCount} 門`
+  }
+  if (requirement.missing && requirement.missing.length > 0) {
+    const preview = requirement.missing.slice(0, 3).join('、')
+    const more = requirement.missing.length > 3 ? `等 ${requirement.missing.length} 項` : ''
+    return `還缺：${preview}${more}`
+  }
+  return null
+}
+
+/** 總學分那條：kind total 優先，否則取額度最大的學分型要求。 */
+function totalRequirement(data: ProgressData): ProgressRequirement | null {
+  const byKind = data.requirements.find((requirement) => requirement.kind === 'total')
+  if (byKind) return byKind
+  const credited = data.requirements.filter(
+    (requirement) => requirement.credits !== undefined && requirement.min !== undefined,
+  )
+  if (credited.length === 0) return null
+  return credited.reduce((a, b) => ((b.min ?? 0) > (a.min ?? 0) ? b : a))
 }
 
 function formatTime(value: string | null): string {
@@ -102,41 +68,15 @@ function isProfileRelated(error: ProgressApiError): boolean {
   const details = error.details
   if (
     Array.isArray(details) &&
-    details.some(
-      (detail) => typeof detail === 'object' && detail !== null && (detail as { reason?: unknown }).reason === 'missing-profile',
-    )
+    details.some((detail) => typeof detail === 'object' && detail !== null && (detail as { reason?: unknown }).reason === 'missing-profile')
   ) {
     return true
   }
   return /系所|入學年度|學制/.test(error.message)
 }
 
-function EntryList({
-  title,
-  entries,
-}: {
-  title: string
-  entries: readonly ProgressCountedEntry[] | undefined
-}) {
-  if (!entries || entries.length === 0) return null
-  return (
-    <div className="detail-block">
-      <h4>{title}</h4>
-      <ul className="detail-chips">
-        {entries.map((entry, index) => (
-          <li key={`${entry.courseCode}-${index}`}>
-            <strong>{entry.courseCode}</strong>
-            <span>{entry.credits} 學分</span>
-            {entry.cappedBy ? <em>上限：{entry.cappedBy}</em> : null}
-            {entry.note ? <em>{entry.note}</em> : null}
-          </li>
-        ))}
-      </ul>
-    </div>
-  )
-}
-
-function RequirementDetail({
+/** 待確認抽屜裡的單條明細：採計／截斷／法源＋手動覆蓋（P3＋P4，預設收起）。 */
+function PendingDetail({
   requirement,
   rule,
   busy,
@@ -147,107 +87,49 @@ function RequirementDetail({
   busy: boolean
   onOverride: (state: 'met' | 'notMet' | 'unknown') => void
 }) {
-  const clause = requirement.clauseId
-    ? rule?.clauses.find((entry) => entry.clauseId === requirement.clauseId)
-    : undefined
+  const clause = requirement.clauseId ? rule?.clauses.find((entry) => entry.clauseId === requirement.clauseId) : undefined
   const source = clause ? rule?.sources.find((entry) => entry.sourceId === clause.sourceId) : undefined
   const canOverride =
     (!requirement.children || requirement.children.length === 0) &&
     (requirement.kind === 'status' || requirement.statusKey !== undefined)
-
   return (
-    <div className="requirement-detail">
-      {requirement.missing && requirement.missing.length > 0 ? (
-        <div className="detail-block">
-          <h4>還缺少</h4>
-          <ul className="detail-chips">
-            {requirement.missing.map((item) => (
-              <li key={item}>{item}</li>
-            ))}
-          </ul>
+    <div className="stu-pending-body">
+      {requirement.counted && requirement.counted.length > 0 ? (
+        <div>
+          <strong>已採計</strong>
+          <div>{requirement.counted.map((entry) => `${entry.courseCode} ${entry.credits} 學分`).join('、')}</div>
         </div>
       ) : null}
-
-      <EntryList title="已採計" entries={requirement.counted} />
-      <EntryList title="未採計／被上限截斷" entries={requirement.skipped} />
-
-      {clause ? (
-        <div className="detail-block">
-          <h4>依據</h4>
-          <p className="detail-quote">{clause.text}</p>
-          <p className="detail-source">
-            {source ? `${source.title}｜${source.locator}` : clause.sourceId}
-            {clause.locator ? `｜${clause.locator}` : ''}
-          </p>
+      {requirement.missing && requirement.missing.length > 0 ? (
+        <div>
+          <strong>還缺少</strong>
+          <div>{requirement.missing.join('、')}</div>
         </div>
-      ) : (
-        <p className="detail-source">這項條件沒有連結到條文；請以規則版本與系所公告為準。</p>
-      )}
-
+      ) : null}
+      {clause ? (
+        <div>
+          <strong>依據</strong>
+          <div>
+            {clause.text}（{source ? `${source.title}` : clause.sourceId}
+            {clause.locator ? `｜${clause.locator}` : ''}）
+          </div>
+        </div>
+      ) : null}
       {canOverride ? (
-        <div className="detail-actions" aria-label={`手動設定 ${requirement.name}`}>
-          <span className="detail-label">{requirement.manual ? '已手動設定' : '系統無法判定時，可由你自行設定'}</span>
-          <button type="button" className="button-small" disabled={busy} onClick={() => onOverride('met')}>
+        <div className="stu-btn-row">
+          <button type="button" className="stu-add" disabled={busy} onClick={() => onOverride('met')}>
             設為已達成
           </button>
-          <button type="button" className="button-small" disabled={busy} onClick={() => onOverride('notMet')}>
+          <button type="button" className="stu-add" disabled={busy} onClick={() => onOverride('notMet')}>
             設為未達成
           </button>
           {requirement.manual ? (
-            <button type="button" className="text-button" disabled={busy} onClick={() => onOverride('unknown')}>
+            <button type="button" className="stu-remove" disabled={busy} onClick={() => onOverride('unknown')}>
               清除手動設定
             </button>
           ) : null}
         </div>
       ) : null}
-    </div>
-  )
-}
-
-function RequirementDrawer({
-  requirement,
-  rule,
-  busy,
-  onClose,
-  onOverride,
-}: {
-  requirement: ProgressRequirement
-  rule: RuleVersionDetail | null
-  busy: boolean
-  onClose: () => void
-  onOverride: (state: 'met' | 'notMet' | 'unknown') => void
-}) {
-  const closeRef = useRef<HTMLButtonElement | null>(null)
-
-  useEffect(() => {
-    closeRef.current?.focus()
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
-
-  return (
-    <div className="drawer-backdrop" role="presentation" onClick={onClose}>
-      <aside
-        className="requirement-drawer"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="requirement-drawer-title"
-        onClick={(event) => event.stopPropagation()}
-      >
-        <div className="drawer-head">
-          <div>
-            <p className="drawer-eyebrow">條件詳情</p>
-            <h3 id="requirement-drawer-title">{requirement.name}</h3>
-          </div>
-          <button ref={closeRef} type="button" className="dialog-close" aria-label="關閉條件詳情" onClick={onClose}>
-            ×
-          </button>
-        </div>
-        <RequirementDetail requirement={requirement} rule={rule} busy={busy} onOverride={onOverride} />
-      </aside>
     </div>
   )
 }
@@ -259,12 +141,10 @@ export default function ProgressPage({
   load?: Loader
   loadRule?: RuleLoader
 }) {
-  const [scenario, setScenario] = useState<Scenario>('completed')
+  const [scenario, setScenario] = useState<Scenario>('inProgress')
   const [view, setView] = useState<View>({ status: 'loading' })
   const [reloadKey, setReloadKey] = useState(0)
   const [syncOpen, setSyncOpen] = useState(false)
-  const [filter, setFilter] = useState<Filter>('all')
-  const [selectedId, setSelectedId] = useState<string | null>(null)
   const [rule, setRule] = useState<RuleVersionDetail | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
@@ -326,41 +206,23 @@ export default function ProgressPage({
 
   const reload = () => setReloadKey((key) => key + 1)
 
-  const visibleRequirements = useMemo(() => {
-    if (!data) return []
-    if (filter === 'all') return data.requirements
-    return data.requirements.filter((requirement) => requirement.state === filter)
-  }, [data, filter])
+  const total = data ? totalRequirement(data) : null
+  const totalNeed = total?.min ?? null
+  const remaining = totalNeed === null || !data ? null : Math.max(0, totalNeed - data.totalCredits)
 
   const gaps = useMemo(() => {
     if (!data) return []
     return data.requirements
-      .filter((requirement) => requirement.state !== 'met')
+      .filter((requirement) => requirement.state === 'notMet')
       .sort((a, b) => {
         const required = Number(b.required !== false) - Number(a.required !== false)
         if (required !== 0) return required
         return gapOf(b) - gapOf(a)
       })
-      .slice(0, 3)
   }, [data])
 
-  const grouped = useMemo(() => {
-    const buckets = new Map<GroupKey, ProgressRequirement[]>()
-    for (const requirement of visibleRequirements) {
-      const key = groupOf(requirement)
-      const list = buckets.get(key) ?? []
-      list.push(requirement)
-      buckets.set(key, list)
-    }
-    return GROUP_ORDER
-      .map((key) => ({ key, label: GROUP_LABEL[key], items: buckets.get(key) ?? [] }))
-      .filter((group) => group.items.length > 0)
-  }, [visibleRequirements])
-
-  const selected = useMemo(
-    () => (data && selectedId ? data.requirements.find((requirement) => requirement.id === selectedId) ?? null : null),
-    [data, selectedId],
-  )
+  const metCount = data ? data.requirements.filter((requirement) => requirement.state === 'met').length : 0
+  const pending = data ? data.requirements.filter((requirement) => requirement.state === 'unknown') : []
 
   async function applyOverride(requirement: ProgressRequirement, state: 'met' | 'notMet' | 'unknown') {
     if (!data || busyId) return
@@ -380,287 +242,186 @@ export default function ProgressPage({
     }
   }
 
-  const notice = data
-    ? '結果依已發布規則版本與你的有效修課資料計算；個人修正不會改寫教務系統。'
-    : '尚未取得資料'
-
   return (
-    <AppShell active="progress" notice={notice} signedOut={signedOut}>
-      <main id="main-content" className="page-width progress-main">
-        <div className="progress-intro">
-          <div>
-            <h2>畢業進度</h2>
-          </div>
-          <div className="intro-actions">
-            <div className="scenario-switch" role="group" aria-label="情境切換">
-              {SCENARIO_BUTTONS.map((item) => (
-                <button
-                  key={item.value}
-                  type="button"
-                  aria-pressed={scenario === item.value}
-                  className={`scenario-button${scenario === item.value ? ' is-active' : ''}`}
-                  onClick={() => setScenario(item.value)}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
-            {signedOut ? null : (
-              <button type="button" className="button-primary sync-button" onClick={() => setSyncOpen(true)}>
-                同步教務資料
-              </button>
-            )}
-          </div>
+    <StudentShell active="progress">
+      <section className="stu-hero" aria-label="畢業進度">
+        <div className="stu-hero-dots" aria-hidden="true" />
+        <span className="stu-hero-meta">
+          {data ? `資料時間 ${formatTime(data.dataSyncedAt)}・規則 ${data.versionId}` : '畢業進度'}
+        </span>
+        <h1 className="stu-hero-title">畢業進度</h1>
+        <p className="stu-hero-copy">
+          {data && remaining !== null
+            ? `已修 ${data.totalCredits} 學分，還差 ${remaining} 學分。下面列出尚未達成的要求，達成的一律收起。`
+            : '下面列出尚未達成的要求，達成的一律收起。'}
+        </p>
+        <div className="stu-btn-row">
+          <button
+            type="button"
+            className={scenario === 'inProgress' ? 'stu-btn' : 'stu-btn stu-btn-ghost'}
+            aria-pressed={scenario === 'inProgress'}
+            onClick={() => setScenario('inProgress')}
+          >
+            含修課中
+          </button>
+          <button
+            type="button"
+            className={scenario === 'completed' ? 'stu-btn' : 'stu-btn stu-btn-ghost'}
+            aria-pressed={scenario === 'completed'}
+            onClick={() => setScenario('completed')}
+          >
+            只算已通過
+          </button>
+          {signedOut ? null : (
+            <button type="button" className="stu-btn stu-btn-ghost" onClick={() => setSyncOpen(true)}>
+              同步成績
+            </button>
+          )}
         </div>
+      </section>
 
-        {view.status === 'loading' ? <Skeleton /> : null}
+      {view.status === 'loading' ? (
+        <section className="stu-section" aria-label="載入中">
+          <p className="stu-empty">載入中…</p>
+        </section>
+      ) : null}
 
-        {view.status === 'unauthenticated' ? (
-          <section className="state-panel" aria-labelledby="signin-heading">
-            <h2 id="signin-heading">請用 Google 登入</h2>
-            <p>登入後才能取得你的修課紀錄與畢業進度。</p>
-            <a className="button-primary" href="/auth/google/start">
+      {view.status === 'unauthenticated' ? (
+        <section className="stu-section" aria-label="請登入">
+          <h2 className="stu-section-title">請用 Google 登入</h2>
+          <p className="stu-empty">登入後才能取得你的修課紀錄與畢業進度。</p>
+          <div className="stu-btn-row">
+            <a className="stu-btn" href="/auth/google/start">
               用 Google 登入
             </a>
-          </section>
-        ) : null}
+          </div>
+        </section>
+      ) : null}
 
-        {view.status === 'empty' ? (
-          <EmptyState title="目前沒有可顯示的條件" description="這份規則版本還沒有任何條件，或你的資料尚未同步。" />
-        ) : null}
+      {view.status === 'empty' ? (
+        <section className="stu-section" aria-label="沒有條件">
+          <h2 className="stu-section-title">目前沒有可顯示的條件</h2>
+          <p className="stu-empty">這份規則版本還沒有任何條件，或你的資料尚未同步。</p>
+        </section>
+      ) : null}
 
-        {view.status === 'error' ? (
-          <ErrorState code={view.code} requestId={view.requestId} message={view.message} onRetry={reload} />
-        ) : null}
+      {view.status === 'error' ? (
+        <section className="stu-section" aria-label="載入失敗">
+          <h2 className="stu-section-title">載入失敗</h2>
+          <p className="stu-empty">
+            {view.message}（{view.code}）
+          </p>
+          <div className="stu-btn-row">
+            <button type="button" className="stu-btn" onClick={reload}>
+              重新載入
+            </button>
+          </div>
+        </section>
+      ) : null}
 
-        {view.status === 'forbidden' ? (
-          <section className="state-panel" role="alert">
-            <h2>你沒有檢視這份進度的權限</h2>
-            <p>請確認你登入的帳號與系所，或請系所管理者協助開通。</p>
-            <p className="state-request-id">請求編號：{view.requestId ?? '（未提供）'}</p>
-          </section>
-        ) : null}
+      {view.status === 'forbidden' ? (
+        <section className="stu-section" aria-label="沒有權限">
+          <h2 className="stu-section-title">你沒有檢視這份進度的權限</h2>
+          <p className="stu-empty">請確認你登入的帳號與系所，或請系所管理者協助開通。</p>
+        </section>
+      ) : null}
 
-        {view.status === 'profile' ? (
-          <>
-            <p className="profile-message">{view.message}</p>
-            <ProfileForm onSaved={reload} />
-          </>
-        ) : null}
+      {view.status === 'profile' ? (
+        <section className="stu-section" aria-label="補資料">
+          <p className="stu-empty">{view.message}</p>
+          <ProfileForm onSaved={reload} />
+        </section>
+      ) : null}
 
-        {view.status === 'ready' ? (
-          <>
-            <div className="status-bar" aria-label="資料狀態">
-              <span>
-                <strong>資料時間</strong> {formatTime(view.data.dataSyncedAt)}
-              </span>
-              <span>
-                <strong>規則版本</strong> {view.data.versionId}
-              </span>
-              <span>
-                <strong>待確認</strong>{' '}
-                {view.data.requirements.filter((requirement) => requirement.state === 'unknown').length} 項
-              </span>
-              {view.data.openConflicts.length > 0 ? (
-                <span className="status-warning">
-                  <strong>未解衝突</strong> {view.data.openConflicts.length} 項
-                </span>
-              ) : null}
-              <span className="status-disclaimer">參考用，非官方畢業審核</span>
-            </div>
-
-            <section className="progress-summary" aria-label="整體結果">
-              <div className={`overall overall-${view.data.overall}`}>
-                <span className="overall-label">{OVERALL_LABEL[view.data.overall]}</span>
-                <strong className="summary-number">{view.data.totalCredits}</strong>
-                <span className="summary-unit">學分</span>
+      {view.status === 'ready' && data ? (
+        <>
+          {totalNeed !== null ? (
+            <section className="stu-section" aria-label="總學分">
+              <h2 className="stu-section-title">總學分進度</h2>
+              <div className="stu-big">
+                {data.totalCredits}
+                <small>／{totalNeed}</small>
               </div>
-              <dl className="summary-details">
-                <div>
-                  <dt>已達成條件</dt>
-                  <dd>
-                    {view.data.requirements.filter((requirement) => requirement.state === 'met').length}／
-                    {view.data.requirements.length}
-                  </dd>
-                </div>
-                <div>
-                  <dt>待確認</dt>
-                  <dd>{view.data.requirements.filter((requirement) => requirement.state === 'unknown').length}</dd>
-                </div>
-                <div>
-                  <dt>手動設定</dt>
-                  <dd>{view.data.requirements.filter((requirement) => requirement.manual).length}</dd>
-                </div>
-                <div>
-                  <dt>未解衝突</dt>
-                  <dd>{view.data.openConflicts.length}</dd>
-                </div>
-              </dl>
+              <div className="stu-big-label">
+                還差 <strong style={{ color: 'var(--neg)' }}>{remaining}</strong> 學分
+              </div>
             </section>
+          ) : null}
 
-            {view.data.openConflicts.length > 0 ? (
-              <p className="inline-note">
-                未解衝突：{view.data.openConflicts.join('、')}；結果暫列「{OVERALL_LABEL[view.data.overall]}」。
-              </p>
-            ) : null}
-
-            {actionError ? (
-              <Alert tone="danger" title="手動設定沒有儲存">
-                {actionError}
-              </Alert>
-            ) : null}
-
-            <section className="gap-priority" aria-labelledby="gap-heading">
-              <div className="section-head">
-                <div>
-                  <h3 id="gap-heading">優先處理</h3>
-                  <p>先從影響最大的缺口開始；這裡只列前三項，完整條件在下方。</p>
-                </div>
-                <a className="text-link" href="/plan">
-                  前往規劃 →
-                </a>
-              </div>
-              {gaps.length === 0 ? (
-                <p className="inline-note">目前沒有已知缺口。</p>
-              ) : (
-                <ul className="gap-list">
-                  {gaps.map((requirement) => (
-                    <li key={requirement.id}>
-                      <div>
-                        <strong>{requirement.name}</strong>
-                        <span>
-                          {STATE_LABEL[requirement.state]}
-                          {requirement.gap ? ` · 尚缺 ${requirement.gap} 學分` : ''}
-                          {requirement.missingCount ? ` · 缺 ${requirement.missingCount} 門` : ''}
-                        </span>
-                      </div>
-                      <a
-                        className="button-secondary inline-button"
-                        href={`/plan?requirement=${encodeURIComponent(requirement.id)}`}
-                      >
-                        找課補缺
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-
-            <div className="progress-toolbar">
-              <div className="filter-group" role="group" aria-label="條件篩選">
-                {FILTERS.map((item) => (
-                  <button
-                    key={item.value}
-                    type="button"
-                    className={`filter-button${filter === item.value ? ' is-active' : ''}`}
-                    aria-pressed={filter === item.value}
-                    onClick={() => setFilter(item.value)}
-                  >
-                    {item.label}
-                  </button>
-                ))}
-              </div>
-              <a className="text-link" href="/records">
-                查看修課紀錄 →
-              </a>
-            </div>
-
-            {grouped.length === 0 ? (
-              <EmptyState title="這個篩選沒有條件" description="切換到「全部」看完整畢業條件。" />
+          <section className="stu-section" aria-label="尚未達成">
+            <h2 className="stu-section-title">還沒達成的要求</h2>
+            {gaps.length === 0 ? (
+              <p className="stu-empty">目前沒有已知缺口。</p>
             ) : (
-              <div className="requirement-groups">
-                {grouped.map((group) => {
-                  const met = group.items.filter((requirement) => requirement.state === 'met').length
+              <div className="stu-rows">
+                {gaps.map((requirement, index) => {
+                  const short = gapOf(requirement)
+                  const percent =
+                    requirement.credits !== undefined && requirement.min
+                      ? Math.min(100, Math.round((requirement.credits / requirement.min) * 100))
+                      : 0
                   return (
-                    <section className="requirement-group" key={group.key} aria-labelledby={`group-${group.key}`}>
-                      <div className="group-head">
-                        <h3 id={`group-${group.key}`}>{group.label}</h3>
-                        <span>
-                          {met}／{group.items.length} 已達成
-                        </span>
+                    <div className="stu-row" key={requirement.id}>
+                      <span className="stu-row-rank">{String(index + 1).padStart(2, '0')}</span>
+                      <div className="stu-row-name">
+                        {requirement.name}
+                        {subLabel(requirement) ? <div className="stu-row-sub">{subLabel(requirement)}</div> : null}
                       </div>
-                      <ul className="requirement-list" aria-label={group.label}>
-                        {group.items.map((requirement) => {
-                          const percent =
-                            requirement.credits !== undefined && requirement.min
-                              ? Math.min(100, Math.round((requirement.credits / requirement.min) * 100))
-                              : null
-                          return (
-                            <li className={`requirement-card requirement-${requirement.state}`} key={requirement.id}>
-                              <div className="requirement-head">
-                                <h4>{requirement.name}</h4>
-                                <div className="requirement-badges">
-                                  {requirement.manual ? <span className="manual-pill">手動設定</span> : null}
-                                  <span className={`state-pill state-${requirement.state}`}>
-                                    {STATE_LABEL[requirement.state]}
-                                  </span>
-                                </div>
-                              </div>
-                              {requirement.credits !== undefined && requirement.min !== undefined ? (
-                                <>
-                                  <p className="requirement-meta">
-                                    已取得 {requirement.credits}／{requirement.min} 學分
-                                    {requirement.gap ? `，尚缺 ${requirement.gap}` : ''}
-                                  </p>
-                                  <div className="progress-track" aria-hidden="true">
-                                    <span style={{ width: `${percent ?? 0}%` }} />
-                                  </div>
-                                </>
-                              ) : null}
-                              {requirement.state === 'unknown' && !requirement.manual ? (
-                                <p className="requirement-note">
-                                  尚未確認，不會當成未通過；你可以查看明細後手動設定。
-                                </p>
-                              ) : null}
-                              <button
-                                type="button"
-                                className="text-button requirement-open"
-                                onClick={() => setSelectedId(requirement.id)}
-                              >
-                                查看明細與依據 →
-                              </button>
-                            </li>
-                          )
-                        })}
-                      </ul>
-                    </section>
+                      <div
+                        className="stu-row-bar"
+                        role="progressbar"
+                        aria-valuenow={percent}
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-label={`${requirement.name}進度`}
+                      >
+                        <i style={{ width: `${percent}%` }} />
+                      </div>
+                      <span className="stu-row-value" data-tone="warn">
+                        差 {short}
+                      </span>
+                    </div>
                   )
                 })}
               </div>
             )}
+          </section>
 
-            {view.data.trace && view.data.trace.length > 0 ? (
-              <details className="trace-panel">
-                <summary>全部採計與排除明細（{view.data.trace.length} 筆）</summary>
-                <ul className="trace-list">
-                  {view.data.trace.map((entry, index) => (
-                    <li key={`${entry.courseCode}-${index}`}>
-                      <strong>{entry.courseCode}</strong>
-                      <span>{entry.courseName ?? '—'}</span>
-                      <span>{entry.pool}</span>
-                      <span>{entry.credits} 學分</span>
-                      {entry.cappedBy ? <em>上限：{entry.cappedBy}</em> : null}
-                      {entry.excludedReason ? <em>排除：{entry.excludedReason}</em> : null}
-                    </li>
-                  ))}
-                </ul>
-              </details>
+          <section className="stu-section" aria-label="已達成與待確認">
+            <h2 className="stu-section-title">已達成與待確認</h2>
+            <div className="stu-card" style={{ flexDirection: 'row', alignItems: 'center', gap: 8, color: 'var(--ok)' }}>
+              <span aria-hidden="true">✓</span>
+              <span>
+                {metCount}／{data.requirements.length} 已達成
+              </span>
+            </div>
+            <div style={{ height: 8 }} />
+            <details className="stu-pending">
+              <summary>待確認（{pending.length}）</summary>
+              {pending.map((requirement) => (
+                <details key={requirement.id}>
+                  <summary className="stu-pending-body">
+                    <strong>{requirement.name}</strong>
+                    <div>系統判不出來，點開看明細或手動設定</div>
+                  </summary>
+                  <PendingDetail
+                    requirement={requirement}
+                    rule={rule}
+                    busy={busyId === requirement.id}
+                    onOverride={(state) => void applyOverride(requirement, state)}
+                  />
+                </details>
+              ))}
+            </details>
+            {actionError ? <p className="stu-toast" style={{ color: 'var(--neg)' }}>{actionError}</p> : null}
+            {data.openConflicts.length > 0 ? (
+              <p className="stu-empty">未解衝突：{data.openConflicts.join('、')}</p>
             ) : null}
-
-            {selected ? (
-              <RequirementDrawer
-                requirement={selected}
-                rule={rule}
-                busy={busyId === selected.id}
-                onClose={() => setSelectedId(null)}
-                onOverride={(state) => void applyOverride(selected, state)}
-              />
-            ) : null}
-          </>
-        ) : null}
-      </main>
+          </section>
+        </>
+      ) : null}
 
       {syncOpen ? <SyncDialog onClose={() => setSyncOpen(false)} onSynced={reload} /> : null}
-    </AppShell>
+    </StudentShell>
   )
 }

@@ -1,17 +1,14 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Alert } from '../components/Alert'
-import { AppShell } from '../components/AppShell'
-import { EmptyState } from '../components/EmptyState'
-import { ErrorState } from '../components/ErrorState'
-import { Skeleton } from '../components/Skeleton'
+import StudentShell from '../student/StudentShell'
 import { ProgressApiError } from '../data/mockProgress'
 import type { ProgressData, Scenario } from '../data/mockProgress'
 import { loadProgress } from '../api/progress'
-import { loadPlan, savePlan } from '../api/plan'
-import type { PlanData, PlanInputItem } from '../api/plan'
+import { loadPlan, loadPlanExport, savePlan } from '../api/plan'
+import type { PlanData, PlanExportItem, PlanInputItem } from '../api/plan'
 import { searchCourses } from '../api/courses'
 import type { CourseSearchQuery, CourseSearchResult, CourseSummary } from '../api/courses'
+import { decodePlanShortCode, encodePlanShortCode } from '../extension/short-code'
 
 export interface PlanPageProps {
   loadPlan?: (term?: string) => Promise<PlanData>
@@ -26,39 +23,14 @@ type PlanView =
   | { status: 'unauthenticated' }
   | { status: 'error'; code: string; requestId: string | null; message: string }
 
-const RISK_LABEL = {
-  prerequisite: {
-    met: '先修已符合',
-    missing: '先修未符合',
-    none: '無已知先修',
-    unknown: '先修未驗證',
-  },
-  offering: {
-    offered: '本學期有開課紀錄',
-    historical: '僅歷史開課',
-    unknown: '開課未驗證',
-  },
-  conflict: {
-    none: '未發現已知衝堂',
-    conflict: '可能衝堂',
-    unknown: '衝堂未驗證',
-  },
-} as const
-
-function formatTerm(value: string): boolean {
-  return /^\d{3}-[1-4]$/.test(value)
-}
-
-function riskTone(value: string): string {
-  if (value === 'conflict' || value === 'missing') return 'risk-danger'
-  if (value === 'unknown') return 'risk-unknown'
-  return 'risk-ok'
-}
+const DEFAULT_TERM = '115-2'
+const TERM_PATTERN = /^\d{3}-[1-4]$/
 
 function daysLabel(weekday: number): string {
   return ['', '一', '二', '三', '四', '五', '六', '日'][weekday] ?? String(weekday)
 }
 
+/** 儲存前後哪些要求變了（L1 收斂試算用）。 */
 function changedRequirements(before: ProgressData | null, after: ProgressData | null) {
   if (!before || !after) return []
   return after.requirements
@@ -71,16 +43,17 @@ function changedRequirements(before: ProgressData | null, after: ProgressData | 
       return {
         id: requirement.id,
         name: requirement.name,
-        beforeState: previous.state,
-        afterState: requirement.state,
         beforeCredits,
         afterCredits,
         delta: afterCredits - beforeCredits,
-        beforeGap: previous.gap ?? null,
-        afterGap: requirement.gap ?? null,
       }
     })
     .filter((entry): entry is NonNullable<typeof entry> => entry !== null)
+}
+
+function slotLabel(slot: { weekday: number; periodCode: string; room?: string | null }): string {
+  const room = slot.room ? `／${slot.room}` : ''
+  return `週${daysLabel(slot.weekday)} ${slot.periodCode}${room}`
 }
 
 export default function PlanPage({
@@ -89,8 +62,8 @@ export default function PlanPage({
   searchCourses: searchFn = searchCourses,
   loadProgress: loadProgressFn = loadProgress,
 }: PlanPageProps) {
-  const [termInput, setTermInput] = useState('115-1')
-  const [term, setTerm] = useState('115-1')
+  const [termInput, setTermInput] = useState(DEFAULT_TERM)
+  const [term, setTerm] = useState(DEFAULT_TERM)
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<CourseSummary[]>([])
   const [searchState, setSearchState] = useState<'idle' | 'loading' | 'error'>('idle')
@@ -102,6 +75,8 @@ export default function PlanPage({
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
+  const [copied, setCopied] = useState<'idle' | 'done' | 'manual'>('idle')
+  const [manualCode, setManualCode] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
 
   useEffect(() => {
@@ -114,6 +89,7 @@ export default function PlanPage({
     setMessage(null)
     setActionError(null)
     setWhatIf(null)
+    setCopied('idle')
     Promise.all([loadPlanFn(term), loadProgressFn('inProgress')])
       .then(([plan, progress]) => {
         if (!active) return
@@ -142,8 +118,9 @@ export default function PlanPage({
   const plan = planView.status === 'ready' ? planView.data : null
   const savedByCode = useMemo(() => new Map((plan?.items ?? []).map((item) => [item.courseCode, item])), [plan])
   const resultByCode = useMemo(() => new Map(results.map((course) => [course.courseCode, course])), [results])
-  const changed = useMemo(() => changedRequirements(base, whatIf), [base, whatIf])
   const selectedCodes = useMemo(() => new Set(items.map((item) => item.courseCode)), [items])
+  const changed = useMemo(() => changedRequirements(base, whatIf), [base, whatIf])
+  const totalCredits = items.reduce((sum, item) => sum + (savedByCode.get(item.courseCode)?.credits ?? 0), 0)
   const unsaved = useMemo(() => {
     if (!plan) return items.length > 0
     const saved = new Set(plan.items.map((item) => `${item.courseCode}|${item.sectionId}|${item.offeringId ?? ''}`))
@@ -153,8 +130,8 @@ export default function PlanPage({
   function switchTerm(event: FormEvent) {
     event.preventDefault()
     const next = termInput.trim()
-    if (!formatTerm(next)) {
-      setActionError('學期格式必須是 115-1。')
+    if (!TERM_PATTERN.test(next)) {
+      setActionError('學期格式必須是 115-2。')
       return
     }
     setActionError(null)
@@ -208,249 +185,249 @@ export default function PlanPage({
     }
   }
 
-  const notice = '規劃結果是參考，不保證開課、選課資格、衝堂或畢業審核結果。'
+  function buildShortCode(exported: { term: string; items: PlanExportItem[] }): string {
+    const code = encodePlanShortCode({
+      format: 'plan-export-v1',
+      term: exported.term,
+      items: exported.items.map((item, order) => ({
+        courseCode: item.courseCode,
+        sectionId: item.sectionId,
+        offeringId: item.offeringId,
+        sourcePkno: item.sourcePkno,
+        order,
+        display: item.display
+          ? {
+              courseName: item.display.courseName,
+              instructors: item.display.instructors,
+              meetingSlots: item.display.meetingSlots.map((slot) => ({
+                weekday: slot.weekday,
+                periodCode: slot.periodCode,
+                room: slot.room ?? null,
+              })),
+              classroom: item.display.classroom,
+            }
+          : null,
+      })),
+    })
+    // 自我驗證：編出來必須解得回去，否則不給複製。
+    const roundtrip = decodePlanShortCode(code)
+    if (!roundtrip.ok) throw new Error('short-code roundtrip failed')
+    return code
+  }
+
+  async function copy() {
+    try {
+      const exported = await loadPlanExport(term)
+      const code = buildShortCode(exported)
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(code)
+        setCopied('done')
+      } else {
+        setManualCode(code)
+        setCopied('manual')
+      }
+    } catch {
+      setCopied('idle')
+      setActionError('選課碼產生失敗，請稍後再試。')
+    }
+  }
 
   return (
-    <AppShell active="plan" notice={notice} noticeLabel="參考規劃" signedOut={planView.status === 'unauthenticated'}>
-      <main id="main-content" className="page-width progress-main">
-        <div className="progress-intro">
-          <div>
-            <h2>修課規劃</h2>
-            <p className="section-subtitle">
-              選一個未來學期，從課程主檔加入課程，再用同一套畢業規則試算缺口是否收斂。
-            </p>
-          </div>
-          <form className="term-switcher" onSubmit={switchTerm}>
-            <label htmlFor="plan-term">規劃學期</label>
-            <input
-              id="plan-term"
-              value={termInput}
-              onChange={(event) => setTermInput(event.target.value)}
-              inputMode="numeric"
-              placeholder="115-1"
-              maxLength={5}
-            />
-            <button type="submit" className="button-secondary">
-              切換
-            </button>
-          </form>
-        </div>
+    <StudentShell active="plan">
+      <section className="stu-hero" aria-label="排課">
+        <div className="stu-hero-dots" aria-hidden="true" />
+        <span className="stu-hero-meta">{term} 學期・登記抽籤</span>
+        <h1 className="stu-hero-title">排課</h1>
+        <p className="stu-hero-copy">搜尋課程，加入清單，儲存後複製選課碼。選課時貼上即可逐筆填入。</p>
+        <form className="stu-term-row" onSubmit={switchTerm} aria-label="規劃學期">
+          <label htmlFor="plan-term">規劃學期</label>
+          <input id="plan-term" value={termInput} onChange={(event) => setTermInput(event.target.value)} maxLength={5} />
+          <button type="submit" className="stu-btn stu-btn-ghost">
+            切換
+          </button>
+        </form>
+      </section>
 
-        {planView.status === 'loading' ? <Skeleton /> : null}
+      {planView.status === 'loading' ? (
+        <section className="stu-section" aria-label="載入中">
+          <p className="stu-empty">載入中…</p>
+        </section>
+      ) : null}
 
-        {planView.status === 'unauthenticated' ? (
-          <section className="state-panel">
-            <h2>請用 Google 登入</h2>
-            <p>登入後才能儲存你的修課計畫。</p>
-            <a className="button-primary" href="/auth/google/start">
+      {planView.status === 'unauthenticated' ? (
+        <section className="stu-section" aria-label="請登入">
+          <h2 className="stu-section-title">請用 Google 登入</h2>
+          <p className="stu-empty">登入後才能儲存你的修課計畫。</p>
+          <div className="stu-btn-row">
+            <a className="stu-btn" href="/auth/google/start">
               用 Google 登入
             </a>
-          </section>
-        ) : null}
+          </div>
+        </section>
+      ) : null}
 
-        {planView.status === 'error' ? (
-          <ErrorState code={planView.code} requestId={planView.requestId} message={planView.message} onRetry={() => setReloadKey((key) => key + 1)} />
-        ) : null}
+      {planView.status === 'error' ? (
+        <section className="stu-section" aria-label="載入失敗">
+          <h2 className="stu-section-title">載入失敗</h2>
+          <p className="stu-empty">
+            {planView.message}（{planView.code}）
+          </p>
+          <div className="stu-btn-row">
+            <button type="button" className="stu-btn" onClick={() => setReloadKey((key) => key + 1)}>
+              重新載入
+            </button>
+          </div>
+        </section>
+      ) : null}
 
-        {planView.status === 'ready' ? (
-          <div className="plan-layout">
-            <section className="panel plan-search" aria-labelledby="course-search-heading">
-              <div className="section-head">
-                <div>
-                  <h3 id="course-search-heading">找課程</h3>
-                  <p>只搜尋已匯入的課程主檔；沒有收錄的課不會憑空出現。</p>
-                </div>
-              </div>
-              <form className="course-search-form" onSubmit={runSearch}>
-                <label className="sr-only" htmlFor="course-query">
-                  課程名稱或課號
-                </label>
-                <input
-                  id="course-query"
-                  className="search-input"
-                  value={query}
-                  onChange={(event) => setQuery(event.target.value)}
-                  placeholder="課名或課號，例如 軟體工程"
-                />
-                <button type="submit" className="button-primary" disabled={searchState === 'loading'}>
+      {planView.status === 'ready' ? (
+        <>
+          <section className="stu-section" aria-label="課程搜尋">
+            <h2 className="stu-section-title">下學期想修什麼</h2>
+            <form onSubmit={runSearch}>
+              <input
+                className="stu-search"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="搜課名、老師、課號"
+                aria-label="搜尋課程"
+              />
+              <div className="stu-btn-row">
+                <button type="submit" className="stu-btn" disabled={searchState === 'loading'}>
                   {searchState === 'loading' ? '搜尋中…' : '搜尋'}
                 </button>
-              </form>
-              {searchError ? <Alert tone="danger" title="搜尋失敗">{searchError}</Alert> : null}
-              {searchState === 'idle' && results.length === 0 && query.trim().length > 0 ? (
-                <EmptyState title="沒有符合的課程" description="換個課名或課號；主檔目前只含已匯入的目標系所。" />
-              ) : null}
-              {results.length > 0 ? (
-                <ul className="course-result-list" aria-label="課程搜尋結果">
-                  {results.map((course) => (
-                    <li key={course.courseCode} className="course-result">
-                      <div>
-                        <strong>{course.courseName}</strong>
-                        <span className="course-result-meta">
-                          {course.courseCode}｜{course.credits} 學分
-                          {course.department ? `｜${course.department}` : ''}
-                          {course.offeredTerms.length > 0 ? `｜開課：${course.offeredTerms.slice(0, 3).join('、')}` : '｜開課未收錄'}
-                        </span>
-                      </div>
-                      <button
-                        type="button"
-                        className="button-secondary inline-button"
-                        disabled={selectedCodes.has(course.courseCode)}
-                        onClick={() => addCourse(course)}
-                      >
-                        {selectedCodes.has(course.courseCode) ? '已在計畫' : '加入'}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-            </section>
+              </div>
+            </form>
+            {searchError ? <p className="stu-toast" style={{ color: 'var(--neg)' }}>{searchError}</p> : null}
+            <div className="stu-cards" style={{ marginTop: 12 }}>
+              {results.map((course) => {
+                const added = selectedCodes.has(course.courseCode)
+                return (
+                  <div className="stu-card" key={course.courseCode}>
+                    <div className="stu-card-top">
+                      <span>{course.courseCode}</span>
+                      <span>{course.credits} 學分</span>
+                    </div>
+                    <div className="stu-card-name">{course.courseName}</div>
+                    <div className="stu-card-meta">
+                      {course.department ?? '系所未收錄'}
+                      {course.offeredTerms.length > 0 ? `・開課：${course.offeredTerms.slice(0, 3).join('、')}` : '・開課未收錄'}
+                    </div>
+                    <button className="stu-add" disabled={added} onClick={() => addCourse(course)}>
+                      {added ? '已加入' : '加入'}
+                    </button>
+                  </div>
+                )
+              })}
+            </div>
+            {searchState === 'idle' && results.length === 0 && query.trim().length > 0 ? (
+              <p className="stu-empty">沒有符合的課程；換個課名或課號。</p>
+            ) : null}
+          </section>
 
-            <section className="panel plan-list-panel" aria-labelledby="plan-list-heading">
-              <div className="section-head">
-                <div>
-                  <h3 id="plan-list-heading">{term} 計畫</h3>
-                  <p>{items.length} 門課程{unsaved ? '，有未儲存的變更' : ''}</p>
-                </div>
-                <button type="button" className="button-primary" disabled={busy} onClick={() => void saveAndEvaluate()}>
+          <section className="stu-section" aria-label="我的清單">
+            <h2 className="stu-section-title">
+              我的清單（{items.length} 門{totalCredits > 0 ? `，共 ${totalCredits} 學分` : ''}）
+              {unsaved ? '・有未儲存的變更' : ''}
+            </h2>
+            <div className="stu-list">
+              {items.length === 0 ? (
+                <div className="stu-empty">還沒加入任何課，從上面搜尋加入吧</div>
+              ) : (
+                items.map((item) => {
+                  const saved = savedByCode.get(item.courseCode)
+                  const name = saved?.courseName ?? resultByCode.get(item.courseCode)?.courseName ?? item.courseCode
+                  return (
+                    <div className="stu-list-row" key={item.courseCode}>
+                      <div className="stu-list-main">
+                        <div className="stu-list-name">{name}</div>
+                        <div className="stu-list-meta">
+                          {item.courseCode}・{saved ? `${saved.credits} 學分` : '尚未儲存'}
+                          {saved?.alreadyPassed ? '・已修過' : ''}
+                        </div>
+                        {saved && saved.offerings.length > 0 ? (
+                          <div className="stu-list-meta">
+                            {saved.offerings
+                              .map((offering) => {
+                                const teachers = offering.instructors.length > 0 ? offering.instructors.join('、') : '老師未收錄'
+                                const slots = offering.meetingSlots.map(slotLabel).join('、')
+                                return `${offering.section || '未分班'} ${teachers}${slots ? ` ${slots}` : ''}`
+                              })
+                              .join('；')}
+                          </div>
+                        ) : null}
+                        {saved?.risk.prerequisite === 'missing' ? (
+                          <div className="stu-list-meta" style={{ color: 'var(--neg)' }}>
+                            先修未符合{saved.prerequisites?.textZh ? `：${saved.prerequisites.textZh}` : ''}
+                          </div>
+                        ) : null}
+                      </div>
+                      <button className="stu-remove" onClick={() => removeCourse(item.courseCode)} aria-label={`移除${name}`}>
+                        移除
+                      </button>
+                    </div>
+                  )
+                })
+              )}
+            </div>
+            {items.length > 0 ? (
+              <div className="stu-btn-row">
+                <button className="stu-btn" disabled={busy} onClick={() => void saveAndEvaluate()}>
                   {busy ? '儲存中…' : '儲存並試算'}
                 </button>
+                <button className="stu-btn stu-btn-ghost" onClick={() => void copy()}>
+                  複製選課碼
+                </button>
               </div>
+            ) : null}
+            {message ? <div className="stu-toast">{message}</div> : null}
+            {actionError ? <div className="stu-toast" style={{ color: 'var(--neg)' }}>{actionError}</div> : null}
+            {copied === 'done' ? <div className="stu-toast">已複製，選課時貼上即可</div> : null}
+            {copied === 'manual' ? (
+              <textarea className="stu-codebox" readOnly rows={4} value={manualCode} aria-label="選課短碼（手動複製）" />
+            ) : null}
+          </section>
 
-              {message ? <Alert tone="info" title="規劃狀態">{message}</Alert> : null}
-              {actionError ? <Alert tone="danger" title="沒有完成">{actionError}</Alert> : null}
-
-              {items.length === 0 ? (
-                <EmptyState title="計畫還是空的" description="從左側搜尋課程，加入後再按「儲存並試算」。" />
-              ) : (
-                <ul className="plan-item-list" aria-label="計畫課程">
-                  {items.map((input) => {
-                    const saved = savedByCode.get(input.courseCode)
-                    const result = resultByCode.get(input.courseCode)
-                    const name = saved?.courseName ?? result?.courseName ?? input.courseCode
-                    const credits = saved?.credits ?? result?.credits ?? 0
-                    return (
-                      <li className="plan-item" key={input.courseCode}>
-                        <div className="plan-item-main">
-                          <div>
-                            <strong>{name}</strong>
-                            <span className="course-result-meta">
-                              {input.courseCode}｜{credits} 學分
-                              {saved?.catalog?.department ? `｜${saved.catalog.department}` : ''}
-                            </span>
-                          </div>
-                          <div className="plan-item-badges">
-                            {saved?.alreadyPassed ? <span className="tag tag-warning">已修過</span> : null}
-                            {saved ? (
-                              <>
-                                <span className={`tag ${riskTone(saved.risk.prerequisite)}`}>
-                                  {RISK_LABEL.prerequisite[saved.risk.prerequisite]}
-                                </span>
-                                <span className={`tag ${riskTone(saved.risk.offering)}`}>
-                                  {RISK_LABEL.offering[saved.risk.offering]}
-                                </span>
-                                <span className={`tag ${riskTone(saved.risk.conflict)}`}>
-                                  {RISK_LABEL.conflict[saved.risk.conflict]}
-                                </span>
-                              </>
-                            ) : (
-                              <span className="tag">尚未儲存，風險未驗證</span>
-                            )}
-                          </div>
-                          {saved?.prerequisites ? (
-                            <p className="plan-item-note">
-                              先修原文：{saved.prerequisites.textZh ?? saved.prerequisites.textEn ?? '（空白）'}
-                              {saved.prerequisites.confidence === 'text-only' ? '（只有文字，未解析課號）' : ''}
-                            </p>
-                          ) : null}
-                          {saved && saved.offerings.length > 0 ? (
-                            <p className="plan-item-note">
-                              班別：
-                              {saved.offerings
-                                .map((offering) => {
-                                  const slots = offering.meetingSlots
-                                    .map((slot) => `週${daysLabel(slot.weekday)}第${slot.periodCode}節`)
-                                    .join('、')
-                                  return `${offering.section || '未分班'}${slots ? `（${slots}）` : ''}`
-                                })
-                                .join('；')}
-                            </p>
-                          ) : null}
-                        </div>
-                        <button type="button" className="text-button danger" onClick={() => removeCourse(input.courseCode)}>
-                          移除
-                        </button>
-                      </li>
-                    )
-                  })}
-                </ul>
-              )}
-            </section>
-
-            <section className="panel what-if-panel" aria-labelledby="what-if-heading">
-              <div className="section-head">
-                <div>
-                  <h3 id="what-if-heading">缺口收斂</h3>
-                  <p>以「含修課中」為基準，再加上這份計畫全部通過的假設。</p>
+          <section className="stu-section" aria-label="缺口收斂">
+            <h2 className="stu-section-title">缺口收斂</h2>
+            {whatIf && base ? (
+              <>
+                <div className="stu-big">
+                  {base.totalCredits}
+                  <small> → {whatIf.totalCredits}</small>
                 </div>
-              </div>
-              {whatIf && base ? (
-                <>
-                  <div className="what-if-total">
-                    <div>
-                      <span>目前</span>
-                      <strong>{base.totalCredits}</strong>
-                      <small>學分</small>
-                    </div>
-                    <span className="what-if-arrow" aria-hidden="true">
-                      →
-                    </span>
-                    <div>
-                      <span>加上計畫</span>
-                      <strong>{whatIf.totalCredits}</strong>
-                      <small>學分</small>
-                    </div>
+                <div className="stu-big-label">目前 → 加上這份計畫全部通過</div>
+                {changed.length === 0 ? (
+                  <p className="stu-empty">這份計畫目前沒有改變已知缺口；可能是課程已採計、分類待確認，或不在規則包內。</p>
+                ) : (
+                  <div className="stu-rows" style={{ marginTop: 16 }}>
+                    {changed.map((entry, index) => (
+                      <div className="stu-row" key={entry.id}>
+                        <span className="stu-row-rank">{String(index + 1).padStart(2, '0')}</span>
+                        <div className="stu-row-name">{entry.name}</div>
+                        <span className="stu-row-value">
+                          {entry.beforeCredits} → {entry.afterCredits}
+                        </span>
+                      </div>
+                    ))}
                   </div>
-                  {changed.length === 0 ? (
-                    <p className="inline-note">這份計畫目前沒有改變已知缺口；可能是課程已採計、分類待確認，或不在規則包內。</p>
-                  ) : (
-                    <ul className="what-if-list" aria-label="缺口變化">
-                      {changed.map((entry) => (
-                        <li key={entry.id}>
-                          <strong>{entry.name}</strong>
-                          <span>
-                            {entry.beforeCredits} → {entry.afterCredits} 學分
-                            {entry.delta !== 0 ? `（${entry.delta > 0 ? '+' : ''}${entry.delta}）` : ''}
-                          </span>
-                          <span className="what-if-state">
-                            {entry.beforeState} → {entry.afterState}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                  {plan?.conflicts.length ? (
-                    <div className="conflict-list" role="alert">
-                      <strong>已知可能衝堂</strong>
-                      <ul>
-                        {plan.conflicts.map((conflict, index) => (
-                          <li key={`${conflict.aCourseCode}-${conflict.bCourseCode}-${index}`}>
-                            {conflict.aCourseCode} ↔ {conflict.bCourseCode}：週{daysLabel(conflict.weekday)}第
-                            {conflict.periodCode}節
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  ) : null}
-                </>
-              ) : (
-                <p className="inline-note">按「儲存並試算」後，這裡會顯示總學分與缺口變化。</p>
-              )}
-              {plan?.updatedAt ? <p className="plan-updated">最後儲存：{plan.updatedAt}</p> : null}
-            </section>
-          </div>
-        ) : null}
-      </main>
-    </AppShell>
+                )}
+                {plan?.conflicts.length ? (
+                  <p className="stu-empty" style={{ color: 'var(--neg)' }}>
+                    已知可能衝堂：
+                    {plan.conflicts
+                      .map((conflict) => `${conflict.aCourseCode} ↔ ${conflict.bCourseCode}（週${daysLabel(conflict.weekday)}第${conflict.periodCode}節）`)
+                      .join('；')}
+                  </p>
+                ) : null}
+              </>
+            ) : (
+              <p className="stu-empty">按「儲存並試算」後，這裡會顯示總學分與缺口變化。</p>
+            )}
+            {plan?.updatedAt ? <p className="stu-empty">最後儲存：{plan.updatedAt}</p> : null}
+          </section>
+        </>
+      ) : null}
+    </StudentShell>
   )
 }
