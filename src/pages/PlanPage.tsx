@@ -6,15 +6,28 @@ import type { ProgressData, Scenario } from '../data/mockProgress'
 import { loadProgress } from '../api/progress'
 import { loadPlan, loadPlanExport, savePlan } from '../api/plan'
 import type { PlanData, PlanExportItem, PlanInputItem } from '../api/plan'
-import { searchCourses } from '../api/courses'
-import type { CourseSearchQuery, CourseSearchResult, CourseSummary } from '../api/courses'
-import { decodePlanShortCode, encodePlanShortCode } from '../extension/short-code'
+import { searchCourses, getCourse } from '../api/courses'
+import type { CourseSearchQuery, CourseSearchResult, CourseSummary, CourseOffering } from '../api/courses'
 
 export interface PlanPageProps {
   loadPlan?: (term?: string) => Promise<PlanData>
   savePlan?: (term: string, items: readonly PlanInputItem[]) => Promise<PlanData>
   searchCourses?: (query: CourseSearchQuery) => Promise<CourseSearchResult>
   loadProgress?: (scenario: Scenario, planTerm?: string) => Promise<ProgressData>
+  getCourse?: (courseCode: string) => Promise<{ offerings: CourseOffering[] }>
+}
+
+/** 清單主鍵：課號＋班＋開課鍵（同課號多班可並存）。 */
+function itemKey(item: { courseCode: string; sectionId?: string; offeringId?: string }): string {
+  return `${item.courseCode}|${item.sectionId ?? ''}|${item.offeringId ?? ''}`
+}
+
+interface PickedInfo {
+  courseName: string
+  credits: number
+  section: string
+  instructors: string[]
+  slots: Array<{ weekday: number; periodCode: string; room?: string | null }>
 }
 
 type PlanView =
@@ -61,6 +74,7 @@ export default function PlanPage({
   savePlan: savePlanFn = savePlan,
   searchCourses: searchFn = searchCourses,
   loadProgress: loadProgressFn = loadProgress,
+  getCourse: getCourseFn = getCourse,
 }: PlanPageProps) {
   const [termInput, setTermInput] = useState(DEFAULT_TERM)
   const [term, setTerm] = useState(DEFAULT_TERM)
@@ -70,6 +84,10 @@ export default function PlanPage({
   const [searchError, setSearchError] = useState<string | null>(null)
   const [planView, setPlanView] = useState<PlanView>({ status: 'loading' })
   const [items, setItems] = useState<PlanInputItem[]>([])
+  const [pickedInfo, setPickedInfo] = useState<Record<string, PickedInfo>>({})
+  const [offerings, setOfferings] = useState<Record<string, CourseOffering[]>>({})
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({})
+  const [offerLoading, setOfferLoading] = useState<string | null>(null)
   const [base, setBase] = useState<ProgressData | null>(null)
   const [whatIf, setWhatIf] = useState<ProgressData | null>(null)
   const [busy, setBusy] = useState(false)
@@ -116,15 +134,18 @@ export default function PlanPage({
   }, [term, reloadKey, loadPlanFn, loadProgressFn])
 
   const plan = planView.status === 'ready' ? planView.data : null
-  const savedByCode = useMemo(() => new Map((plan?.items ?? []).map((item) => [item.courseCode, item])), [plan])
+  const savedByKey = useMemo(() => new Map((plan?.items ?? []).map((item) => [itemKey(item), item])), [plan])
   const resultByCode = useMemo(() => new Map(results.map((course) => [course.courseCode, course])), [results])
-  const selectedCodes = useMemo(() => new Set(items.map((item) => item.courseCode)), [items])
+  const selectedKeys = useMemo(() => new Set(items.map(itemKey)), [items])
   const changed = useMemo(() => changedRequirements(base, whatIf), [base, whatIf])
-  const totalCredits = items.reduce((sum, item) => sum + (savedByCode.get(item.courseCode)?.credits ?? 0), 0)
+  const totalCredits = items.reduce(
+    (sum, item) => sum + (savedByKey.get(itemKey(item))?.credits ?? pickedInfo[itemKey(item)]?.credits ?? 0),
+    0,
+  )
   const unsaved = useMemo(() => {
     if (!plan) return items.length > 0
-    const saved = new Set(plan.items.map((item) => `${item.courseCode}|${item.sectionId}|${item.offeringId ?? ''}`))
-    return items.some((item) => !saved.has(`${item.courseCode}|${item.sectionId ?? ''}|${item.offeringId ?? ''}`))
+    const saved = new Set(plan.items.map(itemKey))
+    return items.some((item) => !saved.has(itemKey(item)))
   }, [items, plan])
 
   function switchTerm(event: FormEvent) {
@@ -136,6 +157,9 @@ export default function PlanPage({
     }
     setActionError(null)
     setTerm(next)
+    // 班別是按學期抓的，切換學期就清空快取。
+    setOfferings({})
+    setExpanded({})
   }
 
   async function runSearch(event: FormEvent) {
@@ -153,17 +177,52 @@ export default function PlanPage({
   }
 
   function addCourse(course: CourseSummary) {
-    if (selectedCodes.has(course.courseCode)) {
-      setMessage(`${course.courseName} 已在計畫中。`)
-      return
-    }
-    setItems((current) => [...current, { courseCode: course.courseCode, sectionId: '', offeringId: '' }])
-    setMessage(`已加入 ${course.courseName}；按「儲存並試算」後才會重算缺額。`)
+    addItem(
+      { courseCode: course.courseCode, sectionId: '', offeringId: '' },
+      { courseName: course.courseName, credits: course.credits, section: '', instructors: [], slots: [] },
+    )
   }
 
-  function removeCourse(courseCode: string) {
-    setItems((current) => current.filter((item) => item.courseCode !== courseCode))
+  /** 加入指定班別；同課號不同班可並存。 */
+  function addItem(input: PlanInputItem, info: PickedInfo) {
+    const key = itemKey(input)
+    if (selectedKeys.has(key)) {
+      setMessage(`${info.courseName}已在計畫中。`)
+      return
+    }
+    setItems((current) => [...current, input])
+    setPickedInfo((current) => ({ ...current, [key]: info }))
+    setMessage(`已加入 ${info.courseName}；按「儲存並試算」後才會重算缺額。`)
+  }
+
+  function removeItem(key: string) {
+    setItems((current) => current.filter((item) => itemKey(item) !== key))
+    setPickedInfo((current) => {
+      const next = { ...current }
+      delete next[key]
+      return next
+    })
     setMessage('已從計畫移除；按「儲存並試算」後才會重算缺額。')
+  }
+
+  /** 展開班別：查該課全開課資料，只留本學期的班。 */
+  async function toggleOfferings(course: CourseSummary) {
+    const code = course.courseCode
+    if (expanded[code]) {
+      setExpanded((current) => ({ ...current, [code]: false }))
+      return
+    }
+    setExpanded((current) => ({ ...current, [code]: true }))
+    if (offerings[code] || offerLoading === code) return
+    setOfferLoading(code)
+    try {
+      const detail = await getCourseFn(code)
+      setOfferings((current) => ({ ...current, [code]: detail.offerings.filter((offering) => offering.term === term) }))
+    } catch {
+      setOfferings((current) => ({ ...current, [code]: [] }))
+    } finally {
+      setOfferLoading(null)
+    }
   }
 
   async function saveAndEvaluate() {
@@ -185,40 +244,14 @@ export default function PlanPage({
     }
   }
 
-  function buildShortCode(exported: { term: string; items: PlanExportItem[] }): string {
-    const code = encodePlanShortCode({
-      format: 'plan-export-v1',
-      term: exported.term,
-      items: exported.items.map((item, order) => ({
-        courseCode: item.courseCode,
-        sectionId: item.sectionId,
-        offeringId: item.offeringId,
-        sourcePkno: item.sourcePkno,
-        order,
-        display: item.display
-          ? {
-              courseName: item.display.courseName,
-              instructors: item.display.instructors,
-              meetingSlots: item.display.meetingSlots.map((slot) => ({
-                weekday: slot.weekday,
-                periodCode: slot.periodCode,
-                room: slot.room ?? null,
-              })),
-              classroom: item.display.classroom,
-            }
-          : null,
-      })),
-    })
-    // 自我驗證：編出來必須解得回去，否則不給複製。
-    const roundtrip = decodePlanShortCode(code)
-    if (!roundtrip.ok) throw new Error('short-code roundtrip failed')
-    return code
+  function buildExportText(exported: { term: string; items: PlanExportItem[] }): string {
+    return JSON.stringify(exported)
   }
 
   async function copy() {
     try {
       const exported = await loadPlanExport(term)
-      const code = buildShortCode(exported)
+      const code = buildExportText(exported)
       if (navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(code)
         setCopied('done')
@@ -301,7 +334,8 @@ export default function PlanPage({
             {searchError ? <p className="stu-toast" style={{ color: 'var(--neg)' }}>{searchError}</p> : null}
             <div className="stu-cards" style={{ marginTop: 12 }}>
               {results.map((course) => {
-                const added = selectedCodes.has(course.courseCode)
+                const list = offerings[course.courseCode]
+                const isOpen = expanded[course.courseCode] === true
                 return (
                   <div className="stu-card" key={course.courseCode}>
                     <div className="stu-card-top">
@@ -313,9 +347,72 @@ export default function PlanPage({
                       {course.department ?? '系所未收錄'}
                       {course.offeredTerms.length > 0 ? `・開課：${course.offeredTerms.slice(0, 3).join('、')}` : '・開課未收錄'}
                     </div>
-                    <button className="stu-add" disabled={added} onClick={() => addCourse(course)}>
-                      {added ? '已加入' : '加入'}
-                    </button>
+                    <div className="stu-btn-row">
+                      <button className="stu-add" onClick={() => void toggleOfferings(course)}>
+                        {isOpen ? '收起班別' : '選班別'}
+                      </button>
+                      <button className="stu-add" onClick={() => addCourse(course)}>
+                        整課加入
+                      </button>
+                    </div>
+                    {isOpen ? (
+                      <div className="stu-list" style={{ marginTop: 8 }}>
+                        {offerLoading === course.courseCode ? (
+                          <div className="stu-empty">讀取班別中…</div>
+                        ) : list === undefined ? (
+                          <div className="stu-empty">讀取班別中…</div>
+                        ) : list.length === 0 ? (
+                          <div className="stu-empty">{term} 沒有班別資料，請用整課加入</div>
+                        ) : (
+                          list.map((offering) => {
+                            const key = itemKey({
+                              courseCode: course.courseCode,
+                              sectionId: offering.section,
+                              offeringId: offering.offeringId,
+                            })
+                            const added = selectedKeys.has(key)
+                            const teachers = offering.instructors.length > 0 ? offering.instructors.join('、') : '老師未收錄'
+                            const slots = offering.meetingSlots.map(slotLabel).join('、')
+                            return (
+                              <div className="stu-list-row" key={offering.offeringId}>
+                                <div className="stu-list-main">
+                                  <div className="stu-list-name">
+                                    {offering.section || '未分班'}・{teachers}
+                                  </div>
+                                  <div className="stu-list-meta">{slots || '時間未收錄'}</div>
+                                </div>
+                                <button
+                                  className="stu-add"
+                                  disabled={added}
+                                  onClick={() =>
+                                    addItem(
+                                      {
+                                        courseCode: course.courseCode,
+                                        sectionId: offering.section,
+                                        offeringId: offering.offeringId,
+                                      },
+                                      {
+                                        courseName: course.courseName,
+                                        credits: course.credits,
+                                        section: offering.section,
+                                        instructors: offering.instructors,
+                                        slots: offering.meetingSlots.map((slot) => ({
+                                          weekday: slot.weekday,
+                                          periodCode: slot.periodCode,
+                                          room: slot.room ?? null,
+                                        })),
+                                      },
+                                    )
+                                  }
+                                >
+                                  {added ? '已加入' : '加入'}
+                                </button>
+                              </div>
+                            )
+                          })
+                        )}
+                      </div>
+                    ) : null}
                   </div>
                 )
               })}
@@ -327,7 +424,7 @@ export default function PlanPage({
 
           <section className="stu-section" aria-label="我的清單">
             <h2 className="stu-section-title">
-              我的清單（{items.length} 門{totalCredits > 0 ? `，共 ${totalCredits} 學分` : ''}）
+              我的清單（{items.length} 項{totalCredits > 0 ? `，共 ${totalCredits} 學分` : ''}）
               {unsaved ? '・有未儲存的變更' : ''}
             </h2>
             <div className="stu-list">
@@ -335,25 +432,32 @@ export default function PlanPage({
                 <div className="stu-empty">還沒加入任何課，從上面搜尋加入吧</div>
               ) : (
                 items.map((item) => {
-                  const saved = savedByCode.get(item.courseCode)
-                  const name = saved?.courseName ?? resultByCode.get(item.courseCode)?.courseName ?? item.courseCode
+                  const key = itemKey(item)
+                  const saved = savedByKey.get(key)
+                  const info = pickedInfo[key]
+                  const name =
+                    saved?.courseName ?? info?.courseName ?? resultByCode.get(item.courseCode)?.courseName ?? item.courseCode
+                  // 班別顯示：儲存後用伺服器回的該班，儲存前用挑選時的快照。
+                  const savedOffering =
+                    saved && item.offeringId ? saved.offerings.find((offering) => offering.offeringId === item.offeringId) : undefined
+                  const section = savedOffering?.section ?? info?.section ?? item.sectionId
+                  const teachers =
+                    savedOffering && savedOffering.instructors.length > 0
+                      ? savedOffering.instructors
+                      : info?.instructors ?? []
+                  const slots = savedOffering?.meetingSlots ?? info?.slots ?? []
                   return (
-                    <div className="stu-list-row" key={item.courseCode}>
+                    <div className="stu-list-row" key={key}>
                       <div className="stu-list-main">
                         <div className="stu-list-name">{name}</div>
                         <div className="stu-list-meta">
-                          {item.courseCode}・{saved ? `${saved.credits} 學分` : '尚未儲存'}
+                          {item.courseCode}・{saved ? `${saved.credits} 學分` : `${info?.credits ?? ''} 學分・尚未儲存`}
                           {saved?.alreadyPassed ? '・已修過' : ''}
                         </div>
-                        {saved && saved.offerings.length > 0 ? (
+                        {section || teachers.length > 0 || slots.length > 0 ? (
                           <div className="stu-list-meta">
-                            {saved.offerings
-                              .map((offering) => {
-                                const teachers = offering.instructors.length > 0 ? offering.instructors.join('、') : '老師未收錄'
-                                const slots = offering.meetingSlots.map(slotLabel).join('、')
-                                return `${offering.section || '未分班'} ${teachers}${slots ? ` ${slots}` : ''}`
-                              })
-                              .join('；')}
+                            {section || '未分班'} {teachers.length > 0 ? teachers.join('、') : '老師未收錄'}
+                            {slots.length > 0 ? ` ${slots.map(slotLabel).join('、')}` : ''}
                           </div>
                         ) : null}
                         {saved?.risk.prerequisite === 'missing' ? (
@@ -362,7 +466,7 @@ export default function PlanPage({
                           </div>
                         ) : null}
                       </div>
-                      <button className="stu-remove" onClick={() => removeCourse(item.courseCode)} aria-label={`移除${name}`}>
+                      <button className="stu-remove" onClick={() => removeItem(key)} aria-label={`移除${name}`}>
                         移除
                       </button>
                     </div>
