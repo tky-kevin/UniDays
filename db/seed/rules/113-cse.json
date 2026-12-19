@@ -1,0 +1,790 @@
+{
+  "schemaVersion": "2.0",
+  "name": "資訊工程學系 113 入學 日間學士班",
+  "school": "國立臺灣海洋大學",
+  "totalCredits": 135,
+  "passingScore": 60,
+  "typeMap": {
+    "必修": "REQ",
+    "選修": "ELE",
+    "通識": "CE"
+  },
+  "categories": [
+    {
+      "id": "CE",
+      "name": "共同教育",
+      "minCredits": 28,
+      "note": "校訂共同必修至少 28 學分；細項與通識四領域見進階子分類"
+    },
+    {
+      "id": "REQ",
+      "name": "系訂必修",
+      "minCredits": 50,
+      "courses": [
+        "程式設計",
+        "離散數學",
+        "計算機概論",
+        "微積分(上)",
+        "微積分(下)",
+        "程式設計(二)",
+        "線性代數",
+        "數位邏輯",
+        "數位邏輯實驗",
+        "資料結構",
+        "機率論",
+        "計算機組織學",
+        "演算法",
+        "電腦網路",
+        "作業系統",
+        "資工系專題(一)",
+        "資工系專題(二)",
+        "資訊專題討論"
+      ],
+      "note": "18 門指定必修（含微積分上、下）"
+    },
+    {
+      "id": "ELE",
+      "name": "選修",
+      "minCredits": 57,
+      "note": "含系內選修至少 46 學分（其中核心選修至少 12 學分）與外系選修"
+    }
+  ],
+  "checklist": [
+    {
+      "id": "english",
+      "label": "英文畢業門檻",
+      "note": "依學校英文能力畢業門檻證明認定，請手動確認或檢附證明"
+    },
+    {
+      "id": "conduct",
+      "label": "操行成績各學期及格"
+    },
+    {
+      "id": "pe",
+      "label": "體育四學期"
+    },
+    {
+      "id": "swim",
+      "label": "游泳課程一學期（含免修）"
+    }
+  ],
+  "advanced": {
+    "priority": [
+      "CE",
+      "REQ",
+      "ELE"
+    ],
+    "subCategories": [
+      {
+        "id": "chinese",
+        "name": "國文",
+        "parent": "CE",
+        "minCredits": 4,
+        "tags": [
+          "chinese"
+        ]
+      },
+      {
+        "id": "freshmanEnglish",
+        "name": "大一英文",
+        "parent": "CE",
+        "minCredits": 4,
+        "tags": [
+          "freshmanEnglish"
+        ]
+      },
+      {
+        "id": "advancedEnglish",
+        "name": "進階英文",
+        "parent": "CE",
+        "minCredits": 2,
+        "tags": [
+          "advancedEnglish"
+        ]
+      },
+      {
+        "id": "ocean",
+        "name": "海洋科學概論",
+        "parent": "CE",
+        "minCredits": 2,
+        "tags": [
+          "ocean"
+        ]
+      },
+      {
+        "id": "ai",
+        "name": "人工智慧概論",
+        "parent": "CE",
+        "minCredits": 2,
+        "tags": [
+          "ai"
+        ]
+      },
+      {
+        "id": "general",
+        "name": "博雅（通識）",
+        "parent": "CE",
+        "minCredits": 14,
+        "tags": [
+          "general",
+          "domainHuman",
+          "domainSociety",
+          "domainTech",
+          "domainSustain"
+        ]
+      },
+      {
+        "id": "domainHuman",
+        "name": "人文探索",
+        "parent": "CE",
+        "minCredits": 0,
+        "maxCredits": 4,
+        "tags": [
+          "domainHuman"
+        ],
+        "note": "各領域至多認列 4 學分"
+      },
+      {
+        "id": "domainSociety",
+        "name": "社會脈動",
+        "parent": "CE",
+        "minCredits": 0,
+        "maxCredits": 4,
+        "tags": [
+          "domainSociety"
+        ],
+        "note": "各領域至多認列 4 學分"
+      },
+      {
+        "id": "domainTech",
+        "name": "科技創新",
+        "parent": "CE",
+        "minCredits": 0,
+        "maxCredits": 4,
+        "tags": [
+          "domainTech"
+        ],
+        "note": "各領域至多認列 4 學分"
+      },
+      {
+        "id": "domainSustain",
+        "name": "跨域永續",
+        "parent": "CE",
+        "minCredits": 2,
+        "maxCredits": 4,
+        "tags": [
+          "domainSustain"
+        ],
+        "note": "至少 2 學分，至多認列 4 學分"
+      },
+      {
+        "id": "inner",
+        "name": "系內選修",
+        "parent": "ELE",
+        "minCredits": 46,
+        "tags": [
+          "inner"
+        ]
+      },
+      {
+        "id": "core",
+        "name": "核心選修",
+        "parent": "ELE",
+        "minCredits": 12,
+        "tags": [
+          "core"
+        ]
+      }
+    ],
+    "caps": [
+      {
+        "scope": "category",
+        "id": "CE",
+        "maxCredits": 36,
+        "overflowTo": "ELE"
+      },
+      {
+        "scope": "tag",
+        "id": "domainHuman",
+        "maxCredits": 4
+      },
+      {
+        "scope": "tag",
+        "id": "domainSociety",
+        "maxCredits": 4
+      },
+      {
+        "scope": "tag",
+        "id": "domainTech",
+        "maxCredits": 4
+      },
+      {
+        "scope": "tag",
+        "id": "domainSustain",
+        "maxCredits": 4
+      }
+    ],
+    "classify": [
+      {
+        "match": {
+          "name": "程式設計"
+        },
+        "to": "REQ",
+        "tags": [
+          "required"
+        ]
+      },
+      {
+        "match": {
+          "name": "離散數學"
+        },
+        "to": "REQ",
+        "tags": [
+          "required"
+        ]
+      },
+      {
+        "match": {
+          "name": "計算機概論"
+        },
+        "to": "REQ",
+        "tags": [
+          "required"
+        ]
+      },
+      {
+        "match": {
+          "name": "微積分(上)"
+        },
+        "to": "REQ",
+        "tags": [
+          "required"
+        ]
+      },
+      {
+        "match": {
+          "name": "微積分(下)"
+        },
+        "to": "REQ",
+        "tags": [
+          "required"
+        ]
+      },
+      {
+        "match": {
+          "name": "程式設計(二)"
+        },
+        "to": "REQ",
+        "tags": [
+          "required"
+        ]
+      },
+      {
+        "match": {
+          "name": "線性代數"
+        },
+        "to": "REQ",
+        "tags": [
+          "required"
+        ]
+      },
+      {
+        "match": {
+          "name": "數位邏輯"
+        },
+        "to": "REQ",
+        "tags": [
+          "required"
+        ]
+      },
+      {
+        "match": {
+          "name": "數位邏輯實驗"
+        },
+        "to": "REQ",
+        "tags": [
+          "required"
+        ]
+      },
+      {
+        "match": {
+          "name": "資料結構"
+        },
+        "to": "REQ",
+        "tags": [
+          "required"
+        ]
+      },
+      {
+        "match": {
+          "name": "機率論"
+        },
+        "to": "REQ",
+        "tags": [
+          "required"
+        ]
+      },
+      {
+        "match": {
+          "name": "計算機組織學"
+        },
+        "to": "REQ",
+        "tags": [
+          "required"
+        ]
+      },
+      {
+        "match": {
+          "name": "演算法"
+        },
+        "to": "REQ",
+        "tags": [
+          "required"
+        ]
+      },
+      {
+        "match": {
+          "name": "電腦網路"
+        },
+        "to": "REQ",
+        "tags": [
+          "required"
+        ]
+      },
+      {
+        "match": {
+          "name": "作業系統"
+        },
+        "to": "REQ",
+        "tags": [
+          "required"
+        ]
+      },
+      {
+        "match": {
+          "name": "資工系專題(一)"
+        },
+        "to": "REQ",
+        "tags": [
+          "required"
+        ]
+      },
+      {
+        "match": {
+          "name": "資工系專題(二)"
+        },
+        "to": "REQ",
+        "tags": [
+          "required"
+        ]
+      },
+      {
+        "match": {
+          "name": "資訊專題討論"
+        },
+        "to": "REQ",
+        "tags": [
+          "required"
+        ]
+      },
+      {
+        "match": {
+          "namePrefix": "微積分"
+        },
+        "to": "REQ",
+        "tags": [
+          "required"
+        ]
+      },
+      {
+        "match": {
+          "namePrefix": "國文"
+        },
+        "to": "CE",
+        "tags": [
+          "chinese"
+        ]
+      },
+      {
+        "match": {
+          "nameContains": "大一英文"
+        },
+        "to": "CE",
+        "tags": [
+          "freshmanEnglish",
+          "english"
+        ]
+      },
+      {
+        "match": {
+          "nameContains": "進階英文"
+        },
+        "to": "CE",
+        "tags": [
+          "advancedEnglish"
+        ]
+      },
+      {
+        "match": {
+          "nameContains": "英文精進"
+        },
+        "to": "CE",
+        "tags": [
+          "english"
+        ]
+      },
+      {
+        "match": {
+          "nameContains": "海洋科學概論"
+        },
+        "to": "CE",
+        "tags": [
+          "ocean"
+        ]
+      },
+      {
+        "match": {
+          "nameContains": "人工智慧概論"
+        },
+        "to": "CE",
+        "tags": [
+          "ai"
+        ]
+      },
+      {
+        "match": {
+          "nameContains": "人文探索"
+        },
+        "to": "CE",
+        "tags": [
+          "general",
+          "domainHuman"
+        ]
+      },
+      {
+        "match": {
+          "nameContains": "社會脈動"
+        },
+        "to": "CE",
+        "tags": [
+          "general",
+          "domainSociety"
+        ]
+      },
+      {
+        "match": {
+          "nameContains": "科技創新"
+        },
+        "to": "CE",
+        "tags": [
+          "general",
+          "domainTech"
+        ]
+      },
+      {
+        "match": {
+          "nameContains": "跨域永續"
+        },
+        "to": "CE",
+        "tags": [
+          "general",
+          "domainSustain"
+        ]
+      },
+      {
+        "match": {
+          "namePrefix": "博雅"
+        },
+        "to": "CE",
+        "tags": [
+          "general"
+        ]
+      },
+      {
+        "match": {
+          "nameContains": "游泳"
+        },
+        "to": "CE",
+        "tags": [
+          "pe",
+          "swimming"
+        ]
+      },
+      {
+        "match": {
+          "namePrefix": "體育"
+        },
+        "to": "CE",
+        "tags": [
+          "pe"
+        ]
+      },
+      {
+        "match": {
+          "attr": "type:通識"
+        },
+        "to": "CE",
+        "tags": [
+          "general"
+        ]
+      },
+      {
+        "match": {
+          "name": "數位系統設計"
+        },
+        "to": "ELE",
+        "tags": [
+          "inner",
+          "program",
+          "core"
+        ]
+      },
+      {
+        "match": {
+          "name": "微處理器原理與組合語言"
+        },
+        "to": "ELE",
+        "tags": [
+          "inner",
+          "program",
+          "core"
+        ]
+      },
+      {
+        "match": {
+          "name": "計算機系統設計"
+        },
+        "to": "ELE",
+        "tags": [
+          "inner",
+          "program",
+          "core"
+        ]
+      },
+      {
+        "match": {
+          "name": "嵌入式系統設計"
+        },
+        "to": "ELE",
+        "tags": [
+          "inner",
+          "program",
+          "core"
+        ]
+      },
+      {
+        "match": {
+          "name": "計算機結構"
+        },
+        "to": "ELE",
+        "tags": [
+          "inner",
+          "program",
+          "core"
+        ]
+      },
+      {
+        "match": {
+          "name": "JAVA程式設計"
+        },
+        "to": "ELE",
+        "tags": [
+          "inner",
+          "program",
+          "core"
+        ]
+      },
+      {
+        "match": {
+          "name": "程式語言"
+        },
+        "to": "ELE",
+        "tags": [
+          "inner",
+          "program",
+          "core"
+        ]
+      },
+      {
+        "match": {
+          "name": "編譯器"
+        },
+        "to": "ELE",
+        "tags": [
+          "inner",
+          "program",
+          "core"
+        ]
+      },
+      {
+        "match": {
+          "name": "資料庫系統"
+        },
+        "to": "ELE",
+        "tags": [
+          "inner",
+          "program",
+          "core"
+        ]
+      },
+      {
+        "match": {
+          "name": "系統程式"
+        },
+        "to": "ELE",
+        "tags": [
+          "inner",
+          "program",
+          "core"
+        ]
+      },
+      {
+        "match": {
+          "name": "軟體工程"
+        },
+        "to": "ELE",
+        "tags": [
+          "inner",
+          "program",
+          "core"
+        ]
+      },
+      {
+        "match": {
+          "name": "機器學習技術"
+        },
+        "to": "ELE",
+        "tags": [
+          "inner",
+          "program",
+          "core"
+        ]
+      },
+      {
+        "match": {
+          "name": "人工智慧"
+        },
+        "to": "ELE",
+        "tags": [
+          "inner",
+          "program",
+          "core"
+        ]
+      },
+      {
+        "match": {
+          "name": "資訊安全導論"
+        },
+        "to": "ELE",
+        "tags": [
+          "inner",
+          "program",
+          "core"
+        ]
+      },
+      {
+        "match": {
+          "nameContains": "資工系專題"
+        },
+        "to": "REQ",
+        "tags": [
+          "required"
+        ]
+      },
+      {
+        "match": {
+          "codePrefix": "B57"
+        },
+        "to": "ELE",
+        "tags": [
+          "inner",
+          "program"
+        ]
+      },
+      {
+        "match": {
+          "codePrefix": "M57"
+        },
+        "to": "ELE",
+        "tags": [
+          "inner"
+        ]
+      },
+      {
+        "match": {
+          "codePrefix": "B92"
+        },
+        "to": "CE",
+        "tags": [
+          "pe"
+        ]
+      }
+    ],
+    "exclude": [
+      {
+        "nameContains": "軍訓"
+      },
+      {
+        "nameContains": "服務學習"
+      }
+    ],
+    "requirements": [
+      {
+        "id": "required-courses",
+        "label": "18 門指定必修",
+        "courses": [
+          "程式設計",
+          "離散數學",
+          "計算機概論",
+          "微積分(上)",
+          "微積分(下)",
+          "程式設計(二)",
+          "線性代數",
+          "數位邏輯",
+          "數位邏輯實驗",
+          "資料結構",
+          "機率論",
+          "計算機組織學",
+          "演算法",
+          "電腦網路",
+          "作業系統",
+          "資工系專題(一)",
+          "資工系專題(二)",
+          "資訊專題討論"
+        ],
+        "chooseAtLeast": 18,
+        "aliases": {
+          "微積分(上)": [
+            "B5711M97"
+          ],
+          "微積分(下)": [
+            "B5721M97"
+          ]
+        }
+      }
+    ],
+    "derive": [
+      {
+        "checklistId": "pe",
+        "rule": {
+          "type": "semesterCount",
+          "tag": "pe",
+          "min": 4
+        }
+      },
+      {
+        "checklistId": "swim",
+        "rule": {
+          "type": "exists",
+          "match": {
+            "nameContains": "游泳"
+          }
+        }
+      }
+    ],
+    "termCredits": {
+      "min": 9,
+      "max": 27
+    }
+  }
+}
