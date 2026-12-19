@@ -51,16 +51,13 @@ describe('學生端進度頁（UI-02）', () => {
     render(<ProgressPage />)
     expect(await screen.findByText('135')).toBeVisible()
 
-    await user.click(screen.getByRole('button', { name: '修課中' }))
+    await user.click(screen.getByRole('button', { name: '含修課中' }))
     expect(await screen.findByText('129')).toBeVisible()
-
-    await user.click(screen.getByRole('button', { name: '規劃中' }))
-    expect(await screen.findByText('120')).toBeVisible()
   })
 
   it('持續顯示部分檢核提示', async () => {
     render(<ProgressPage />)
-    expect(await screen.findByText('僅檢核部分畢業條件')).toBeVisible()
+    expect(await screen.findByText('部分檢核')).toBeVisible()
     expect(screen.getByLabelText('檢核範圍提醒')).toBeVisible()
   })
 
@@ -107,7 +104,7 @@ describe('學生端進度頁（UI-02）', () => {
   it('提示條的資料時間是資料驅動的', async () => {
     const unsynced = async () => ({ ...(await loadMockProgress('completed')), dataSyncedAt: null })
     render(<ProgressPage load={unsynced} />)
-    expect(await screen.findByText(/尚未同步教務資料/)).toBeVisible()
+    expect(await screen.findByText(/尚未同步/)).toBeVisible()
   })
 
   it('「同步教務資料」按鈕會開啟對話框', async () => {

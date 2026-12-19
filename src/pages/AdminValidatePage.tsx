@@ -1,12 +1,15 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import '../admin.css'
 import { Alert } from '../components/Alert'
 import { AdminProblemPanel } from '../components/AdminProblemPanel'
+import { AdminShell } from '../components/AdminShell'
 import { EmptyState } from '../components/EmptyState'
-import { Icon } from '../components/Icon'
 import { Skeleton } from '../components/Skeleton'
+import { StructuredRuleEditor } from '../components/StructuredRuleEditor'
 import * as adminApi from '../api/admin'
 import type {
   AdminAction,
+  AdminRulePayload,
   AdminTestRecord,
   AdminTestResult,
   AdminValidationResult,
@@ -28,6 +31,7 @@ export interface AdminValidateApi {
   validateVersion: (versionId: string) => Promise<AdminValidationResult>
   testVersion: (versionId: string, records?: AdminTestRecord[]) => Promise<AdminTestResult>
   submitVersion: (versionId: string) => Promise<{ versionId: string; status: AdminVersionStatus }>
+  updateDraft: (versionId: string, payload: AdminRulePayload) => Promise<{ versionId: string; status: AdminVersionStatus; contentHash: string; updatedAt: string }>
 }
 
 export interface AdminValidatePageProps {
@@ -40,6 +44,7 @@ type Outcome =
   | { kind: 'validated'; data: AdminValidationResult }
   | { kind: 'tested'; data: AdminTestResult }
   | { kind: 'submitted'; status: AdminVersionStatus }
+  | { kind: 'saved'; updatedAt: string }
   | AdminProblem
 
 type LoadState = 'missing' | 'loading' | 'ready' | 'error'
@@ -124,7 +129,12 @@ export default function AdminValidatePage({ versionId, api = adminApi }: AdminVa
   const [loadError, setLoadError] = useState<AdminProblem | null>(null)
   const [version, setVersion] = useState<AdminVersion | null>(null)
   const [recordsText, setRecordsText] = useState('')
-  const [busy, setBusy] = useState<AdminAction | null>(null)
+  const [payloadText, setPayloadText] = useState('')
+  const [savedText, setSavedText] = useState('')
+  const [jsonError, setJsonError] = useState<string | null>(null)
+  const [savedAt, setSavedAt] = useState<string | null>(null)
+  const [editorMode, setEditorMode] = useState<'form' | 'json'>('form')
+  const [busy, setBusy] = useState<AdminAction | 'save' | null>(null)
   const [outcome, setOutcome] = useState<Outcome | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
 
@@ -142,6 +152,11 @@ export default function AdminValidatePage({ versionId, api = adminApi }: AdminVa
       .then((data) => {
         if (!active) return
         setVersion(data)
+        const text = JSON.stringify(data.payload, null, 2)
+        setPayloadText(text)
+        setSavedText(text)
+        setJsonError(null)
+        setSavedAt(null)
         setLoadState('ready')
       })
       .catch((error: unknown) => {
@@ -155,6 +170,57 @@ export default function AdminValidatePage({ versionId, api = adminApi }: AdminVa
   }, [api, requestedVersionId, reloadKey])
 
   const can = (action: AdminAction): boolean => version?.allowedActions.includes(action) ?? false
+  const dirty = payloadText !== savedText
+  const canSave = version?.status === 'draft'
+  const parsedPayload = useMemo<AdminRulePayload | null>(() => {
+    try {
+      const parsed: unknown = JSON.parse(payloadText)
+      return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
+        ? (parsed as AdminRulePayload)
+        : null
+    } catch {
+      return null
+    }
+  }, [payloadText])
+
+  useEffect(() => {
+    if (!dirty) return undefined
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [dirty])
+
+  async function runSave() {
+    if (!version || busy || !canSave) return
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(payloadText)
+    } catch {
+      setJsonError('目前內容不是合法 JSON；修正後才能儲存。')
+      return
+    }
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+      setJsonError('payload 必須是 JSON 物件。')
+      return
+    }
+    setJsonError(null)
+    setBusy('save')
+    setOutcome(null)
+    try {
+      const result = await api.updateDraft(version.versionId, parsed as AdminRulePayload)
+      setVersion((current) => (current ? { ...current, contentHash: result.contentHash } : current))
+      setSavedText(payloadText)
+      setSavedAt(result.updatedAt)
+      setOutcome({ kind: 'saved', updatedAt: result.updatedAt })
+    } catch (error) {
+      setOutcome(problemFrom(error))
+    } finally {
+      setBusy(null)
+    }
+  }
   const summary = version
     ? [
         { key: 'requirements', value: countOf(version.payload.requirements) },
@@ -213,32 +279,14 @@ export default function AdminValidatePage({ versionId, api = adminApi }: AdminVa
     }
   }
 
-  const headerVersionId = version?.versionId ?? requestedVersionId ?? '未指定'
+  const headerVersionId = version?.versionId ?? requestedVersionId ?? null
+
+  useEffect(() => {
+    document.title = `驗證與測試${headerVersionId ? ` ${headerVersionId}` : ''}｜NTOUER Academic Planner（管理端）`
+  }, [headerVersionId])
 
   return (
-    <>
-      <a className="skip-link" href="#main-content">
-        跳至主要內容
-      </a>
-      <header className="app-header">
-        <div className="page-width header-content">
-          <div className="brand">
-            <span className="brand-mark">
-              <Icon name="file" />
-            </span>
-            <div>
-              <h1>
-                NTOUER <span>Academic Planner</span>
-              </h1>
-              <p>規則管理端</p>
-            </div>
-          </div>
-          <span className="iteration-label">
-            管理端 <span>{headerVersionId}</span>
-          </span>
-        </div>
-      </header>
-
+    <AdminShell active="validate" versionId={headerVersionId} subtitle="驗證與測試">
       <main id="main-content" className="page-width admin-main">
         <div className="admin-intro">
           <h2>驗證與測試</h2>
@@ -252,7 +300,7 @@ export default function AdminValidatePage({ versionId, api = adminApi }: AdminVa
         {loadState === 'missing' ? (
           <EmptyState
             title="請指定 versionId"
-            description="在網址加上 ?versionId=<bundleId>@<versionNo>，例如 /admin-validate.html?versionId=cse-113-day@2。"
+            description="在網址加上 ?versionId=<bundleId>@<versionNo>，例如 /admin/validate?versionId=cse-113-day@2。"
           />
         ) : null}
 
@@ -341,6 +389,109 @@ export default function AdminValidatePage({ versionId, api = adminApi }: AdminVa
               </section>
             </div>
 
+            <section className="panel admin-editor" aria-labelledby="editor-heading">
+              <div className="editor-head">
+                <div>
+                  <h3 id="editor-heading">規則內容</h3>
+                  <p className="empty-note">
+                    {canSave
+                      ? '整份 payload 取代儲存；儲存後請重新驗證與測試。'
+                      : '只有草稿可以編輯；目前狀態為 ' + statusLabel(version.status) + '。'}
+                  </p>
+                </div>
+                {dirty ? <span className="manual-pill">尚未儲存</span> : null}
+              </div>
+              <div className="editor-tabs" role="tablist" aria-label="規則編輯模式">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={editorMode === 'form'}
+                  className={`filter-button${editorMode === 'form' ? ' is-active' : ''}`}
+                  onClick={() => setEditorMode('form')}
+                >
+                  表單
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={editorMode === 'json'}
+                  className={`filter-button${editorMode === 'json' ? ' is-active' : ''}`}
+                  onClick={() => setEditorMode('json')}
+                >
+                  JSON（進階）
+                </button>
+              </div>
+              {editorMode === 'form' ? (
+                parsedPayload ? (
+                  <StructuredRuleEditor
+                    payload={parsedPayload}
+                    readOnly={!canSave}
+                    onChange={(next) => {
+                      setPayloadText(JSON.stringify(next, null, 2))
+                      setJsonError(null)
+                    }}
+                  />
+                ) : (
+                  <div className="state-panel">
+                    <h3>目前 JSON 無法解析</h3>
+                    <p>表單模式需要合法 JSON。請切到 JSON 模式修正後再回來。</p>
+                    <button type="button" className="button-secondary" onClick={() => setEditorMode('json')}>
+                      切到 JSON
+                    </button>
+                  </div>
+                )
+              ) : (
+                <>
+                  <label className="field" htmlFor="payload-editor">
+                    payload JSON
+                  </label>
+                  <textarea
+                    id="payload-editor"
+                    className="payload-editor"
+                    rows={18}
+                    spellCheck={false}
+                    value={payloadText}
+                    onChange={(event) => {
+                      setPayloadText(event.target.value)
+                      setJsonError(null)
+                    }}
+                    readOnly={!canSave}
+                  />
+                  {jsonError ? <p className="field-error">{jsonError}</p> : null}
+                </>
+              )}
+              <div className="editor-actions">
+                <button
+                  type="button"
+                  className="button-primary"
+                  disabled={!canSave || busy !== null || !dirty}
+                  onClick={() => void runSave()}
+                >
+                  {busy === 'save' ? '儲存中…' : '儲存草稿'}
+                </button>
+                {editorMode === 'json' ? (
+                  <button
+                    type="button"
+                    className="button-secondary inline-button"
+                    disabled={!canSave || busy !== null || !dirty}
+                    onClick={() => {
+                      try {
+                        setPayloadText(JSON.stringify(JSON.parse(payloadText), null, 2))
+                        setJsonError(null)
+                      } catch {
+                        setJsonError('目前內容不是合法 JSON，無法格式化。')
+                      }
+                    }}
+                  >
+                    格式化 JSON
+                  </button>
+                ) : (
+                  <span className="empty-note">表單模式；未顯示的進階欄位請切到 JSON。</span>
+                )}
+                {savedAt ? <span className="empty-note">已儲存：{formatTime(savedAt)}</span> : null}
+              </div>
+            </section>
+
             <section className="panel admin-test-panel" aria-labelledby="test-input-heading">
               <h3 id="test-input-heading">測試資料（選填）</h3>
               <label className="field" htmlFor="test-records">
@@ -368,6 +519,11 @@ export default function AdminValidatePage({ versionId, api = adminApi }: AdminVa
             {outcome?.kind === 'submitted' ? (
               <Alert tone="info" title="已送審">
                 狀態已變成 {statusLabel(outcome.status)}（{outcome.status}），等待系所管理者審核。
+              </Alert>
+            ) : null}
+            {outcome?.kind === 'saved' ? (
+              <Alert tone="info" title="草稿已儲存">
+                內容已更新（{formatTime(outcome.updatedAt)}）；請重新執行結構驗證與測試。
               </Alert>
             ) : null}
 
@@ -405,11 +561,6 @@ export default function AdminValidatePage({ versionId, api = adminApi }: AdminVa
           </>
         ) : null}
       </main>
-
-      <footer className="page-width app-footer">
-        <span>NTOUER Academic Planner · I2</span>
-        <p>所有變更都會留下稽核紀錄；送出後由系所管理者審核。</p>
-      </footer>
-    </>
+    </AdminShell>
   )
 }

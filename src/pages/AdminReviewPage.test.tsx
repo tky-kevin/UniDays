@@ -48,6 +48,7 @@ const DIFF: AdminDiff = {
   ],
   clauses: [{ kind: 'added', id: 'C06', label: '永續領域下限 2' }],
   sources: [{ kind: 'removed', id: 'S113-07', label: '舊版手冊' }],
+  allocation: [],
 }
 
 function auditItem(recordId: string, actorId: string, action: string): AdminAuditItem {
@@ -133,6 +134,7 @@ describe('管理端：審核與差異（UI-09）', () => {
     })
     render(<AdminReviewPage versionId={VERSION_ID} api={api} />)
 
+    await user.click(await screen.findByLabelText(/我已看過差異與影響摘要/))
     await user.click(await screen.findByRole('button', { name: '發布' }))
 
     expect(await screen.findByRole('heading', { name: '已發布' })).toBeVisible()
@@ -173,6 +175,7 @@ describe('管理端：審核與差異（UI-09）', () => {
     })
     render(<AdminReviewPage versionId={VERSION_ID} api={api} />)
 
+    await user.click(await screen.findByLabelText(/我已看過差異與影響摘要/))
     await user.click(await screen.findByRole('button', { name: '發布' }))
 
     expect(await screen.findByRole('heading', { name: '目前狀態不允許這個操作' })).toBeVisible()

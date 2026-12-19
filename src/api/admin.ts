@@ -49,6 +49,30 @@ export interface AdminDraftUpdate {
   updatedAt: string
 }
 
+export interface AdminDraftCreate {
+  versionId: string
+  bundleId: string
+  versionNo: number
+  status: AdminVersionStatus
+  schemaVersion: string
+  contentHash: string
+  createdAt: string
+}
+
+export interface AdminRuleListItem {
+  bundleId: string
+  deptId: string
+  entryYear: number
+  program: string
+  title: string
+  latestVersionId: string | null
+  latestVersionNo: number | null
+  latestStatus: AdminVersionStatus | null
+  publishedAt: string | null
+  updatedAt: string | null
+  allowedActions: AdminAction[]
+}
+
 export interface AdminTestRecord {
   courseCode: string
   credits: number
@@ -146,6 +170,7 @@ export interface AdminDiff {
   requirements: AdminDiffItem[]
   clauses: AdminDiffItem[]
   sources: AdminDiffItem[]
+  allocation: AdminDiffItem[]
 }
 
 export interface AdminAuditQuery {
@@ -168,6 +193,14 @@ function post<T>(path: string, body?: unknown): Promise<T> {
 
 export function getAdminVersion(versionId: string): Promise<AdminVersion> {
   return apiFetch<AdminVersion>(versionPath(versionId))
+}
+
+export function listAdminRules(): Promise<{ items: AdminRuleListItem[] }> {
+  return apiFetch<{ items: AdminRuleListItem[] }>('/api/admin/rules')
+}
+
+export function createDraft(bundleId: string, payload?: AdminRulePayload): Promise<AdminDraftCreate> {
+  return post<AdminDraftCreate>(`/api/admin/rules/${encodeURIComponent(bundleId)}/draft`, payload ? { payload } : {})
 }
 
 /** 整份 payload 取代（PUT 語意），不是部分合併；只有 draft 可以改。 */

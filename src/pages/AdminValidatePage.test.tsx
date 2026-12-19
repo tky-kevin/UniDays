@@ -54,6 +54,12 @@ function makeApi(overrides: Partial<AdminValidateApi> = {}): AdminValidateApi {
     validateVersion: vi.fn(async () => VALIDATED),
     testVersion: vi.fn(async () => TESTED),
     submitVersion: vi.fn(async () => ({ versionId: VERSION.versionId, status: 'in-review' as const })),
+    updateDraft: vi.fn(async () => ({
+      versionId: VERSION.versionId,
+      status: 'draft' as const,
+      contentHash: HASH,
+      updatedAt: '2026-11-17T04:10:00+08:00',
+    })),
     ...overrides,
   }
 }
@@ -65,12 +71,23 @@ describe('管理端：驗證與測試（UI-08）', () => {
   })
 
   it('沒有 prop 時從網址 ?versionId= 讀取版本', async () => {
-    window.history.replaceState({}, '', '/admin-validate.html?versionId=cse-113-day@2')
+    window.history.replaceState({}, '', '/admin/validate?versionId=cse-113-day@2')
     const api = makeApi()
     render(<AdminValidatePage api={api} />)
 
     expect(await screen.findByRole('heading', { name: '版本資訊' })).toBeVisible()
     expect(vi.mocked(api.getAdminVersion)).toHaveBeenCalledWith('cse-113-day@2')
+  })
+
+  it('預設顯示表單模式，切到 JSON 後才出現 payload textarea', async () => {
+    const user = userEvent.setup()
+    render(<AdminValidatePage versionId={VERSION.versionId} api={makeApi()} />)
+
+    expect(await screen.findByRole('heading', { name: '條件樹' })).toBeVisible()
+    expect(screen.queryByLabelText('payload JSON')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('tab', { name: 'JSON（進階）' }))
+    expect(screen.getByLabelText('payload JSON')).toBeVisible()
   })
 
   it('載入成功顯示 metadata 與 payload 摘要', async () => {
