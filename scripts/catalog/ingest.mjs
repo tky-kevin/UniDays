@@ -1,11 +1,11 @@
-// 課程主檔 bounded ingestion：重用 ntou-ais-protocol 的公開目錄 CLI。
+// 課程主檔 bounded ingestion：重用 ntou-ais-protocol 的公開目錄 client（單 process 串流讀頁）。
 // 用法：
 //   AIS_PROTOCOL_DIR=C:/Users/tkyke/Desktop/ntou-ais-protocol \
 //   npm run catalog:ingest -- --term 115-1 --dept 資訊工程 --dept 商船
 // 只抓指定學期與系所；不抓全校完整目錄，也不保證未來開課。
-import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import path from 'node:path'
+import { pathToFileURL } from 'node:url'
 import pg from 'pg'
 import { loadDatabaseEnv } from '../db/load-env.mjs'
 
@@ -52,21 +52,10 @@ function protocolDir() {
     )
   }
   const resolved = path.resolve(explicit)
-  if (!existsSync(path.join(resolved, 'scripts', 'cli.ts'))) {
-    throw new Error(`AIS_PROTOCOL_DIR 不是 ntou-ais-protocol：${resolved}`)
+  if (!existsSync(path.join(resolved, 'dist', 'src', 'index.js'))) {
+    throw new Error(`找不到 ${resolved}/dist/src/index.js；請先在該資料夾 npm run build。`)
   }
   return resolved
-}
-
-function readCatalogPage(dir, year, term, page) {
-  const raw = execFileSync(
-    process.execPath,
-    ['--import', 'tsx', 'scripts/cli.ts', 'catalog', '--year', year, '--term', term, '--page', String(page)],
-    { cwd: dir, encoding: 'utf8', timeout: 120_000, maxBuffer: 20 * 1024 * 1024 },
-  )
-  const start = raw.indexOf('{')
-  if (start < 0) throw new Error(`catalog page ${page} 沒有 JSON 輸出`)
-  return JSON.parse(raw.slice(start))
 }
 
 function selectedDepartment(department) {
@@ -89,7 +78,12 @@ async function main() {
 
   console.log(JSON.stringify({ level: 'info', message: 'catalog ingest 開始', term, departments: deptFilters }))
 
-  const first = readCatalogPage(dir, year, termNo, 1)
+  // 單 process 串流讀頁：同一個 client，省掉每頁 spawn 一次 tsx 的開銷。
+  const { AisClient } = await import(pathToFileURL(path.join(dir, 'dist', 'src', 'index.js')).href)
+  const ais = new AisClient({
+    captchaSolver: { solve: async () => { throw new Error('公開目錄不需要驗證碼') } },
+  })
+  const first = await ais.readCatalogPage(year, termNo, 1)
   const totalPages = Number(first.totalPages ?? 0)
   if (!Number.isInteger(totalPages) || totalPages < 1) {
     throw new Error(`catalog 回傳總頁數不正確：${first.totalPages}`)
@@ -99,7 +93,7 @@ async function main() {
   const offerings = new Map()
   let scannedRows = 0
   for (let pageNo = 1; pageNo <= totalPages; pageNo += 1) {
-    const page = pageNo === 1 ? first : readCatalogPage(dir, year, termNo, pageNo)
+    const page = pageNo === 1 ? first : await ais.readCatalogPage(year, termNo, pageNo)
     const names = new Map(
       (page.courses ?? []).map((course) => [course.courseCode, course.name]),
     )
@@ -108,15 +102,19 @@ async function main() {
       if (!selectedDepartment(String(offering.department ?? ''))) continue
       const name = names.get(offering.courseCode) ?? offering.courseCode
       const kind = requirementKind(offering.sourceRequirement)
-      courses.set(offering.courseCode, {
-        courseCode: offering.courseCode,
-        courseName: name,
-        credits: Number(offering.credits ?? 0),
-        department: offering.department ?? null,
-        requirementKind: kind,
-        lastSeenTerm: term,
-        raw: { source: 'catalog-list', term: aisTerm, offering },
-      })
+      // S5 根本解：courses 是課號索引，同課號多班不准互蓋，first-wins。
+      // 每班的系／老師／時間住在 offerings（按 offeringId），不在這裡。
+      if (!courses.has(offering.courseCode)) {
+        courses.set(offering.courseCode, {
+          courseCode: offering.courseCode,
+          courseName: name,
+          credits: Number(offering.credits ?? 0),
+          department: offering.department ?? null,
+          requirementKind: kind,
+          lastSeenTerm: term,
+          raw: { source: 'catalog-list', term: aisTerm, offering },
+        })
+      }
       offerings.set(offering.offeringId, {
         ...offering,
         courseCode: offering.courseCode,
@@ -145,11 +143,15 @@ async function main() {
            (course_code, course_name_zh, credits, department, requirement_kind, last_seen_term, raw)
          values ($1, $2, $3, $4, $5, $6, $7::jsonb)
          on conflict (course_code) do update
-           set course_name_zh = excluded.course_name_zh,
-               credits = excluded.credits,
-               department = coalesce(excluded.department, courses.department),
+           -- S5 根本解：courses 是課號索引，同課號多班不互蓋。
+           -- 系／選別只填 null（first-known-wins），課名學分各班相同才可更新；
+           -- 每班差異欄（系／老師／時間／PKNO）以 offerings 為準。
+           set course_name_zh = coalesce(courses.course_name_zh, excluded.course_name_zh),
+               credits = case when courses.credits = 0 then excluded.credits else courses.credits end,
+               department = coalesce(courses.department, excluded.department),
                requirement_kind = case
-                 when excluded.requirement_kind = 'unknown' then courses.requirement_kind
+                 when courses.requirement_kind is not null and courses.requirement_kind != 'unknown'
+                   then courses.requirement_kind
                  else excluded.requirement_kind
                end,
                last_seen_term = excluded.last_seen_term,
