@@ -117,6 +117,17 @@ describe('Planner AIS fixture integration', () => {
     expect(() => parseAisGradesCallback(raw.replace('</table>', row + '</table>'), { kind: 'history' })).toThrow('invalid_grade_row')
   })
 
+  it('成績 parser 契約錯誤只留一層 AIS_GRADES_ 前綴', async () => {
+    const malformed = fixture('planner-grades.callback.txt').replace('<th>學分</th>', '<th>changed</th>')
+    const { client } = fixtureClient([
+      ...loginSteps,
+      { operation: 'try_direct_grades_query_page', fixture: 'grades-query-page.html' },
+      { operation: 'query_grades_history', body: malformed },
+    ], [])
+    await client.login(credentials)
+    await expect(client.readGrades()).rejects.toMatchObject({ kind: 'contractChanged', code: 'AIS_GRADES_CREDITS_HEADER_CHANGED' })
+  })
+
   it('公開課程欄位重排可解析，未知欄位漂移會回報失敗', () => {
     expect(parseAisCourseCatalogCallback(fixture('course-catalog-reordered.callback.txt'), 'fixture', 'partition')).toHaveLength(1)
     expect(() => parseAisCourseCatalogCallback(fixture('course-catalog.callback.txt').replace('<th>學分</th>', '<th>changed</th>'), 'fixture', 'partition')).toThrow()

@@ -54,9 +54,94 @@ export const aisProtocolFailureCodes = [
 
 export type AisProtocolFailureCode = (typeof aisProtocolFailureCodes)[number];
 
+/**
+ * Features that own a protocol error namespace.
+ *
+ * A parser reports *why* it failed; the application facade decides which
+ * feature namespace the public code belongs to. This list is the one place
+ * that knows the relation between the two, so a feature name cannot be added
+ * twice by accident.
+ */
+export const aisProtocolFeatures = [
+  "course_catalog",
+  "course_detail",
+  "timetable",
+  "grades",
+  "menu",
+] as const;
+
+export type AisProtocolFeature = (typeof aisProtocolFeatures)[number];
+
+/** Longest prefix first so `course_catalog_` wins over any shorter overlap. */
+const featurePrefixes = [...aisProtocolFeatures].sort(
+  (left, right) => right.length - left.length,
+);
+
+export type AisProtocolFailure = Readonly<{
+  /** Feature that owns the reason, or `null` for shared envelope/table errors. */
+  feature: AisProtocolFeature | null;
+  /** Reason without the feature prefix, e.g. `credits_header_changed`. */
+  reason: string;
+}>;
+
+/**
+ * Splits a legacy compact code such as `grades_credits_header_changed` into
+ * `{ feature: "grades", reason: "credits_header_changed" }`.
+ */
+export function splitAisProtocolFailureCode(
+  code: AisProtocolFailureCode | string,
+): AisProtocolFailure {
+  for (const feature of featurePrefixes) {
+    const prefix = `${feature}_`;
+    if (code.startsWith(prefix)) {
+      return { feature, reason: code.slice(prefix.length) };
+    }
+  }
+  return { feature: null, reason: code };
+}
+
+/**
+ * Structured protocol error.
+ *
+ * New call sites should pass `{ feature, reason }`; the legacy compact code is
+ * still accepted so the upstream parsers can migrate gradually. Both forms
+ * normalise to the same `feature`/`reason` fields, and `code` remains the
+ * compact form for logs and backwards compatibility.
+ */
 export class AisProtocolError extends Error {
-  constructor(readonly code: AisProtocolFailureCode) {
+  readonly feature: AisProtocolFeature | null;
+  readonly reason: string;
+  readonly code: string;
+
+  constructor(failure: AisProtocolFailure | AisProtocolFailureCode) {
+    const normalized = normalizeFailure(failure);
+    const code =
+      normalized.feature === null
+        ? normalized.reason
+        : `${normalized.feature}_${normalized.reason}`;
     super(code);
     this.name = "AisProtocolError";
+    this.feature = normalized.feature;
+    this.reason = normalized.reason;
+    this.code = code;
   }
+}
+
+function normalizeFailure(
+  failure: AisProtocolFailure | AisProtocolFailureCode,
+): AisProtocolFailure {
+  if (typeof failure === "string") return splitAisProtocolFailureCode(failure);
+
+  if (failure.feature === null) {
+    // A shared reason may still arrive as a compact code.
+    return splitAisProtocolFailureCode(failure.reason);
+  }
+
+  const prefix = `${failure.feature}_`;
+  return {
+    feature: failure.feature,
+    reason: failure.reason.startsWith(prefix)
+      ? failure.reason.slice(prefix.length)
+      : failure.reason,
+  };
 }

@@ -1,8 +1,8 @@
-# 系統設計文件（SDD）v1.1
+# 系統設計文件（SDD）v1.2
 
-NTOUER Academic Planner｜Iteration 2 設計基準｜2026/11/16
+NTOUER Academic Planner｜Iteration 2 設計基準｜2026/11/17
 
-本文件是 Lab 2 架構設計（C4 容器層）之後的展開：把容器拆成元件、把規則資料定成格式、把引擎演算法與發布流程寫到可實作的程度。需求依據為 [SRS](../requirements/srs.md) v0.9 與 [URD](../requirements/urd.md) v1.3；架構脈絡見 [C4 容器圖](diagrams/c4-container.png)（可編輯來源：[c4-design.drawio](diagrams/c4-design.drawio)）。
+本文件是 Lab 2 架構設計（C4 容器層）之後的展開：把容器拆成元件、把規則資料定成格式、把引擎演算法與發布流程寫到可實作的程度。需求依據為 [SRS](../requirements/srs.md) v1.0 與 [URD](../requirements/urd.md) v1.4；架構脈絡見 [C4 容器圖](diagrams/c4-container.png)（可編輯來源：[c4-design.drawio](diagrams/c4-design.drawio)）。
 
 ---
 
@@ -277,11 +277,12 @@ I1 引擎會被替換而不是擴充；現有 8 個測試案例保留為回歸�
 | 規則 | 依據 | 影響 |
 | --- | --- | --- |
 | 課名 `contains` 大一英文／進階英文／英文精進／海洋科學概論／人工智慧概論／國文 | AIS 課名會多括號與綴字（例如 `英文(大一英文)`、`國文（上）（國文領域）`） | 共同教育學分與 R08～R12 才能正確計入 |
-| 裸課名 `微積分` → REQ | AIS 課名不帶上／下冊 | 計入 R03；R04 的 `微積分(上)`／`(下)` 仍列缺少（不猜哪一筆是上或下） |
+| 完整課號 `B5711M97`／`B5721M97` → `微積分(上)`／`(下)` | 真實 AIS 113-1／113-2 成績紀錄的課號不同、課名相同 | 兩學期分別計入 R03，R04 可判定上／下；課號規則優先於裸課名 |
+| 裸課名 `微積分` → REQ | 未命中已知課號時，AIS 課名不帶上／下冊 | 只計入 R03；R04 不猜哪一筆是上或下 |
 | 課號前綴 `B57` → ELE＋`inner`／`program` | 檢核表（Ⅱ）的系訂必修在真實紀錄中皆為 `B57` 開頭（計算機概論 `B57011RQ`、程式設計 `B5701M33`、資料結構 `B5702M57`…），同前綴即資工系開課 | 系內選修（R05／R06）才能計算；`M57` 等外系課號維持 `unknown` |
 | 課號前綴 `B92` → CE＋`pe` | 體育課（重量訓練、羽球、潛水、有氧舞蹈、網球）皆為 `B92` 開頭且 0 學分 | 體育課歸共同教育，不影響總學分 |
 
-**已知限制**：核心選修清單在課程地圖 PDF（未數位化）；R15～R19 的狀態條件 AIS 沒有欄位；`微積分` 上／下仍需課程目錄的完整課名。修正分類表後可用 `npm run db:reclassify` 重新分類既有紀錄，不必重新登入 AIS。
+**已知限制**：核心選修清單在課程地圖 PDF（未數位化）；R15～R19 的狀態條件 AIS 沒有欄位；`微積分` 上／下已用 113 級實際 AIS 課號對應，其他來源若無課號仍只計入 R03。修正分類表後可用 `npm run db:reclassify` 重新分類既有紀錄，不必重新登入 AIS。
 
 ## 6. 邊緣案例與測試設計
 
@@ -448,14 +449,22 @@ sequenceDiagram
 
 ## 10. API 介面（草案）
 
-本節保留端點概覽；統一回應 envelope、錯誤碼表、版本策略、認證標頭與前三個端點的完整規格，以 [api-spec.md](api-spec.md) 與 [openapi.yaml](openapi.yaml) 為準。
+本節保留端點概覽；統一回應 envelope、錯誤碼表、版本策略、認證標頭與完整規格，以 [api-spec.md](api-spec.md) 與 [openapi.yaml](openapi.yaml) 為準。
 
 | 方法 | 路徑 | 用途 | 權限 |
 | --- | --- | --- | --- |
 | POST | `/api/check` | 檢核（bundle 版本、情境、狀態） | 學生本人 |
-| GET | `/api/me/progress` | 三情境進度與缺額 | 學生本人 |
+| GET | `/api/me/progress` | 進度與缺額（I2 兩個情境） | 學生本人 |
+| GET／POST | `/api/me/records` | 修課紀錄、個人新增 | 學生本人 |
+| PATCH／DELETE | `/api/me/records/{recordKey}` | 修正、刪除個人紀錄 | 學生本人 |
+| DELETE | `/api/me/records/{recordKey}/override` | 恢復 AIS 原始值 | 學生本人 |
+| GET | `/api/courses` | 課程主檔搜尋（bounded catalog） | 已登入／公開唯讀 |
+| GET | `/api/courses/{courseCode}` | 課程、開課、先修、別名 | 已登入／公開唯讀 |
+| GET／PUT | `/api/me/plan` | 單一學期計畫、加入／移除、儲存 | 學生本人 |
+| PUT／DELETE | `/api/me/condition-overrides/{requirementId}` | 設定／清除條件覆蓋 | 學生本人 |
 | GET | `/api/rules?dept=cse&year=113` | 取最新已發布版本 | 已登入 |
 | GET | `/api/rules/{versionId}` | 取特定版本（含條文與來源） | 已登入 |
+| GET | `/api/admin/rules` | 管理範圍內的規則包與最新版本 | 系所管理員／系統管理員 |
 | POST | `/api/admin/rules/{bundleId}/draft` | 建立草稿（可由 AI 初稿帶入） | 系所管理員 |
 | PUT | `/api/admin/rules/{versionId}` | 更新草稿 | 系所管理員 |
 | POST | `/api/admin/rules/{versionId}/validate` | 結構驗證 | 系所管理員 |
@@ -754,3 +763,121 @@ I2 沒有人力做完整監控：先實作 `/healthz` 與結構化日誌，其�
 2. 課程等價表（舊課號→新課號）由誰維護、放在哪一層。
 3. 系所管理員的離職／交接流程（目前只有指派與移除）。
 4. 是否對外開放規則包的唯讀 API，讓其他團隊驗證。
+
+## 17. I2 收尾：學生資料修正與管理端首頁
+
+### 17.1 學生端流程
+
+```text
+Google 登入 → 補學籍 → AIS 同步（驗證碼）
+  → 畢業進度（已完成／含修課中）
+  → 展開條件：採計課程、缺少課程、上限、條文與來源
+  → 非學分條件可手動設定（status 條件）
+  → 修課紀錄：修正學分／分類／狀態、排除、恢復、新增個人紀錄
+  → 重新載入進度（同一份規則版本重算）
+```
+
+**邊界：**
+
+- `student_records` 保留 AIS 原始快照；個人修正只寫 `student_overrides`。
+- 個人新增紀錄用 `record_key = manual:<uuid>`，可刪除；AIS 紀錄只能排除或恢復。
+- 示範帳號的 `dev-*` 種子紀錄在第一次成功 AIS 同步後刪除；否則同名課程會因課號不同而被算兩次（例：種子「程式設計」＋ AIS `B5701M33`）。
+- 條件覆蓋只開放 `kind = status` 或具 `statusKey` 的節點；學分與課程條件必須透過修課紀錄修正，避免直接覆蓋總學分。
+- 進度頁的兩個情境是累積假設：`completed` 只算已通過／抵免／免修；`inProgress` 再加入修課中。`planned` 等學期計畫（I3）。
+
+### 17.2 管理端流程
+
+```text
+/admin（規則包與最新版本）
+  → 建立新草稿（複製最新版本）
+  → /admin/validate?versionId=…（JSON 編輯 → 儲存草稿）
+  → 結構驗證 → 測試 → 送審
+  → /admin/review?versionId=…（diff → 核准／退回 → 發布）
+  → 稽核紀錄
+```
+
+**端點：**
+
+| 方法 | 路徑 | 說明 |
+| --- | --- | --- |
+| GET | `/api/me/records` | 修課紀錄＋個人修正＋同步時間 |
+| POST | `/api/me/records` | 新增個人紀錄 |
+| PATCH | `/api/me/records/{recordKey}` | 修正學分／分類／狀態／課名 |
+| DELETE | `/api/me/records/{recordKey}/override` | 恢復 AIS 原始值 |
+| DELETE | `/api/me/records/{recordKey}` | 刪除個人新增紀錄 |
+| PUT | `/api/me/condition-overrides/{requirementId}` | 設定條件覆蓋（met／notMet／unknown） |
+| DELETE | `/api/me/condition-overrides/{requirementId}?bundleId=…` | 清除條件覆蓋 |
+| GET | `/api/admin/rules` | 管理範圍內的規則包與最新版本 |
+| PUT | `/api/admin/rules/{versionId}` | 整份 payload 儲存草稿（既有） |
+| GET／POST／DELETE | `/auth/demo` | 非 production 的 demo 身分切換 |
+
+### 17.3 前端結構
+
+學生端與管理端共用同一個 `index.html`／`src/main.tsx`／`App.tsx` 與同一個 Vite 產物；`App.tsx` 依 pathname 選頁面，沒有 router 依賴。
+
+- `/`：`ProgressPage`
+- `/records`：`RecordsPage`
+- `/admin`：`AdminHomePage`
+- `/admin/validate`：`AdminValidatePage`
+- `/admin/review`：`AdminReviewPage`
+
+舊的 `/admin.html`、`/admin-validate.html`、`/admin-review.html` 在正式環境由 `server/static.ts`、開發環境由 Vite middleware 做 302 轉址。
+
+- `AppShell`：學生端導覽（畢業進度／修課紀錄）、登入者、登出、範圍提醒。
+- `AdminShell`：管理端導覽（規則版本／驗證與測試／審核與發布）、登出。
+- `DemoIdentitySwitch`：非 production 顯示，切換 `dev-student`／`dev-admin`（`server/routes/demo.ts`），登出時一併清除 demo cookie。
+- `ProgressPage`：兩個情境、篩選、條件明細、手動設定、全部採計 trace。
+- `RecordsPage`：搜尋／篩選、編輯對話框、排除／恢復、新增與刪除。
+- `AdminHomePage`：規則包清單、最新版本、建立草稿。
+- `AdminValidatePage`：payload JSON 編輯器、未儲存提示、儲存草稿。
+- `AdminReviewPage`：diff、核准／退回、發布、稽核。
+
+### 17.4 完成界線
+
+- 學生端可在不重新登入的情況下完成「看缺什麼 → 修正 → 結果更新」。
+- 管理端可在不手動拼 `versionId` 的情況下，從版本清單建立草稿並走完驗證、送審、核准、發布。
+- 課程查詢、學期計畫、規劃中情境、衝堂、AI PDF 尚未納入本流程，列 I3。
+
+## 18. 課程主檔與修課規劃（2026/11/18）
+
+### 18.1 課程主檔
+
+```text
+ntou-ais-protocol（公開目錄／課程大綱）
+  → scripts/catalog/ingest.mjs（列表：課號、課名、學分、系所、選別、開課）
+  → scripts/catalog/details.mjs（明細：先修原文、時段、領域、教師、教室）
+  → courses／course_offerings／course_prerequisites／course_aliases
+  → GET /api/courses、GET /api/courses/{courseCode}
+```
+
+- **Bounded**：只抓指定學期與系所；`course_catalog_sync_state` 記錄頁數、筆數、失敗與警告。
+- **Fail closed**：列表存在但明細失敗時保留列表資料，明細欄位留 null；不補值、不猜先修課號。
+- **先修**：原文放 `course_prerequisites.prerequisite_text_*`；只有 parser 明確給課號才填 `prerequisite_codes`，`confidence` 為 `parsed`，否則 `text-only`。
+- **別名**：`course_aliases` 保存 AIS 課號 → canonical 課號；分類與規劃共用。
+- **風險**：`offered` 只代表該學期有開課紀錄；`historical` 只代表曾開；沒有資料一律 `unknown`，不得說「無衝堂」。
+
+### 18.2 修課計畫與 what-if
+
+```text
+GET /api/me/plan?term=115-1
+  → student_plans（user_id, term, course_code, section_id, sort）
+  → 加入 catalog 名稱／學分、先修原文、該學期開課與時段
+PUT /api/me/plan
+  → 同一學期整份取代；on conflict 更新，最後刪掉不在新清單的列
+GET /api/me/progress?scenario=planned&planTerm=115-1
+  → 計畫列轉成 status=planned 的暫存 CourseRecordInput
+  → 與 student_records 一起丟進同一引擎
+  → 不寫回 student_records，不產生假的已修紀錄
+```
+
+- 計畫只引用 `courses` 的課號；不在主檔的課回 422，不寫入。
+- 同一學期重複 PUT 必須 idempotent；`plan.db.test.ts` 覆蓋重複 PUT、移除、清空、422。
+- what-if 的結果仍受三態與未分類紀錄影響；沒有計畫時 `planned` 等於 `inProgress`。
+- UI 依 `ui-ux-spec-v2.md`：進度／紀錄／規劃三入口；管理端 form-first 編輯器＋JSON fallback。
+
+### 18.3 已知限制
+
+- 課程主檔不是全校完整目錄；只含已匯入的目標系所／學期。
+- 先修多為自由文字，無法全部結構化；規劃頁只對 parsed 課號宣稱「已知先修」。
+- 單一部署仍是一份 AIS 憑證；多使用者前要改成每人憑證（§14.4）。
+- 完整歷年查詢、多計畫比較、完整衝堂、排課最佳化、AI PDF／推薦列 I3。

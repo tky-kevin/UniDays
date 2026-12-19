@@ -481,6 +481,72 @@ function projectionProblems(payload: RuleBundle): Problem[] {
 
 export function createAdminRoutes(options: AdminRouteOptions): Route[] {
   return [
+    // ─── 規則包／版本清單（管理端首頁） ─────────────────────────────────────
+    {
+      method: 'GET',
+      path: '/api/admin/rules',
+      handler: async (ctx) => {
+        const begin = await beginRequest(ctx, options, { csrf: false, allowedQuery: [] })
+        if (!begin.ok) return begin.reply
+        const { identity } = begin.value
+        const scopes = await loadDeptScopes(ctx.query, identity.userId)
+        if (identity.role !== 'sysadmin' && scopes.length === 0) {
+          return forbiddenReply(ctx.requestId, 'AUTH_FORBIDDEN', '你沒有讀取規則版本清單的權限。')
+        }
+
+        const deptFilter = identity.role === 'sysadmin' ? null : scopes
+        const rows = (
+          await ctx.query(
+            `select distinct on (b.bundle_id)
+                    b.bundle_id, b.dept_id, b.entry_year, b.program, b.title,
+                    v.version_id, v.version_no, v.status, v.published_at, v.created_at
+               from rule_bundles b
+               left join rule_versions v on v.bundle_id = b.bundle_id
+              where ($1::text[] is null or b.dept_id = any($1::text[]))
+              order by b.bundle_id, v.version_no desc nulls last`,
+            [deptFilter],
+          )
+        ).rows as Array<{
+          bundle_id: string
+          dept_id: string
+          entry_year: number
+          program: string
+          title: string
+          version_id: string | null
+          version_no: number | null
+          status: string | null
+          published_at: Date | null
+          created_at: Date | null
+        }>
+
+        return okReply(
+          {
+            items: rows.map((row) => ({
+              bundleId: row.bundle_id,
+              deptId: row.dept_id,
+              entryYear: row.entry_year,
+              program: row.program,
+              title: row.title,
+              latestVersionId: row.version_id,
+              latestVersionNo: row.version_no,
+              latestStatus: row.status,
+              publishedAt: row.published_at ? isoNow(row.published_at) : null,
+              updatedAt: row.created_at ? isoNow(row.created_at) : null,
+              allowedActions:
+                row.version_id && row.status
+                  ? allowedActionsFor(
+                      { status: row.status as VersionRow['status'], dept_id: row.dept_id },
+                      identity,
+                      scopes,
+                    )
+                  : [],
+            })),
+          },
+          ctx.requestId,
+        )
+      },
+    },
+
     // ─── 建立草稿 ────────────────────────────────────────────────────────────
     {
       method: 'POST',
@@ -896,6 +962,7 @@ export function createAdminRoutes(options: AdminRouteOptions): Route[] {
             requirements: diff.requirements,
             clauses: diff.clauses,
             sources: diff.sources,
+            allocation: diff.allocation,
           },
           ctx.requestId,
           version.version_id,

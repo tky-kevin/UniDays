@@ -190,7 +190,7 @@ export function mergeCourseCatalogCallbackState(
     "__EVENTVALIDATION",
   ]) {
     if ((next.get(required) ?? "") === "")
-      throw new AisProtocolError("course_catalog_state_missing");
+      throw new AisProtocolError({ feature: "course_catalog", reason: "state_missing" });
   }
   return next;
 }
@@ -207,10 +207,10 @@ export function parseAisCourseCatalogPagination(
     pageSize > 100 ||
     totalPages !== Math.max(1, Math.ceil(totalRows / pageSize))
   ) {
-    throw new AisProtocolError("course_catalog_pagination_changed");
+    throw new AisProtocolError({ feature: "course_catalog", reason: "pagination_changed" });
   }
   if (currentPage > totalPages)
-    throw new AisProtocolError("course_catalog_pagination_changed");
+    throw new AisProtocolError({ feature: "course_catalog", reason: "pagination_changed" });
   return { currentPage, pageSize, totalPages, totalRows };
 }
 
@@ -231,12 +231,12 @@ export function parseAisCourseCatalogUnitOptions(
 export function parseAisCourseCatalogPublicShellTarget(html: string): URL {
   const iframe = html.match(/<iframe\b[^>]*\bid=["']mainIFrame["'][^>]*>/giu);
   if (iframe === null || iframe.length !== 1)
-    throw new AisProtocolError("course_catalog_public_entry_changed");
+    throw new AisProtocolError({ feature: "course_catalog", reason: "public_entry_changed" });
 
   const expectedSource = `${aisCourseCatalogRoutes.entry}?${courseCatalogPublicEntryQuery}`;
   const source = attribute(iframe[0] ?? "", "src", true);
   if (source !== expectedSource)
-    throw new AisProtocolError("course_catalog_public_entry_changed");
+    throw new AisProtocolError({ feature: "course_catalog", reason: "public_entry_changed" });
   return new URL(
     source,
     new URL(aisCourseCatalogRoutes.publicShell, "https://ais.ntou.edu.tw"),
@@ -251,7 +251,7 @@ export function parseAisCourseCatalogPublicEntryRedirect(html: string): void {
     ),
   ];
   if (matches.length !== 1)
-    throw new AisProtocolError("course_catalog_public_entry_changed");
+    throw new AisProtocolError({ feature: "course_catalog", reason: "public_entry_changed" });
 }
 
 /** Extract only the allowlisted detail leaf URL revealed by a COSID postback. */
@@ -264,7 +264,7 @@ export function parseAisCourseCatalogDetailUrl(raw: string, baseUrl: URL): URL {
   ];
   const ids = [...new Set(matches.map((match) => match[1] ?? ""))];
   if (ids.length !== 1)
-    throw new AisProtocolError("course_detail_target_changed");
+    throw new AisProtocolError({ feature: "course_detail", reason: "target_changed" });
   const url = new URL(
     `${aisCourseCatalogRoutes.detail}?PKNO=${ids[0]}`,
     baseUrl,
@@ -273,7 +273,7 @@ export function parseAisCourseCatalogDetailUrl(raw: string, baseUrl: URL): URL {
     url.origin !== baseUrl.origin ||
     url.pathname !== aisCourseCatalogRoutes.detail
   )
-    throw new AisProtocolError("course_detail_target_changed");
+    throw new AisProtocolError({ feature: "course_detail", reason: "target_changed" });
   return url;
 }
 
@@ -294,7 +294,7 @@ function requestFields(
     "__EVENTVALIDATION",
   ]) {
     if ((fields.get(required) ?? "") === "")
-      throw new AisProtocolError("course_catalog_state_missing");
+      throw new AisProtocolError({ feature: "course_catalog", reason: "state_missing" });
   }
   return fields;
 }
@@ -328,7 +328,7 @@ function selectedOptionValue(html: string, id: string): string {
   const select = elementContent(html, "select", id);
   const selected = select.match(/<option\b(?=[^>]*\bselected\b)([^>]*)>/iu);
   if (selected === null)
-    throw new AisProtocolError("course_catalog_pagination_changed");
+    throw new AisProtocolError({ feature: "course_catalog", reason: "pagination_changed" });
   return attribute(selected[1] ?? "", "value");
 }
 
@@ -355,7 +355,7 @@ function elementTag(html: string, tag: string, id: string): string {
     new RegExp(`<${tag}\\b(?=[^>]*\\bid=["']${escaped}["'])[^>]*>`, "iu"),
   );
   if (match === null)
-    throw new AisProtocolError("course_catalog_pagination_changed");
+    throw new AisProtocolError({ feature: "course_catalog", reason: "pagination_changed" });
   return match[0];
 }
 
@@ -368,7 +368,7 @@ function elementContent(html: string, tag: string, id: string): string {
     ),
   );
   if (match === null)
-    throw new AisProtocolError("course_catalog_pagination_changed");
+    throw new AisProtocolError({ feature: "course_catalog", reason: "pagination_changed" });
   return match[1] ?? "";
 }
 
@@ -385,7 +385,7 @@ function selectOptions(
     ),
   );
   if (match === null)
-    throw new AisProtocolError("course_catalog_options_changed");
+    throw new AisProtocolError({ feature: "course_catalog", reason: "options_changed" });
   const options = [
     ...(match[1] ?? "").matchAll(/<option\b([^>]*)>([\s\S]*?)<\/option>/giu),
   ].map((option) => ({
@@ -400,7 +400,7 @@ function selectOptions(
     options.length === 0 ||
     (requireAllOption && !options.some((option) => option.value === ""))
   )
-    throw new AisProtocolError("course_catalog_options_changed");
+    throw new AisProtocolError({ feature: "course_catalog", reason: "options_changed" });
   return options;
 }
 
@@ -414,7 +414,7 @@ function attribute(source: string, name: string, allowMissing = false): string {
   );
   if (match === null) {
     if (allowMissing) return "";
-    throw new AisProtocolError("course_catalog_pagination_changed");
+    throw new AisProtocolError({ feature: "course_catalog", reason: "pagination_changed" });
   }
   return decodeHtml(match[1] ?? match[2] ?? match[3] ?? "");
 }
@@ -422,16 +422,16 @@ function attribute(source: string, name: string, allowMissing = false): string {
 function parsePositiveInteger(value: string): number {
   const parsed = parseNonNegativeInteger(value);
   if (parsed < 1)
-    throw new AisProtocolError("course_catalog_pagination_changed");
+    throw new AisProtocolError({ feature: "course_catalog", reason: "pagination_changed" });
   return parsed;
 }
 
 function parseNonNegativeInteger(value: string): number {
   if (!/^\d+$/u.test(value))
-    throw new AisProtocolError("course_catalog_pagination_changed");
+    throw new AisProtocolError({ feature: "course_catalog", reason: "pagination_changed" });
   const parsed = Number(value);
   if (!Number.isSafeInteger(parsed))
-    throw new AisProtocolError("course_catalog_pagination_changed");
+    throw new AisProtocolError({ feature: "course_catalog", reason: "pagination_changed" });
   return parsed;
 }
 

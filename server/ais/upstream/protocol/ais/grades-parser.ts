@@ -142,7 +142,7 @@ export function parseAisGradesHtml(
     return isGradeHeaderRow(headers);
   });
   if (headerRowIndex < 0)
-    throw new AisProtocolError("grades_grid_header_changed");
+    throw new AisProtocolError({ feature: "grades", reason: "grid_header_changed" });
 
   const headers = rowCells(rows[headerRowIndex] ?? "").map(cellText);
   const indexes = {
@@ -295,7 +295,7 @@ function parseMetadata(
   const present = [...values.values()].filter((value) => value !== undefined);
   if (present.length === 0) return emptyMetadata();
   if (present.length !== ids.length)
-    throw new AisProtocolError("grades_metadata_contract_changed");
+    throw new AisProtocolError({ feature: "grades", reason: "metadata_contract_changed" });
 
   const text = (id: (typeof ids)[number]): string | null =>
     nullableField(values.get(id), maximumTextLength);
@@ -432,32 +432,32 @@ function gradeGridRows(html: string, query: AisGradesQuery): readonly string[] {
     /沒有.{0,12}(?:成績|資料)/u.test(pageText) ||
     /there is no matching data/iu.test(pageText)
   ) {
-    throw new AisProtocolError("grades_no_data_message_changed");
+    throw new AisProtocolError({ feature: "grades", reason: "no_data_message_changed" });
   }
   if (/<form\b/iu.test(html) && /RB_TYPE_1|QUERY_BTN/iu.test(html)) {
     if (
       query.kind === "semester" &&
       responseQueryValue(html, "Q_AYEARSMS") !== query.termId
     ) {
-      throw new AisProtocolError("grades_query_term_not_applied");
+      throw new AisProtocolError({ feature: "grades", reason: "query_term_not_applied" });
     }
     if (hasUnrecognizedGradeResultTable(tables, html)) {
-      throw new AisProtocolError("grades_result_table_unrecognized");
+      throw new AisProtocolError({ feature: "grades", reason: "result_table_unrecognized" });
     }
-    throw new AisProtocolError("grades_query_result_missing");
+    throw new AisProtocolError({ feature: "grades", reason: "query_result_missing" });
   }
   const hasTitle = /課程名稱|課名|科目名稱|科目/u.test(pageText);
   const hasScore = /學期成績|學期總成績|總成績|百分成績|成績|分數|等第/u.test(
     pageText,
   );
   if (hasScore && !hasTitle) {
-    throw new AisProtocolError("grades_title_header_changed");
+    throw new AisProtocolError({ feature: "grades", reason: "title_header_changed" });
   }
   if (hasTitle && !hasScore) {
-    throw new AisProtocolError("grades_semester_header_changed");
+    throw new AisProtocolError({ feature: "grades", reason: "semester_header_changed" });
   }
   if (tables.length === 0) throw new AisProtocolError("missing_table");
-  throw new AisProtocolError("grades_grid_header_changed");
+  throw new AisProtocolError({ feature: "grades", reason: "grid_header_changed" });
 }
 
 function hasUnrecognizedGradeResultTable(

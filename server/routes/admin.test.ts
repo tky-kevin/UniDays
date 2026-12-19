@@ -214,6 +214,25 @@ class FakeDb {
     if (sql.includes('from rule_bundles where bundle_id')) {
       return { rows: this.bundles.filter((bundle) => bundle.bundle_id === p(0)) }
     }
+    if (sql.includes('distinct on (b.bundle_id)')) {
+      const filter = p(0) as string[] | null
+      const bundles = this.bundles.filter((bundle) => !filter || filter.includes(bundle.dept_id))
+      return {
+        rows: bundles.map((bundle) => {
+          const latest = this.versions
+            .filter((version) => version.bundle_id === bundle.bundle_id)
+            .sort((a, b) => b.version_no - a.version_no)[0]
+          return {
+            ...bundle,
+            version_id: latest?.version_id ?? null,
+            version_no: latest?.version_no ?? null,
+            status: latest?.status ?? null,
+            published_at: latest?.published_at ?? null,
+            created_at: latest?.created_at ?? null,
+          }
+        }),
+      }
+    }
 
     // 建立草稿＋created 稽核（單一 CTE）
     if (sql.includes('insert into rule_versions')) {
@@ -570,6 +589,31 @@ describe('管理端認證與 CSRF', () => {
   })
 })
 
+describe('管理端規則版本清單', () => {
+  it('系所管理員只看到自己系所；系統管理員看到全部；學生 403', async () => {
+    const adminBase = await start(new FakeDb(), { devUserSub: 'dev-admin' })
+    const admin = await call(adminBase, '/api/admin/rules')
+    expect(admin.status).toBe(200)
+    expect(admin.body.data.items.map((item: Json) => item.bundleId)).toEqual(['cse-113-day'])
+    expect(admin.body.data.items[0]).toMatchObject({
+      deptId: 'cse',
+      latestVersionId: 'cse-113-day@2',
+      latestVersionNo: 2,
+    })
+    expect(admin.body.data.items[0].allowedActions).toContain('publish')
+
+    const sysBase = await start(new FakeDb(), { devUserSub: 'dev-sysadmin' })
+    const sys = await call(sysBase, '/api/admin/rules')
+    expect(sys.status).toBe(200)
+    expect(sys.body.data.items).toHaveLength(3)
+
+    const studentBase = await start(new FakeDb(), { devUserSub: 'dev-student' })
+    const student = await call(studentBase, '/api/admin/rules')
+    expect(student.status).toBe(403)
+    expect(student.body.error.code).toBe('AUTH_FORBIDDEN')
+  })
+})
+
 describe('管理端權限', () => {
   it('系所管理員動別的系所 → 403 AUTH_DEPT_OUT_OF_SCOPE（含 diff、建立草稿、發布）', async () => {
     const db = new FakeDb()
@@ -744,7 +788,15 @@ describe('狀態機與稽核', () => {
     const diff = await call(base, `/api/admin/rules/${versionId}/diff`)
     expect(diff.status).toBe(200)
     expect(diff.body.data.previousVersionId).toBe('cse-113-day@2')
-    expect(diff.body.data.summary).toEqual({ added: 0, removed: 0, changed: 2 })
+    expect(diff.body.data.summary).toEqual({ added: 0, removed: 0, changed: 3 })
+    expect(diff.body.data.allocation).toHaveLength(1)
+    expect(diff.body.data.allocation[0]).toEqual(
+      expect.objectContaining({
+        kind: 'changed',
+        id: 'allocation',
+        changes: [{ field: 'totalMin', before: 12, after: 14 }],
+      }),
+    )
     expect(diff.body.data.requirements).toEqual([
       expect.objectContaining({
         kind: 'changed',
@@ -969,10 +1021,11 @@ describe('diff 與稽核分頁', () => {
     const diff = await call(base, '/api/admin/rules/mmd-115-day@1/diff')
     expect(diff.status).toBe(200)
     expect(diff.body.data.previousVersionId).toBeNull()
-    expect(diff.body.data.summary).toEqual({ added: 3, removed: 0, changed: 0 })
+    expect(diff.body.data.summary).toEqual({ added: 5, removed: 0, changed: 0 })
     expect(diff.body.data.requirements).toHaveLength(1)
     expect(diff.body.data.clauses).toHaveLength(1)
     expect(diff.body.data.sources).toHaveLength(1)
+    expect(diff.body.data.allocation).toHaveLength(2)
   })
 
   it('稽核用 record_id 做 cursor（禁 offset），limit 與 nextCursor 正確、可翻下一頁', async () => {

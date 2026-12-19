@@ -76,6 +76,19 @@ export async function persistSync({ query, userId, records, departmentName, sync
       returning record_key`,
     [userId, keys],
   )
+  let removed = stale.rows.length
+
+  // 示範帳號（dev-*）的假資料只到第一次真實同步為止。留著會和 AIS 的同名課程
+  // 各算一次（課號不同，引擎無法去重），所以同步成功後直接移除種子紀錄。
+  if (rows.length > 0) {
+    const fixtures = await query(
+      `delete from student_records
+        where user_id = $1::uuid and record_key like 'dev-%'
+        returning record_key`,
+      [userId],
+    )
+    removed += fixtures.rows.length
+  }
 
   if (departmentName) {
     await query(
@@ -101,7 +114,7 @@ export async function persistSync({ query, userId, records, departmentName, sync
     [userId, syncedAt],
   )
 
-  return { insertedOrUpdated, removed: stale.rows.length }
+  return { insertedOrUpdated, removed }
 }
 
 /**

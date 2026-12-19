@@ -10,9 +10,13 @@ import { loadDotEnv, readAisConfig, readAuthConfig, readConfig } from './env.js'
 import type { AisConfigValues, AuthConfigValues } from './env.js'
 import { createRulesRoutes } from './routes/rules.js'
 import { createProgressRoutes } from './routes/progress.js'
+import { createStudentRoutes } from './routes/student.js'
+import { createCatalogRoutes } from './routes/catalog.js'
+import { createPlanRoutes } from './routes/plan.js'
 import { createAuthRoutes } from './routes/auth.js'
 import { createSyncRoutes } from './routes/sync.js'
 import { createAdminRoutes } from './routes/admin.js'
+import { createDemoRoutes } from './routes/demo.js'
 import { createStaticRoutes } from './static.js'
 import { AisSyncService } from './ais/sync.js'
 import { loadClassificationTable } from './ais/classify.js'
@@ -84,7 +88,11 @@ const server = createServer(
     routes: [
       ...createRulesRoutes({ query }),
       ...createProgressRoutes({ query, ...identityOptions }),
+      ...createStudentRoutes({ query, ...identityOptions }),
+      ...createCatalogRoutes({ query }),
+      ...createPlanRoutes({ query, ...identityOptions }),
       ...createAuthRoutes({ query, config: authConfig }),
+      ...createDemoRoutes({ query, nodeEnv: identityOptions.nodeEnv }),
       ...createSyncRoutes({ query, service: syncService, ...identityOptions }),
       ...createAdminRoutes({ query, ...identityOptions }),
       ...staticRoutes,

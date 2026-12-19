@@ -41,17 +41,36 @@ describe('diffPayloads', () => {
     expect(diff.requirements).toEqual([])
     expect(diff.clauses).toEqual([])
     expect(diff.sources).toEqual([])
+    expect(diff.allocation).toEqual([])
     expect(diff.summary).toEqual({ added: 0, removed: 0, changed: 0 })
   })
 
   it('沒有前一版時全部視為 added（含巢狀節點）', () => {
     const diff = diffPayloads(null, payload())
-    // R01、R02、R02/R02-1 三個節點；C01、C02 兩條；S113-01 一個來源。
-    expect(diff.summary).toEqual({ added: 6, removed: 0, changed: 0 })
+    // R01、R02、R02/R02-1 三個節點；C01、C02 兩條；S113-01 一個來源；allocation 兩筆（純量＋pool）。
+    expect(diff.summary).toEqual({ added: 8, removed: 0, changed: 0 })
     expect(diff.requirements.map((item) => item.id)).toEqual(['R01', 'R02', 'R02/R02-1'])
     expect(diff.requirements.every((item) => item.kind === 'added')).toBe(true)
     expect(diff.clauses.map((item) => item.id)).toEqual(['C01', 'C02'])
     expect(diff.sources.map((item) => item.id)).toEqual(['S113-01'])
+    expect(diff.allocation.map((item) => item.id)).toEqual(['allocation', 'pool:core'])
+  })
+
+  it('allocation 的 pool selectors 變更算 changed，summary 也計入', () => {
+    const next = payload({
+      allocation: {
+        totalMin: 12,
+        precedence: ['core'],
+        pools: [{ poolId: 'core', name: '核心', selectors: ['tag:inner'] }],
+      },
+    })
+    const diff = diffPayloads(payload(), next)
+    expect(diff.allocation).toHaveLength(1)
+    expect(diff.allocation[0]).toMatchObject({ kind: 'changed', id: 'pool:core', label: '核心' })
+    expect(diff.allocation[0].changes).toEqual([
+      { field: 'selectors', before: ['tag:core'], after: ['tag:inner'] },
+    ])
+    expect(diff.summary).toEqual({ added: 0, removed: 0, changed: 1 })
   })
 
   it('requirement 的 min 變更為 changed，before／after 與 changes 逐欄位', () => {

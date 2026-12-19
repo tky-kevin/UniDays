@@ -19,6 +19,8 @@ const config = {
   secureCookies: false,
 }
 
+const USER_SUB = 'test-auth-user'
+
 let pool: Pool
 let query: QueryFn
 let server: Server | undefined
@@ -32,9 +34,14 @@ beforeAll(async () => {
     const result = await pool.query(text, params ? [...params] : undefined)
     return { rows: result.rows }
   }
-  const rows = await pool.query("select user_id from users where google_sub = 'dev-student'")
-  if (rows.rowCount === 0) throw new Error('需要先跑 `npm run db:migrate` 與 `npm run db:seed`')
-  userId = rows.rows[0].user_id
+  const user = await pool.query(
+    `insert into users (google_sub, email, role)
+     values ($1, 'test-auth@example.edu', 'student')
+     on conflict (google_sub) do update set email = excluded.email
+     returning user_id`,
+    [USER_SUB],
+  )
+  userId = user.rows[0].user_id
 
   server = createServer(createApp({ query, routes: createAuthRoutes({ query, config }), logger: silent }))
   await new Promise<void>((resolve) => server!.listen(0, '127.0.0.1', resolve))
@@ -42,7 +49,7 @@ beforeAll(async () => {
 })
 
 afterAll(async () => {
-  if (userId) await pool.query('delete from sessions where user_id = $1', [userId])
+  if (userId) await pool.query('delete from users where user_id = $1', [userId])
   if (server) await new Promise<void>((resolve) => server!.close(() => resolve()))
   await pool?.end()
 })
@@ -81,7 +88,7 @@ describe('OIDC／工作階段路由', () => {
     expect(session.status).toBe(200)
     expect(body.data.role).toBe('student')
     expect(body.data.deptScopes).toEqual([])
-    expect(body.data.user.email).toBe('dev-student@example.edu')
+    expect(body.data.user.email).toBe('test-auth@example.edu')
     expect(session.headers.get('cache-control')).toBe('no-store')
 
     const logout = await fetch(`${base}/auth/session`, {

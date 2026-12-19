@@ -396,7 +396,7 @@ export function buildGradesDetailPostbackBody(
   ];
   if (postbacks.length === 0) return null;
   if (postbacks.length !== 1) {
-    throw new AisProtocolError("grades_detail_target_changed");
+    throw new AisProtocolError({ feature: "grades", reason: "detail_target_changed" });
   }
   const fields = parseWebFormsQueryPage(
     html,

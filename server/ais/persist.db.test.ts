@@ -92,6 +92,25 @@ describe('persistSync（真實資料庫）', () => {
     expect(rows.rows[0].previous_synced_at).not.toBeNull()
   })
 
+  it('成功同步會移除 dev- 種子紀錄，避免和 AIS 同名課程重複計分', async () => {
+    await pool.query(
+      `insert into student_records
+         (user_id, record_key, course_code, course_name, credits, category, status, term, raw, synced_at)
+       values ($1::uuid, 'dev-01', '程式設計', '程式設計', 3, 'REQ', 'passed', '113-1', '{"source":"dev-seed"}'::jsonb, now())`,
+      [userId],
+    )
+    const result = await persistSync({
+      query,
+      userId,
+      records: [record({ credits: 4 })],
+      departmentName: null,
+      syncedAt: new Date().toISOString(),
+    })
+    expect(result.removed).toBe(1)
+    const rows = await pool.query(`select record_key from student_records where user_id = $1::uuid`, [userId])
+    expect(rows.rows.map((row) => row.record_key)).toEqual(['ais:grade:1141-B5701-A'])
+  })
+
   it('同步失敗只記 last_result=failed，不動 last_success_at 與紀錄', async () => {
     const before = await pool.query(`select last_success_at from student_sync_state where user_id = $1::uuid`, [userId])
     await recordSyncFailure(query, userId, { code: 'AIS_LOGIN_REJECTED' })

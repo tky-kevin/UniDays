@@ -34,6 +34,7 @@ export interface PayloadDiff {
   requirements: DiffItem[]
   clauses: DiffItem[]
   sources: DiffItem[]
+  allocation: DiffItem[]
   summary: DiffSummary
 }
 
@@ -259,6 +260,67 @@ function diffSources(previous: Loose | null, next: Loose | null): DiffItem[] {
   return items
 }
 
+// ─── allocation ──────────────────────────────────────────────────────────────
+
+const ALLOCATION_FIELDS = ['totalMin', 'precedence'] as const
+const POOL_FIELDS = ['name', 'min', 'max', 'perCourseCreditsMax', 'selectors'] as const
+const CAP_FIELDS = ['name', 'max', 'scope', 'poolId', 'selectors', 'clauseId'] as const
+
+function diffAllocation(previous: Loose | null, next: Loose | null): DiffItem[] {
+  const before = asObject(previous?.allocation) ?? {}
+  const after = asObject(next?.allocation) ?? {}
+  const items: DiffItem[] = []
+
+  const scalar = compareFields(before, after, ALLOCATION_FIELDS)
+  if (scalar.length > 0) {
+    items.push({
+      kind: previous === null ? 'added' : 'changed',
+      id: 'allocation',
+      label: '總學分／優先序',
+      ...(previous === null
+        ? {}
+        : { before: describeChanges(scalar, 'before'), after: describeChanges(scalar, 'after') }),
+      changes: scalar,
+    })
+  }
+
+  for (const [kind, field, itemsKey, idPrefix] of [
+    ['pool', POOL_FIELDS, 'pools', 'pool'],
+    ['cap', CAP_FIELDS, 'caps', 'cap'],
+  ] as const) {
+    const left = keyedBy(asArray(before[itemsKey]), kind === 'pool' ? 'poolId' : 'capId')
+    const right = keyedBy(asArray(after[itemsKey]), kind === 'pool' ? 'poolId' : 'capId')
+    const keys = [...new Set([...left.keys(), ...right.keys()])].sort((a, b) => a.localeCompare(b))
+    for (const key of keys) {
+      const oldItem = left.get(key)
+      const newItem = right.get(key)
+      const label = text(newItem?.name) ?? text(oldItem?.name)
+      const id = `${idPrefix}:${key}`
+      if (!oldItem) {
+        items.push({ kind: 'added', id, ...(label ? { label: clip(label) } : {}) })
+        continue
+      }
+      if (!newItem) {
+        items.push({ kind: 'removed', id, ...(label ? { label: clip(label) } : {}) })
+        continue
+      }
+      const changes = compareFields(oldItem, newItem, field)
+      if (changes.length > 0) {
+        items.push({
+          kind: 'changed',
+          id,
+          ...(label ? { label: clip(label) } : {}),
+          before: describeChanges(changes, 'before'),
+          after: describeChanges(changes, 'after'),
+          changes,
+        })
+      }
+    }
+  }
+
+  return items
+}
+
 /** `previous = null` 代表第一版：全部視為 added。 */
 export function diffPayloads(previous: unknown, next: unknown): PayloadDiff {
   const before = asObject(previous)
@@ -266,14 +328,16 @@ export function diffPayloads(previous: unknown, next: unknown): PayloadDiff {
   const requirements = diffRequirements(before, after)
   const clauses = diffClauses(before, after)
   const sources = diffSources(before, after)
+  const allocation = diffAllocation(before, after)
 
   const count = (kind: DiffKind): number =>
-    [...requirements, ...clauses, ...sources].filter((item) => item.kind === kind).length
+    [...requirements, ...clauses, ...sources, ...allocation].filter((item) => item.kind === kind).length
 
   return {
     requirements,
     clauses,
     sources,
+    allocation,
     summary: { added: count('added'), removed: count('removed'), changed: count('changed') },
   }
 }

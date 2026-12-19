@@ -123,6 +123,35 @@ describe('AIS 同步：驗證碼兩段式', () => {
     expect(sqls.some((sql) => sql.includes('student_sync_state'))).toBe(true)
   })
 
+  it('同名「微積分」上／下以 AIS 課號保留兩筆，不會被 canonical 去重', () => {
+    const grades = snapshot([
+      gradeRecord({ sourceRecordId: '1131-B5711M97-B', termId: '1131', courseCode: 'B5711M97', name: '微積分' }),
+      gradeRecord({ sourceRecordId: '1132-B5721M97-B', termId: '1132', courseCode: 'B5721M97', name: '微積分' }),
+    ])
+    const h = harness({ snapshot: grades })
+    const outcome = h.service.buildOutcome(grades, null, [])
+    const calculus = outcome.records.filter((record) => record.courseName === '微積分')
+    expect(calculus.map((record) => record.courseCode).sort()).toEqual(['微積分(上)', '微積分(下)'])
+    expect(calculus.reduce((sum, record) => sum + record.credits, 0)).toBe(6)
+  })
+
+  it('未公布的成績（本學期）視為修課中，不是未知', async () => {
+    const h = harness({
+      snapshot: snapshot([
+        gradeRecord({
+          status: 'unknown',
+          outcome: 'unpublished',
+          semesterScore: '+',
+          numericScore: null,
+        }),
+      ]),
+    })
+    const started = await h.service.start({ userId: 'user-1' })
+    const result = await h.service.complete('user-1', started.syncId, 'a1b2')
+    expect(result.outcome.records[0].status).toBe('inProgress')
+    expect(result.outcome.counts.inProgress).toBe(1)
+  })
+
   it('未設定帳密時明確拒絕，不會偷偷用空帳號登入', async () => {
     const h = harness({ config: config({ account: null, password: null }) })
     await expect(h.service.start({ userId: 'user-1' })).rejects.toMatchObject({

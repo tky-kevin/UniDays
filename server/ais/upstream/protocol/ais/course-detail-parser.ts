@@ -168,7 +168,7 @@ export function parseAisCourseDetailPage(html: string): AisCourseDetail {
     /<form\b[^>]*\baction=["'][^"']*TKE2240_03\.aspx\?PKNO=(\d{1,12})["']/iu,
   )?.[1];
   if (pkno === undefined) {
-    throw new AisProtocolError("course_detail_contract_changed");
+    throw new AisProtocolError({ feature: "course_detail", reason: "contract_changed" });
   }
   const warnings: AisCourseDetailWarning[] = [];
   const missingControls = new Set<string>();
@@ -190,7 +190,7 @@ export function parseAisCourseDetailPage(html: string): AisCourseDetail {
   const processedTermId = term(values, "M_AYEARSMS");
   const termId = term(values, "AYEARSMS");
   if (processedTermId !== termId)
-    throw new AisProtocolError("course_detail_term_mismatch");
+    throw new AisProtocolError({ feature: "course_detail", reason: "term_mismatch" });
 
   const timeCodes = commaList(values.get("M_SEG") ?? "", true);
   const rooms = commaList(values.get("M_CLSSRM_ID") ?? "", true);
@@ -359,7 +359,7 @@ function controlValueById(html: string, id: string): string | null {
 function requiredControlValueById(html: string, id: string): string {
   const value = controlValueById(html, id);
   if (value === null)
-    throw new AisProtocolError("course_detail_contract_changed");
+    throw new AisProtocolError({ feature: "course_detail", reason: "contract_changed" });
   return value;
 }
 
