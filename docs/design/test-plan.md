@@ -2,7 +2,7 @@
 
 Extends: system-design.md §6（邊緣案例與測試設計）
 
-NTOUER Academic Planner｜Iteration 2｜2026/11/16
+NTOUER Academic Planner｜Iteration 2｜2026/11/17
 
 本文件是**測試落點的唯一真相**：每一條驗收案例（`TC-01`～`TC-34`）由哪一層、用什麼工具、目前有沒有實際證據。案例的內容與預期結果仍以 [SRS](../requirements/srs.md) §10 為準，本文件不重複定義。
 
@@ -31,7 +31,7 @@ NTOUER Academic Planner｜Iteration 2｜2026/11/16
 
 | Job | 指令 | 涵蓋 |
 | --- | --- | --- |
-| `web` | `npm ci` → `npm run build` → `npm test` | L0、L1（目前 33 檔 323 測試） |
+| `web` | `npm ci` → `npm run build` → `npm test` | L0、L1（目前 42 檔 383 測試） |
 | `docs` | `node docs/design/spike/run-cases.mjs` | spike 27 項（歷史證據；已移植到 `ruleEngine.test.ts`） |
 | `docs` | `node scripts/verify-rule-coverage.mjs` | 46 條覆蓋清單 → `clauseId` 對照（#18） |
 | `docs` | `node scripts/check-doc-links.mjs` | 文件相對連結 |
@@ -70,7 +70,7 @@ NTOUER Academic Planner｜Iteration 2｜2026/11/16
 
 **現況**：**未量測**。`@vitest/coverage-v8` 尚未安裝，所以 CI 沒有覆蓋率數字。
 
-要啟用的話是三個步驟：`npm i -D @vitest/coverage-v8`、`vitest run --coverage`、在 `vite.config.ts` 設 `coverage.thresholds`。這會讓 `web` job 多約 3 秒。**I2 不啟用**，理由：目前 323 個測試的分佈不是照覆蓋率長的，先量數字只會誘導去補無關的檔案。
+要啟用的話是三個步驟：`npm i -D @vitest/coverage-v8`、`vitest run --coverage`、在 `vite.config.ts` 設 `coverage.thresholds`。這會讓 `web` job 多約 3 秒。**I2 不啟用**，理由：目前 382 個測試的分佈不是照覆蓋率長的，先量數字只會誘導去補無關的檔案。
 
 ## 5. TC-01～TC-34 自動化對照表
 
@@ -87,8 +87,8 @@ NTOUER Academic Planner｜Iteration 2｜2026/11/16
 | TC-07 | 簡單重修 | L0 | 自動 | `ruleEngine.edge.test.ts`（先不及格後及格） |
 | TC-08 | 部分範圍 | L1 | 自動 | `ProgressPage.test.tsx`（持續顯示部分檢核提示） |
 | TC-09 | 三情境 | L0 | 自動 | `ruleEngine.test.ts` 案例 9（completed／inProgress 切換） |
-| TC-10 | 條件覆蓋 | L0＋L2 | 部分 | `progress.test.ts`（節點覆蓋與上層重算）；端點以 fake DB 覆蓋，缺真實 DB 端到端 |
-| TC-11 | 個人修正 | L0＋L2 | 部分 | `progress.test.ts`（`toEngineRecords` 套用 credits／status／category）；修正的寫入與還原端點未實作 |
+| TC-10 | 條件覆蓋 | L0＋L2 | 自動 | `progress.test.ts`（節點覆蓋與上層重算）、`student.test.ts`（狀態節點限制）；端點以 fake QueryFn 覆蓋 |
+| TC-11 | 個人修正 | L0＋L2 | 自動 | `progress.test.ts`（`toEngineRecords` 套用 credits／status／category）、`student.test.ts`（有效值與原始值）、`RecordsPage.test.tsx` |
 | TC-12 | 同步失敗及變更 | L0＋L2 | 自動 | `sync.test.ts`（登入失敗不動 `student_records`、只寫 `last_result=failed`；成功才 upsert ＋ `previous_raw`）（[database-design.md](database-design.md) §3.11、§3.15） |
 | TC-13 | 身分與儲存 | L2＋L3 | 部分 | `oidc.test.ts`、`cookies.test.ts`、`session.db.test.ts`、`can.test.ts`；**真人 Google 登入待驗**（見 validation 紀錄） |
 | TC-14 | 必修及未知 | L0 | 自動 | `ruleEngine.test.ts` 案例 2（必修）與 7（未知狀態） |
@@ -97,15 +97,15 @@ NTOUER Academic Planner｜Iteration 2｜2026/11/16
 | TC-17 | 衝堂與未知 | L2 | 未實作 | I3：正式班別資料 |
 | TC-18 | 發布權限 | L2 | 自動 | `admin.test.ts`（401／403／跨系所／代理發布） |
 | TC-19 | 版本更新 | L2 | 自動 | `admin.test.ts`（draft→…→published 全程、非法轉移 409；`superseded` 未觸發） |
-| TC-20 | 覆蓋遷移 | L0＋L2 | 未實作 | I2：節點 ID 穩定 ＋ `retired`（system-design §4.2） |
-| TC-21 | PDF 草稿 | M | 未實作 | I2 可行性試作：只驗「草稿不自動發布」 |
+| TC-20 | 覆蓋遷移 | L0＋L2 | 未實作 | I3：節點 ID 穩定 ＋ `retired`（system-design §4.2） |
+| TC-21 | PDF 草稿 | M | 未實作 | I3：AI PDF 整合；只驗「草稿不自動發布」 |
 | TC-22 | AI 與先修 | M | 未實作 | S 階段（MVP 後） |
 | TC-23 | 寫入失敗 | L2 | 部分 | 發布與快照 upsert 都用單一 statement（`persist.ts`）；**故障注入測試未做** |
 | TC-24 | 覆蓋與上層重算 | L0 | 自動 | `ruleEngine.test.ts` 案例 7（未知 → 衝突解除）；OR 分支待補 |
 | TC-25 | 指定必修缺漏 | L0 | 自動 | `ruleEngine.edge.test.ts`（學分足夠但缺一門必修 → notMet；全到齊 → met） |
 | TC-26 | 規則覆蓋範圍 | M | 自動 | `scripts/verify-rule-coverage.mjs`（CI `docs` job；46 條皆有對照或附理由） |
 | TC-27 | 管理員生命週期 | L2 | 自動 | `admin.test.ts`（有無有效系所管理員決定代理發布）、`can.test.ts`（24 格矩陣） |
-| TC-28 | 修正輸入與還原 | L2 | 未實作 | I2：輸入驗證與零學分免修 |
+| TC-28 | 修正輸入與還原 | L0＋L2 | 自動 | `student.test.ts`（負學分、非法狀態、零學分、恢復原始值）；`RecordsPage.test.tsx`（表單與列表） |
 | TC-29 | 採計上限 | L0 | 自動 | `ruleEngine.test.ts` 案例 4（9 學分只認 6、博雅單領域上限） |
 | TC-30 | 重複採計 | L0 | 自動 | `ruleEngine.test.ts` 案例 5（同課只計一次、單一池） |
 | TC-31 | 抵免與免修 | L0 | 自動 | `ruleEngine.test.ts` 案例 6（抵免給學分、免修不給） |
@@ -117,9 +117,9 @@ NTOUER Academic Planner｜Iteration 2｜2026/11/16
 
 | 狀態 | 條數 | 佔比 | 證據來源 |
 | --- | --- | --- | --- |
-| 自動（`npm test` 或 CI 腳本） | **24**（TC-01～09、12、14、15、18、19、24～27、29～34） | 71% | 33 檔 323 測試；另加 `scripts/verify-rule-coverage.mjs` |
-| 部分 | **4**（TC-10、11、13、23） | 12% | 見上表逐條說明 |
-| 未實作 | **6**（TC-16、17、20、21、22、28） | 18% | I3 或 MVP 後 |
+| 自動（`npm test` 或 CI 腳本） | **27**（TC-01～12、14、15、18、19、24～27、28、29～34） | 79% | 42 檔 383 測試；另加 `scripts/verify-rule-coverage.mjs` |
+| 部分 | **2**（TC-13、23） | 6% | 見上表逐條說明 |
+| 未實作 | **5**（TC-16、17、20、21、22） | 15% | I3 或 MVP 後 |
 | 合計 | 34 | 100% | — |
 
 > 誠實說明：TC-01～08 現在由正式引擎（`ruleEngine`）與學生端頁面承接；引擎的 27＋5 項案例是 113 資工與商船的真實規則，不是 I1 的三條測試門檻。
@@ -150,3 +150,49 @@ NTOUER Academic Planner｜Iteration 2｜2026/11/16
 1. **要不要在 I2 啟用覆蓋率門檻？** 我建議不要（§4）。若要，需要多一個 devDependency 與 3 秒 CI。
 2. **L2 整合測試要不要進 CI？** 目前不進。若 I3 有容器化資料庫，可考慮加第三個 job。
 3. **TC-15／TC-24 的「待補」子項**（兩類互斥、OR 分支）要不要在 I2 補進 spike？目前 spike 已通過 27 項，補了會變成 29 項，需同步改 `SPIKE_EXPECTED_CASES`。
+
+## 9. I2 收尾測試（2026/11/17）
+
+| 檢查 | 指令 | 結果 |
+| --- | --- | --- |
+| 單元／元件 | `npm test` | 37 檔、356 測試通過 |
+| DB 整合 | `npm run test:db` | 6 檔、22 測試通過 |
+| 建置 | `npm run build` | `tsc -b`＋Vite 四個入口＋client boundary `PASS` |
+| spike | `node docs/design/spike/run-cases.mjs` | 27 通過 |
+| 規則覆蓋 | `node scripts/verify-rule-coverage.mjs` | 46/46 登錄 |
+
+**新增測試對照：**
+
+| 需求 | 測試 |
+| --- | --- |
+| FR-05 修課紀錄修正 | `server/routes/student.test.ts`（有效值、原始值、驗證）；`src/pages/RecordsPage.test.tsx` |
+| FR-06 條件覆蓋 | `server/routes/progress.test.ts`（覆蓋與上層重算）；`server/routes/student.test.ts`（節點限制） |
+| FR-18／AP-I2-06 管理端版本清單 | `server/routes/admin.test.ts`（系所範圍、系統管理員、學生 403） |
+| AP-I2-06 草稿編輯器 | `src/pages/AdminValidatePage.test.tsx`（載入、驗證、測試、送審） |
+
+**尚未自動化：** 真人 Google 登入、AIS 驗證碼、管理端編輯器儲存後的畫面重繪（手動以本機 API 驗證）。
+
+## 10. I2 v2 新增測試（2026/11/18）
+
+本節只列這次新增或改寫的落點；TC 編號仍以 SRS §10 為準。
+
+| 範圍 | 層級 | 落點 | 證據 |
+| --- | --- | --- | --- |
+| 微積分上／下課號對應 | L0 | `server/ais/classify.test.ts` | `B5711M97`→`微積分(上)`、`B5721M97`→`微積分(下)`；未命中課號仍回裸課名 |
+| R13 不重複計入海洋／AI | L0 | `server/ais/classify.test.ts`＋引擎樣本 | 海洋／AI 只帶 `ocean`／`ai` tag；R13 只算自由博雅 |
+| R07 核心 12 | L0 | `server/ais/classify.test.ts` | 14 門核心課名 → `inner／program／core`；真實 59 筆重跑 R07 可計算 |
+| 課程主檔查詢 | L0 | `server/routes/catalog.test.ts` | 分頁、`nextCursor`、LIKE 跳脫、非法 term／limit／requirement、404 |
+| 計畫 PUT 驗證 | L0 | `server/routes/plan.test.ts` | term、重複課程、30 門上限、空 items |
+| CSV 匯入 | L0 | `src/utils/csv.test.ts` | 標頭、引號、逗號、逐列錯誤、空檔案 |
+| 進度頁群組／缺口 | L1 | `src/pages/ProgressPage.test.tsx` | 既有 12 項仍通過；狀態列、缺口優先、群組、drawer |
+| 紀錄頁 tabs／CSV 入口 | L1 | `src/pages/RecordsPage.test.tsx` | 既有 5 項仍通過；待確認 tab、匯入按鈕 |
+| 規劃頁閉環 | L1 | `src/pages/PlanPage.test.tsx` | 搜尋→加入→儲存→what-if 135、風險 badge、未登入 |
+| 結構化規則編輯器 | L1 | `src/components/StructuredRuleEditor.test.tsx` | 條件樹、pools／sources／clauses、新增條件保留其他欄位、readOnly |
+| 管理端審核檢查清單 | L1 | `src/pages/AdminReviewPage.test.tsx` | 勾選「已看過差異」後才能發布；409 仍顯示 |
+| 計畫整份取代 | L2 | `server/routes/plan.db.test.ts` | 同學期重複 PUT 不撞主鍵、移除不在新清單的課程、空 items 清空、422 不動原計畫 |
+| DB 測試隔離 | L2 | `server/auth/session.db.test.ts`、`server/routes/auth.db.test.ts` | 改用專用測試使用者，避免並行測試互刪 session |
+| 課程主檔 ingestion | M | `npm run catalog:ingest` | 115-1 資工／商船：222 門課、295 筆開課 |
+| 課程明細 ingestion | M | `npm run catalog:details` | 295 筆明細、0 失敗；先修原文、時段、領域 |
+| what-if | M | `tmp/verify-catalog-plan.ts` | 計畫兩門課→`planned` 141 學分、`inProgress` 135；不寫回紀錄 |
+
+**目前指令**：`npm test`（42 檔 383 項）、`npm run test:db`（7 檔 25 項）、`npm run typecheck:ais`、`npm run build`、OpenAPI lint、doc links。

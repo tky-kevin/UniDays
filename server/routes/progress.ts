@@ -6,6 +6,9 @@ import type { QueryFn, Reply, Route, RouteContext } from '../app.js'
 import { fail, isoNow, makeMeta, ok } from '../http/envelope.js'
 import { resolveIdentity } from '../auth/identity.js'
 import { combineAnd, combineOr, evaluate } from '../../src/engine/ruleEngine.js'
+import { classifyCourse, loadClassificationTable } from '../ais/classify.js'
+import { toPlannedRecords } from '../planning/toPlanned.js'
+import type { ClassificationTable } from '../ais/classify.js'
 import type {
   CourseRecordInput,
   EvaluationResult,
@@ -46,6 +49,17 @@ export interface RecordRow {
   term: string | null
 }
 
+/** 計畫列的唯讀形狀；what-if 時才載入，不寫回 student_records。 */
+export interface PlanRow {
+  course_code: string
+  section_id: string
+  course_name: string | null
+  credits: string | number | null
+  catalog_name: string | null
+  catalog_credits: string | number | null
+  requirement_kind: string | null
+}
+
 export interface OverrideRow {
   record_key: string
   field: string
@@ -64,6 +78,8 @@ const STATUS: Record<string, RecordStatus> = {
   inProgress: 'inProgress',
   transfer: 'transfer',
   waived: 'waived',
+  planned: 'planned',
+  excluded: 'excluded',
   unknown: 'unknown',
 }
 
@@ -112,7 +128,10 @@ export function applyConditionOverrides(
     if (!overridden && children && (result.kind === 'and' || result.kind === 'or')) {
       state = result.kind === 'and' ? combineAnd(children.map((child) => child.state)) : combineOr(children.map((child) => child.state))
     }
-    return children ? { ...result, state, children } : { ...result, state }
+    const next: RequirementResult = { ...result, state }
+    if (children) next.children = children
+    if (overridden) next.manual = true
+    return next
   })
 }
 
@@ -132,6 +151,7 @@ export interface ProgressInput {
   conditionOverrides: readonly ConditionOverrideRow[]
   includeTrace: boolean
   dataSyncedAt: string | null
+  planTerm?: string | null
 }
 
 export interface ProgressData {
@@ -151,6 +171,7 @@ export interface ProgressData {
     excludedReason: string | null
   }>
   dataSyncedAt: string | null
+  planTerm?: string | null
 }
 
 export function computeProgress(input: ProgressInput): ProgressData {
@@ -172,6 +193,7 @@ export function computeProgress(input: ProgressInput): ProgressData {
     requirements,
     openConflicts,
     dataSyncedAt: input.dataSyncedAt,
+    ...(input.planTerm !== undefined ? { planTerm: input.planTerm } : {}),
   }
 
   if (input.includeTrace) {
@@ -218,6 +240,19 @@ export interface ProgressRouteOptions {
   /** 開發身分：沒有 planner_session 且非 production 時，用這筆 users.google_sub 當登入者。 */
   devUserSub?: string
   nodeEnv?: string
+}
+
+let classificationCache: ClassificationTable | null = null
+
+/** 目前只有 113 資工有可用的課名／課號分類；其他系所先回 unknown，不拿別系規則硬套。 */
+function classificationFor(student: StudentRow): ClassificationTable | null {
+  if (student.dept_id !== 'cse' || student.entry_year !== 113) return null
+  try {
+    classificationCache ??= loadClassificationTable()
+    return classificationCache
+  } catch {
+    return null
+  }
 }
 
 export function createProgressRoutes({ query, devUserSub, nodeEnv }: ProgressRouteOptions): Route[] {
@@ -349,6 +384,56 @@ export function createProgressRoutes({ query, devUserSub, nodeEnv }: ProgressRou
           `select record_key, field, value from student_overrides where user_id = $1`,
           [student.user_id],
         )).rows as OverrideRow[]
+
+        // `planned` 情境才把已儲存的學期計畫加進來；計畫本身不寫回修課紀錄。
+        const planTermParam = url.searchParams.get('planTerm')
+        if (planTermParam !== null && !/^\d{3}-[1-4]$/.test(planTermParam)) {
+          return invalid(requestId, 'planTerm', '格式必須是 115-1')
+        }
+        let planTerm: string | null = null
+        let planRows: PlanRow[] = []
+        if (scenario === 'planned') {
+          planTerm = planTermParam
+          if (planTerm === null) {
+            const latest = (
+              await query(
+                `select term from student_plans where user_id = $1::uuid order by term desc limit 1`,
+                [student.user_id],
+              )
+            ).rows[0] as { term: string } | undefined
+            planTerm = latest?.term ?? null
+          }
+          if (planTerm !== null) {
+            planRows = (await query(
+              `select p.course_code, p.section_id, p.course_name, p.credits,
+                      c.course_name_zh as catalog_name, c.credits as catalog_credits,
+                      c.requirement_kind
+                 from student_plans p
+                 left join courses c on c.course_code = p.course_code
+                where p.user_id = $1::uuid and p.term = $2
+                order by p.sort, p.course_code`,
+              [student.user_id, planTerm],
+            )).rows as PlanRow[]
+          }
+        }
+
+        const planRecordRows: RecordRow[] = []
+        const planEngineRecords: CourseRecordInput[] = []
+        if (planTerm !== null) {
+          const classification = classificationFor(student)
+          const converted = toPlannedRecords(
+            planTerm,
+            planRows,
+            classification
+              ? (courseName, courseCode) => {
+                  const classified = classifyCourse(classification, { courseName, courseCode })
+                  return { category: classified.category, tags: classified.tags, canonical: classified.courseCode }
+                }
+              : null,
+          )
+          planEngineRecords.push(...converted.engine)
+          planRecordRows.push(...converted.display)
+        }
         const conditionOverrides = (await query(
           `select requirement_id, state from student_condition_overrides where user_id = $1 and bundle_id = $2`,
           [student.user_id, version.bundle_id],
@@ -358,16 +443,21 @@ export function createProgressRoutes({ query, devUserSub, nodeEnv }: ProgressRou
           [student.user_id],
         )).rows as Array<{ last_success_at: Date | null }>
 
-        const evaluation = evaluate(version.payload, toEngineRecords(recordRows, recordOverrides), { scenario })
+        const evaluation = evaluate(
+          version.payload,
+          [...toEngineRecords(recordRows, recordOverrides), ...planEngineRecords],
+          { scenario },
+        )
         const data = computeProgress({
           bundleId: version.bundle_id,
           versionId: version.version_id,
           scenario,
           evaluation,
-          records: recordRows,
+          records: [...recordRows, ...planRecordRows],
           conditionOverrides,
           includeTrace,
           dataSyncedAt: syncRows[0]?.last_success_at ? isoNow(syncRows[0].last_success_at) : null,
+          ...(scenario === 'planned' ? { planTerm } : {}),
         })
 
         return { status: 200, body: ok(data, makeMeta(requestId, version.version_id)) }

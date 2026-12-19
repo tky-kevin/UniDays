@@ -96,9 +96,9 @@ check("總學分不足 → 未完成", r2.overall === "incomplete");
 // ── 4. 採計上限：電資學院非指定學程 6 學分 ──────────────────────
 log.push("4. 採計上限");
 const withCollege = [...cseComplete(),
-  rec("電資共通1", 3, { tags: ["collegeNonProgram"] }),
-  rec("電資共通2", 3, { tags: ["collegeNonProgram"] }),
-  rec("電資共通3", 3, { tags: ["collegeNonProgram"] })];
+  rec("電資共通1", 3, { tags: ["inner", "collegeNonProgram"] }),
+  rec("電資共通2", 3, { tags: ["inner", "collegeNonProgram"] }),
+  rec("電資共通3", 3, { tags: ["inner", "collegeNonProgram"] })];
 const r3 = evaluate(cse, withCollege, { statuses: allMet });
 check("超出上限只計 6，總學分 +6", r3.totalCredits === 141, `實際 ${r3.totalCredits}`);
 const cappedRow = r3.trace.filter((t) => t.cappedBy === "CAP-COLLEGE");

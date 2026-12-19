@@ -57,9 +57,9 @@ describe('分類：共同教育（CE）與標籤', () => {
     expect(result.tags).toEqual(['general'])
   })
 
-  it('海洋科學概論與人工智慧概論是必修的共同教育課', () => {
-    expect(classifyCourse(table, { courseName: '海洋科學概論', courseCode: 'G020' }).tags).toEqual(['ocean', 'general'])
-    expect(classifyCourse(table, { courseName: '人工智慧概論', courseCode: 'G021' }).tags).toEqual(['ai', 'general'])
+  it('海洋科學概論與人工智慧概論是必修的共同教育課，不重複列入博雅 14', () => {
+    expect(classifyCourse(table, { courseName: '海洋科學概論', courseCode: 'G020' }).tags).toEqual(['ocean'])
+    expect(classifyCourse(table, { courseName: '人工智慧概論', courseCode: 'G021' }).tags).toEqual(['ai'])
   })
 
   it('體育四門與游泳', () => {
@@ -111,17 +111,39 @@ describe('分類：真實 AIS 課名與課號', () => {
     expect(result.tags).toContain('english')
   })
 
-  it('AIS 課名只寫「微積分」時仍算系訂必修（R04 的上下冊對應另計）', () => {
-    const result = classifyCourse(table, { courseName: '微積分', courseCode: 'B5711M97' })
+  it('AIS 課名只寫「微積分」時，用完整課號分辨上／下', () => {
+    const up = classifyCourse(table, { courseName: '微積分', courseCode: 'B5711M97' })
+    expect(up.category).toBe('REQ')
+    expect(up.courseCode).toBe('微積分(上)')
+    expect(up.ruleId).toBe('REQ-20')
+
+    const down = classifyCourse(table, { courseName: '微積分', courseCode: 'B5721M97' })
+    expect(down.category).toBe('REQ')
+    expect(down.courseCode).toBe('微積分(下)')
+    expect(down.ruleId).toBe('REQ-21')
+  })
+
+  it('未命中已知課號的「微積分」仍只算系訂必修，不猜上／下', () => {
+    const result = classifyCourse(table, { courseName: '微積分', courseCode: 'B9999' })
     expect(result.category).toBe('REQ')
     expect(result.courseCode).toBe('微積分')
+    expect(result.ruleId).toBe('REQ-19')
   })
 
   it('B57 開頭的課視為資工系開課 → ELE＋inner／program', () => {
-    const result = classifyCourse(table, { courseName: '資料庫系統', courseCode: 'B5703N54' })
+    const result = classifyCourse(table, { courseName: '訊號與系統', courseCode: 'B5702D81' })
     expect(result.category).toBe('ELE')
     expect(result.tags).toEqual(['inner', 'program'])
     expect(result.ruleId).toBe('CODE-01')
+  })
+
+  it('核心選修清單的課名 → ELE＋inner／program／core', () => {
+    for (const name of ['軟體工程', '資料庫系統', 'JAVA程式設計', '資訊安全導論']) {
+      const result = classifyCourse(table, { courseName: name, courseCode: 'B5703XXX' })
+      expect(result.category).toBe('ELE')
+      expect(result.tags).toEqual(['inner', 'program', 'core'])
+      expect(result.ruleId).toMatch(/^CORE-/)
+    }
   })
 
   it('B92 開頭的 0 學分課視為體育 → CE＋pe', () => {

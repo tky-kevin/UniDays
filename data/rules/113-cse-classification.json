@@ -5,9 +5,15 @@
   "limitations": [
     "AIS 成績頁只提供選別（必修／選修／通識），沒有開課系所，因此無法自動判定「系內選修／外系選修」。",
     "博雅子領域（人文探索／社會脈動／科技創新／跨域永續）在 AIS 成績頁沒有欄位；只有課程名稱本身含領域名稱時才自動標記。",
-    "核心選修清單在課程地圖（PDF），未數位化；未對到者標 unknown。"
+    "核心選修清單：113 手冊 p15 的 14 門課名已數位化（CORE-01～CORE-14，標記 core）；未列出的新課或跨系核心仍標 unknown。"
   ],
   "sources": [
+    {
+      "sourceId": "S113-01",
+      "title": "113 學年度大學部新生手冊",
+      "url": "https://cse.ntou.edu.tw/var/file/63/1063/attach/6/pta_63121_9784165_02867.pdf",
+      "locator": "PDF p15 核心選修課程（5＋6＋2＋1 共 14 門）"
+    },
     {
       "sourceId": "S113-03",
       "title": "113 入學適用大學部畢業資格檢核表",
@@ -242,7 +248,7 @@
       "id": "CE-05",
       "match": { "kind": "contains", "value": "海洋科學概論" },
       "category": "CE",
-      "tags": ["ocean", "general"],
+      "tags": ["ocean"],
       "sourceId": "S113-03",
       "locator": "（Ⅰ）共同教育／博雅(通識)領域"
     },
@@ -250,7 +256,7 @@
       "id": "CE-06",
       "match": { "kind": "contains", "value": "人工智慧概論" },
       "category": "CE",
-      "tags": ["ai", "general"],
+      "tags": ["ai"],
       "sourceId": "S113-03",
       "locator": "（Ⅰ）共同教育／博雅(通識)領域"
     },
@@ -318,7 +324,153 @@
       "tags": [],
       "sourceId": "S113-03",
       "locator": "（Ⅱ）系訂專業必修／微積分（上）（下）",
-      "note": "AIS 的課名只寫「微積分」、不帶上／下；這裡只保證計入系訂必修學分，R04 的微積分(上)／(下) 仍需以課程目錄的完整課名對應（見 limitations）。"
+      "note": "AIS 的課名只寫「微積分」、不帶上／下。B5711M97／B5721M97 另有 REQ-20／REQ-21 以完整課號對應上／下；未命中這兩個課號的「微積分」只計入系訂必修學分，R04 不會猜它是上還是下。"
+    },
+    {
+      "id": "REQ-20",
+      "match": { "kind": "code", "value": "B5711M97" },
+      "canonical": "微積分(上)",
+      "category": "REQ",
+      "tags": [],
+      "sourceId": "S113-03",
+      "locator": "（Ⅱ）系訂專業必修／微積分（上）",
+      "note": "真實 AIS 成績紀錄：113-1 的微積分課號為 B5711M97，對應檢核表的微積分（上）。完整課號優先於裸課名 REQ-19，兩學期才不會被同一個 canonical 鍵去重。"
+    },
+    {
+      "id": "REQ-21",
+      "match": { "kind": "code", "value": "B5721M97" },
+      "canonical": "微積分(下)",
+      "category": "REQ",
+      "tags": [],
+      "sourceId": "S113-03",
+      "locator": "（Ⅱ）系訂專業必修／微積分（下）",
+      "note": "真實 AIS 成績紀錄：113-2 的微積分課號為 B5721M97，對應檢核表的微積分（下）。完整課號優先於裸課名 REQ-19，兩學期才不會被同一個 canonical 鍵去重。"
+    },
+    {
+      "id": "CORE-01",
+      "match": { "kind": "exact", "value": "數位系統設計" },
+      "canonical": "數位系統設計",
+      "category": "ELE",
+      "tags": ["inner", "program", "core"],
+      "sourceId": "S113-01",
+      "locator": "PDF p15 核心選修課程／計算機系統"
+    },
+    {
+      "id": "CORE-02",
+      "match": { "kind": "exact", "value": "微處理器原理與組合語言" },
+      "canonical": "微處理器原理與組合語言",
+      "category": "ELE",
+      "tags": ["inner", "program", "core"],
+      "sourceId": "S113-01",
+      "locator": "PDF p15 核心選修課程／計算機系統"
+    },
+    {
+      "id": "CORE-03",
+      "match": { "kind": "exact", "value": "計算機系統設計" },
+      "canonical": "計算機系統設計",
+      "category": "ELE",
+      "tags": ["inner", "program", "core"],
+      "sourceId": "S113-01",
+      "locator": "PDF p15 核心選修課程／計算機系統"
+    },
+    {
+      "id": "CORE-04",
+      "match": { "kind": "exact", "value": "嵌入式系統設計" },
+      "canonical": "嵌入式系統設計",
+      "category": "ELE",
+      "tags": ["inner", "program", "core"],
+      "sourceId": "S113-01",
+      "locator": "PDF p15 核心選修課程／計算機系統"
+    },
+    {
+      "id": "CORE-05",
+      "match": { "kind": "exact", "value": "計算機結構" },
+      "canonical": "計算機結構",
+      "category": "ELE",
+      "tags": ["inner", "program", "core"],
+      "sourceId": "S113-01",
+      "locator": "PDF p15 核心選修課程／計算機系統"
+    },
+    {
+      "id": "CORE-06",
+      "match": { "kind": "exact", "value": "JAVA程式設計" },
+      "canonical": "JAVA程式設計",
+      "category": "ELE",
+      "tags": ["inner", "program", "core"],
+      "sourceId": "S113-01",
+      "locator": "PDF p15 核心選修課程／軟體"
+    },
+    {
+      "id": "CORE-07",
+      "match": { "kind": "exact", "value": "程式語言" },
+      "canonical": "程式語言",
+      "category": "ELE",
+      "tags": ["inner", "program", "core"],
+      "sourceId": "S113-01",
+      "locator": "PDF p15 核心選修課程／軟體"
+    },
+    {
+      "id": "CORE-08",
+      "match": { "kind": "exact", "value": "編譯器" },
+      "canonical": "編譯器",
+      "category": "ELE",
+      "tags": ["inner", "program", "core"],
+      "sourceId": "S113-01",
+      "locator": "PDF p15 核心選修課程／軟體"
+    },
+    {
+      "id": "CORE-09",
+      "match": { "kind": "exact", "value": "資料庫系統" },
+      "canonical": "資料庫系統",
+      "category": "ELE",
+      "tags": ["inner", "program", "core"],
+      "sourceId": "S113-01",
+      "locator": "PDF p15 核心選修課程／軟體"
+    },
+    {
+      "id": "CORE-10",
+      "match": { "kind": "exact", "value": "系統程式" },
+      "canonical": "系統程式",
+      "category": "ELE",
+      "tags": ["inner", "program", "core"],
+      "sourceId": "S113-01",
+      "locator": "PDF p15 核心選修課程／軟體"
+    },
+    {
+      "id": "CORE-11",
+      "match": { "kind": "exact", "value": "軟體工程" },
+      "canonical": "軟體工程",
+      "category": "ELE",
+      "tags": ["inner", "program", "core"],
+      "sourceId": "S113-01",
+      "locator": "PDF p15 核心選修課程／軟體"
+    },
+    {
+      "id": "CORE-12",
+      "match": { "kind": "exact", "value": "機器學習技術" },
+      "canonical": "機器學習技術",
+      "category": "ELE",
+      "tags": ["inner", "program", "core"],
+      "sourceId": "S113-01",
+      "locator": "PDF p15 核心選修課程／智慧科技（AI）"
+    },
+    {
+      "id": "CORE-13",
+      "match": { "kind": "exact", "value": "人工智慧" },
+      "canonical": "人工智慧",
+      "category": "ELE",
+      "tags": ["inner", "program", "core"],
+      "sourceId": "S113-01",
+      "locator": "PDF p15 核心選修課程／智慧科技（AI）"
+    },
+    {
+      "id": "CORE-14",
+      "match": { "kind": "exact", "value": "資訊安全導論" },
+      "canonical": "資訊安全導論",
+      "category": "ELE",
+      "tags": ["inner", "program", "core"],
+      "sourceId": "S113-01",
+      "locator": "PDF p15 核心選修課程／資訊安全"
     },
     {
       "id": "CODE-01",

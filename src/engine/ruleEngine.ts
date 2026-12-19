@@ -2,6 +2,8 @@
 // 來源：docs/design/spike/rule-engine.mjs（已驗證的演算法，邏輯不改，只補型別）。
 // 限制與 spike 相同：不碰資料庫、權限、API；selector 只支援類別／擁有者／標籤／課號／系所。
 // 設計依據：docs/design/system-design.md §5、docs/design/rule-model.md。
+// S2 純度契約：純函式（無 DB／無檔案／無 Date.now／無隨機）。
+// 同一輸入必得同一輸出；排序與去重皆確定性，呼叫端可直接快照測試。
 
 export type Scenario = 'completed' | 'inProgress' | 'planned'
 export type RecordStatus =
@@ -139,6 +141,8 @@ export interface RequirementResult {
   missingCount?: number
   statusKey?: string
   children?: RequirementResult[]
+  /** 學生手動設定（student_condition_overrides）；true 時 state 不是引擎算出來的。 */
+  manual?: boolean
 }
 
 export interface EvaluationOptions {

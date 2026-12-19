@@ -134,6 +134,23 @@ describe('2. 完整達標與衝突', () => {
   })
 })
 
+describe('2b. 未分類紀錄不進系內選修池', () => {
+  const result = evaluate(
+    cse,
+    [...cseComplete(), rec('未分類通識', 2, { category: 'unknown' })],
+    { statuses: allMet },
+  )
+
+  it('總學分與系內池不被未分類紀錄灌大', () => {
+    expect(result.totalCredits).toBe(135)
+    expect(result.poolTotals.inner).toBe(46)
+  })
+
+  it('未分類紀錄不歸屬到任何池', () => {
+    expect(result.claimed['未分類通識']).toBeUndefined()
+  })
+})
+
 describe('3. 缺額計算', () => {
   const short = cseComplete().filter(
     (record) => record.courseCode !== '系內選修11' && record.courseCode !== '系內選修12' && record.courseCode !== '外系D',
@@ -156,9 +173,9 @@ describe('3. 缺額計算', () => {
 describe('4. 採計上限', () => {
   const withCollege = [
     ...cseComplete(),
-    rec('電資共通1', 3, { tags: ['collegeNonProgram'] }),
-    rec('電資共通2', 3, { tags: ['collegeNonProgram'] }),
-    rec('電資共通3', 3, { tags: ['collegeNonProgram'] }),
+    rec('電資共通1', 3, { tags: ['inner', 'collegeNonProgram'] }),
+    rec('電資共通2', 3, { tags: ['inner', 'collegeNonProgram'] }),
+    rec('電資共通3', 3, { tags: ['inner', 'collegeNonProgram'] }),
   ]
 
   it('超出上限只計 6，總學分 +6', () => {
