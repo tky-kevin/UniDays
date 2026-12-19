@@ -2,9 +2,9 @@
 
 Extends: system-design.md §10（API 介面草案）
 
-NTOUER Academic Planner｜Iteration 2｜2026/11/16
+NTOUER Academic Planner｜Iteration 2｜2026/11/17
 
-本文件是**HTTP 介面契約的唯一真相**：統一回應 envelope、錯誤碼、版本策略、認證標頭，以及三個進入 OpenAPI 的端點規格。機器可讀版本是 [openapi.yaml](openapi.yaml)，兩者衝突時以 `openapi.yaml` 為準並回頭修本文件。
+本文件是**HTTP 介面契約的唯一真相**：統一回應 envelope、錯誤碼、版本策略、認證標頭，以及進入 OpenAPI 的端點規格。機器可讀版本是 [openapi.yaml](openapi.yaml)，兩者衝突時以 `openapi.yaml` 為準並回頭修本文件。
 
 前置決策見 [ADR-0003](adr/0003-google-oidc-identity.md)（Google OIDC、後端工作階段）、[ADR-0006](adr/0006-deployment-platform-and-ci.md)（同源單一服務、CI 不連外部服務）。
 
@@ -143,17 +143,25 @@ NTOUER Academic Planner｜Iteration 2｜2026/11/16
 
 ## 6. 端點清單
 
-本批 OpenAPI 收 8 個 path：§7.1–§7.4（`/auth/session`、`/api/me/progress`、`/api/rules/{versionId}`）加上 §7.6–§7.7 的 AIS 同步三支與學籍補齊。其餘管理端端點已在下方登記但尚未進 `openapi.yaml`，避免一次擴充太多而失去審閱意義。`GET /healthz` 是維運檢查，刻意不進（§7.5）。
+本批 OpenAPI 收 §7.1–§7.4、§7.6–§7.7 的同步與學籍、§7.9–§7.10 的學生紀錄與條件覆蓋，以及 §7.11 的管理端版本清單。其餘管理端端點已在下方登記；`GET /healthz` 是維運檢查，刻意不進（§7.5）。
 
 | 方法 | 路徑 | 用途 | 權限 | 本批 openapi |
 | --- | --- | --- | --- | --- |
 | GET | `/auth/session` | 目前工作階段（角色、系所範圍、到期） | 已登入 | ✅ |
 | DELETE | `/auth/session` | 登出並撤銷工作階段 | 已登入 | ✅ |
-| GET | `/api/me/progress` | 三情境進度與缺額 | 學生本人 | ✅ |
+| GET | `/api/me/progress` | 進度與缺額（I2 提供已完成／含修課中） | 學生本人 | ✅ |
 | POST | `/api/me/sync/ais` | 開始 AIS 同步（回驗證碼圖片與 `syncId`） | 學生本人 | ✅ |
 | POST | `/api/me/sync/ais/{syncId}` | 送出驗證碼完成同步並寫入快照 | 學生本人 | ✅ |
 | DELETE | `/api/me/sync/ais/{syncId}` | 取消未完成的同步 | 學生本人 | ✅ |
 | PATCH | `/api/me/profile` | 補齊系所／入學年度／學制 | 學生本人 | ✅ |
+| GET | `/api/me/records` | 修課紀錄＋個人修正＋同步時間 | 學生本人 | ✅ |
+| POST | `/api/me/records` | 新增個人紀錄 | 學生本人 | ✅ |
+| PATCH | `/api/me/records/{recordKey}` | 修正學分／分類／狀態／課名 | 學生本人 | ✅ |
+| DELETE | `/api/me/records/{recordKey}/override` | 恢復 AIS 原始值 | 學生本人 | ✅ |
+| DELETE | `/api/me/records/{recordKey}` | 刪除個人新增紀錄 | 學生本人 | ✅ |
+| PUT | `/api/me/condition-overrides/{requirementId}` | 設定條件覆蓋 | 學生本人 | ✅ |
+| DELETE | `/api/me/condition-overrides/{requirementId}` | 清除條件覆蓋 | 學生本人 | ✅ |
+| GET | `/api/admin/rules` | 管理範圍內的規則包與最新版本 | 系所管理員／系統管理員 | ✅ |
 | GET | `/api/rules/{versionId}` | 取特定版本（含來源與條文） | 已登入 | ✅ |
 | GET | `/auth/google/start` | 開始 Google OIDC（302 到 Google） | 匿名 | 待擴充 |
 | GET | `/auth/callback` | OIDC 回呼；交換 token、建立工作階段 | 匿名 | 待擴充 |
@@ -472,6 +480,218 @@ NTOUER Academic Planner｜Iteration 2｜2026/11/16
 2. 跨系所的拒絕沒有專屬 action 可寫，因此只回 403、不寫 `review_records`（不用 `rejected` 冒充）。
 3. `POST /api/admin/departments/{deptId}/admins` 尚未實作；I2 的系所管理員以受控 SQL／種子設定（符合 SRS FR-12 的「受控設定」）。
 4. `validateBundle()` 只驗結構與參照，不驗語意（例如 selector 指到不存在的 tag 仍會通過）；`/test` 的空資料檢核與發布前的投影檢查才是第二、三道關卡。
+
+## 7.9 學生修課紀錄與個人修正
+
+**`GET /api/me/records`**
+
+回傳本人的 `student_records` 與 `student_overrides` 合併後的有效紀錄；原始值放在 `original`，`overridden` 列出被修正的欄位。
+
+```json
+{
+  "data": {
+    "records": [
+      {
+        "recordKey": "dev-01",
+        "courseCode": "CS101",
+        "courseName": "程式設計",
+        "credits": 2,
+        "category": "REQ",
+        "status": "passed",
+        "term": "113-1",
+        "tags": ["core"],
+        "owner": "own",
+        "source": "ais",
+        "sourceCourseCode": "B5701M33",
+        "syncedAt": "2026-11-17T04:00:00+08:00",
+        "overridden": ["credits"],
+        "original": { "courseName": "程式設計", "credits": 3, "category": "REQ", "status": "passed" }
+      }
+    ],
+    "dataSyncedAt": "2026-11-17T04:00:00+08:00"
+  },
+  "meta": { "requestId": "…", "generatedAt": "…" }
+}
+```
+
+**`POST /api/me/records`**：`{ courseCode, courseName?, credits, category?, status }`，分類預設 `unknown`；回 201 與新紀錄。`recordKey` 由伺服器產生 `manual:<uuid>`。
+
+**`PATCH /api/me/records/{recordKey}`**：`{ credits?, category?, status?, courseName? }`，至少一項；`credits` 0–60、`category` 為 `CE／REQ／ELE／required／elective／unknown`、`status` 為 `passed／failed／inProgress／transfer／waived／excluded／unknown`。只寫 `student_overrides`，不改原始快照。
+
+**`DELETE /api/me/records/{recordKey}/override`**：刪除該筆全部修正，回傳原始值。
+
+**`DELETE /api/me/records/{recordKey}`**：只允許 `manual:` 紀錄；AIS 紀錄請用 `PATCH` 設為 `excluded` 或清除修正。
+
+**共同錯誤**：400 `REQUEST_INVALID`（`details` 指出欄位）、401 `AUTH_REQUIRED`、403 `AUTH_ORIGIN_MISMATCH`、404 `RESOURCE_NOT_FOUND`。
+
+## 7.10 個別畢業條件覆蓋
+
+**`PUT /api/me/condition-overrides/{requirementId}`**
+
+```json
+{ "bundleId": "cse-113-day", "state": "met" }
+```
+
+- 只接受 `met`／`notMet`／`unknown`；`unknown` 等於清除覆蓋。
+- `bundleId` 必須是本人系所／入學年度的已發布版本；`requirementId` 必須存在。
+- 只開放 `kind = status` 或具 `statusKey` 的節點；學分與課程條件回 400 `manual-override-only-status`。
+- 回 `{ requirementId, state, manual }`。
+
+**`DELETE /api/me/condition-overrides/{requirementId}?bundleId=…`**：清除覆蓋，回 `{ requirementId, state: "unknown", manual: false }`。
+
+`sourceCourseCode` 是 AIS 原始課號；分類表若把 `course_code` 正規化成課名，畫面仍可用這個欄位顯示真實課號。種子資料沒有原始課號時為 `null`。
+
+## 7.10.1 Demo 身分切換（僅非 production）
+
+| 方法 | 路徑 | 說明 |
+| --- | --- | --- |
+| GET | `/auth/demo` | 回傳 `{ enabled, current, identities[] }`；production 回 404 |
+| POST | `/auth/demo` | body `{ sub }`；設定 `planner_demo_identity` cookie（7 天） |
+| DELETE | `/auth/demo` | 清除 demo cookie，回 204 |
+
+可用身分以資料庫 `users.google_sub` 的 `dev-*` 為準（目前 `dev-student`、`dev-admin`）。cookie 只在 `NODE_ENV !== production` 被 `resolveIdentity()` 讀取，正式環境完全忽略；登出時一併清除。
+
+## 7.11 管理端規則版本清單
+
+**`GET /api/admin/rules`**：依登入者的系所範圍回傳規則包與最新版本（`distinct on bundle_id`，`version_no` 最大者）。
+
+```json
+{
+  "data": {
+    "items": [
+      {
+        "bundleId": "cse-113-day",
+        "deptId": "cse",
+        "entryYear": 113,
+        "program": "day",
+        "title": "資工 113 日間學士班",
+        "latestVersionId": "cse-113-day@3",
+        "latestVersionNo": 3,
+        "latestStatus": "draft",
+        "publishedAt": null,
+        "updatedAt": "2026-11-17T20:40:09+08:00",
+        "allowedActions": ["validate", "test", "submit"]
+      }
+    ]
+  },
+  "meta": { "requestId": "…", "generatedAt": "…" }
+}
+```
+
+- 系統管理員看全部；系所管理員只看 `department_admins` 範圍；學生 403 `AUTH_FORBIDDEN`。
+- 回應一律 `Cache-Control: no-store`。
+
+## 7.12 課程主檔查詢
+
+課程主檔是 bounded catalog：只包含已匯入的目標系所／學年學期，不宣稱全校完整。缺資料一律 `null`，不補值。
+
+**`GET /api/courses`**
+
+| 參數 | 型別 | 必填 | 說明 |
+| --- | --- | --- | --- |
+| `q` | string | 否 | 課號／中文課名／英文課名的子字串；最多 100 字元 |
+| `dept` | string | 否 | `department` 或 `department_id` 精確比對 |
+| `term` | string | 否 | `115-1`；只回在該學期有開課紀錄的課程 |
+| `requirement` | enum | 否 | `required`／`elective`／`generalEducation`／`unknown` |
+| `area` | string | 否 | 主領域或子領域精確比對 |
+| `cursor` | string | 否 | 上一頁最後一個 `courseCode`（不含） |
+| `limit` | integer | 否 | 1–50，預設 20 |
+
+```json
+{
+  "data": {
+    "items": [
+      {
+        "courseCode": "B5703K59",
+        "courseName": "軟體工程",
+        "courseNameEn": null,
+        "credits": 3,
+        "hours": 3,
+        "department": "資訊工程學系",
+        "departmentId": "cse",
+        "requirementKind": "elective",
+        "primaryArea": "軟體",
+        "secondaryArea": null,
+        "curriculumAttribute": null,
+        "offeringCount": 1,
+        "latestTerm": "115-1",
+        "offeredTerms": ["115-1"]
+      }
+    ],
+    "nextCursor": null
+  },
+  "meta": { "requestId": "…", "generatedAt": "…" }
+}
+```
+
+**`GET /api/courses/{courseCode}`**：回課程、開課紀錄、先修與別名。找不到回 404 `COURSE_NOT_FOUND`。
+
+```json
+{
+  "data": {
+    "course": { "courseCode": "B5703K59", "courseName": "軟體工程", "credits": 3, "department": "資訊工程學系", "requirementKind": "elective", "primaryArea": "軟體", "secondaryArea": null, "description": "…", "prerequisitesTextZh": "…", "sustainableGoals": [], "featureDomains": [] },
+    "offerings": [
+      { "offeringId": "115-1|B5703K59|資訊工程學系|A", "term": "115-1", "section": "A", "instructors": ["…"], "meetingSlots": [{ "weekday": 2, "periodCode": "3", "room": "…" }], "scheduleStatus": "complete", "classroom": "…", "distanceLearning": false }
+    ],
+    "prerequisites": { "textZh": "程式設計", "textEn": null, "codes": [], "confidence": "text-only", "source": "AIS" },
+    "aliases": []
+  }
+}
+```
+
+- `prerequisites.confidence = "parsed"` 才代表 `codes` 可直接當先修課號；`text-only` 只顯示原文，不推論。
+- `offerings` 是歷史／目前開課紀錄，**不保證未來開課**。
+- `meetingSlots` 缺資料時是空陣列，`scheduleStatus` 會是 `unknown` 或 `partial`。
+
+## 7.13 修課計畫與 what-if
+
+**`GET /api/me/plan?term=115-1`**：回本人該學期計畫；省略 `term` 時取最新學期。沒有計畫回 `{ term: null, items: [], conflicts: [] }`。
+
+```json
+{
+  "data": {
+    "term": "115-1",
+    "items": [
+      {
+        "courseCode": "B5703K59",
+        "sectionId": "A",
+        "courseName": "軟體工程",
+        "credits": 3,
+        "category": "ELE",
+        "tags": ["inner", "program"],
+        "source": "catalog",
+        "catalog": { "courseName": "軟體工程", "credits": 3, "department": "資訊工程學系", "requirementKind": "elective", "primaryArea": "軟體", "secondaryArea": null },
+        "prerequisites": { "textZh": "程式設計", "textEn": null, "codes": [], "confidence": "text-only" },
+        "offerings": [],
+        "offeredTerms": ["115-1"],
+        "alreadyPassed": false,
+        "risk": { "prerequisite": "unknown", "offering": "offered", "conflict": "none" }
+      }
+    ],
+    "conflicts": [],
+    "updatedAt": "2026-11-18T03:00:00+08:00"
+  }
+}
+```
+
+- `risk.prerequisite`：`met`（所有 parsed 課號都已及格）、`missing`、`none`（有先修欄位但空白）、`unknown`（只有文字或沒有資料）。
+- `risk.offering`：`offered`（該學期有開課紀錄）、`historical`（只有其他學期）、`unknown`。
+- `risk.conflict`：`none`／`conflict` 只在所有計畫項目都有班別時間時才敢宣告；缺時間回 `unknown`，不得寫「無衝堂」。
+
+**`PUT /api/me/plan`**：整份取代該學期計畫。
+
+```json
+{ "term": "115-1", "items": [{ "courseCode": "B5703K59", "sectionId": "A" }] }
+```
+
+- `items` 最多 30 門、課程代碼不可重複；`items: []` 等於清空。
+- 課程必須存在於 `courses`；否則 422 `COURSE_NOT_FOUND`。
+- 有 `sectionId` 時，該班別必須存在於 `course_offerings`；否則 422 `OFFERING_NOT_FOUND`。
+- 回傳與 `GET` 相同形狀的計畫。
+
+**what-if**：`GET /api/me/progress?scenario=planned&planTerm=115-1`。伺服器把該學期計畫轉成 `status=planned` 的暫存紀錄，與已通過紀錄一起丟進同一個引擎；不會寫回 `student_records`。回應多一個 `planTerm`，其餘與 §7.3 相同。若沒有計畫，`scenario=planned` 會等於 `inProgress`。
+
+**共同錯誤**：400 `REQUEST_INVALID`、401 `AUTH_REQUIRED`、403 `AUTH_ORIGIN_MISMATCH`、404 `COURSE_NOT_FOUND`、422 `COURSE_NOT_FOUND`／`OFFERING_NOT_FOUND`。
 
 ## 8. 分頁、排序與速率
 

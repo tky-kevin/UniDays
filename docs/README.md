@@ -5,7 +5,7 @@
 ## 目前階段
 
 - **Iteration 1 已完成**：需求文件、前端 Demo、7 分鐘報告。
-- **Iteration 2**：需求文件 SRS v0.9／URD v1.3、系統設計與規則格式、後端與資料庫、正式規則資料、**真實 AIS 同步**、發布流程後端、學生端接真 API、可部署產出（Dockerfile／compose）。驗證證據見[Iteration 2 驗證證據](requirements/validation/iteration-2-evidence.md)。
+- **Iteration 2**：需求文件 SRS v1.0／URD v1.4、系統設計與規則格式、後端與資料庫、正式規則資料、**真實 AIS 同步**、學生端進度與修課紀錄／修正／條件覆蓋、管理端版本清單／草稿編輯／驗證／發布、可部署產出（Dockerfile／compose）。驗證證據見[Iteration 2 驗證證據](requirements/validation/iteration-2-evidence.md)。
 - Iter1 的簡報、講稿與簡報建置產物已刪除；留存下來的是 Iter2 會用到的輸入。
 
 ## 資料夾結構（repo 內）
@@ -15,8 +15,8 @@ ntouer-academic-planner/
 ├─ docs/
 │   ├─ README.md                        ← 本檔
 │   ├─ requirements/
-│   │   ├─ urd.md                       使用者需求文件 v1.3
-│   │   ├─ srs.md                       系統需求文件 v0.9
+│   │   ├─ urd.md                       使用者需求文件 v1.4
+│   │   ├─ srs.md                       系統需求文件 v1.0
 │   │   ├─ wireframes/                  SRS 內嵌圖表的來源與產生器
 │   │   └─ validation/                  文件檢查、實作驗證、Trello／Miro 同步紀錄
 │   └─ design/                          Iter2 設計層：SDD、規則格式、樣本、可行性 spike 與 C4 圖
@@ -26,14 +26,14 @@ ntouer-academic-planner/
 
 ## 需求文件（Iter2 基準，隨迭代改版）
 
-- [使用者需求文件 v1.3](requirements/urd.md)：使用者角色與權限層級（系統管理員／系所管理員／學生）、目標、需求與範圍。
-- [系統需求文件 v0.9](requirements/srs.md)：系統行為、功能與品質需求、使用者故事及驗收依據（含 TC-29 至 TC-34）。
+- [使用者需求文件 v1.4](requirements/urd.md)：使用者角色與權限層級（系統管理員／系所管理員／學生）、目標、需求與範圍。
+- [系統需求文件 v1.0](requirements/srs.md)：系統行為、功能與品質需求、使用者故事及驗收依據（含 TC-29 至 TC-34）。
 - [需求圖庫](requirements/wireframes/index.html)：SRS 引用的 11 張介面線稿（學生 7、管理 4）與 2 張故事地圖；維護方式見[圖庫說明](requirements/wireframes/README.md)。
 
 ## 設計文件（Iter2 實作依據）
 
 - [系統設計文件](design/system-design.md)：容器到元件、引擎演算法（含 §5.5 未分類 → unknown）、發布流程、權限、資料表、API、AuthN（§14 含 AIS 同步）與部署（§15）。
-- [API 規格](design/api-spec.md)＋[OpenAPI](design/openapi.yaml)：envelope、錯誤碼、版本策略、6 個已進 OpenAPI 的 path（8 個 operation）（含 AIS 同步與學籍補齊）與 §7.8 管理端發布流程。
+- [API 規格](design/api-spec.md)＋[OpenAPI](design/openapi.yaml)：envelope、錯誤碼、版本策略、11 個已進 OpenAPI 的 path（含 AIS 同步、修課紀錄、條件覆蓋、管理端版本清單）與 §7.8 管理端發布流程。
 - [資料庫設計](design/database-design.md)：15 張表、索引理由、遷移順序、`student_records`／`student_sync_state` 的同步語意。
 - [UI/UX 規格](design/ui-ux-spec.md)、[測試計畫](design/test-plan.md)（TC-01～34 的落點與現況）、[ADR-0001～0006](design/adr/)。
 - [規則描述模型](design/rule-model.md)：規則的三層紀錄方式、六型節點、採計配置與多系所驗證矩陣。
@@ -63,7 +63,7 @@ ntouer-academic-planner/
 ## 程式碼
 
 - [repo 根目錄](../)：React + TypeScript + Vite 前端 Demo 與教務 adapter。操作、測試與已知限制見 [README](../README.md)。
-- I2 程式碼工作：`engine` 換成規則包驅動（支援六型節點與三態）、新增規則 API 與 PostgreSQL 遷移、管理端驗證／審核介面。完成定義見[系統設計文件第 13 節](design/system-design.md)。
+- I2 程式碼工作：`engine` 換成規則包驅動（支援六型節點與三態）、學生進度／修課紀錄／個人修正／條件覆蓋、規則 API 與 PostgreSQL 遷移、管理端版本清單／草稿編輯／驗證／發布。完成定義見[系統設計文件第 17 節](design/system-design.md)。
 
 ## 相關紀錄
 

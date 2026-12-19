@@ -2,7 +2,7 @@ openapi: 3.1.0
 
 info:
   title: NTOUER Academic Planner API
-  version: 0.1.0
+  version: 0.2.0
   summary: 畢業規則檢核、個人進度與規則版本查詢
   description: |
     Iteration 2 的 HTTP 介面契約。人類可讀的規格、錯誤碼表與版本策略見
@@ -25,9 +25,13 @@ tags:
   - name: auth
     description: 登入工作階段。OIDC 的 start／callback 端點尚未納入本檔，流程見 api-spec.md §6.1。
   - name: student
-    description: 學生端查詢與學籍：個人進度、規則版本內容、學籍補齊。
+    description: 學生端查詢與學籍：個人進度、規則版本內容、學籍補齊、修課計畫。
+  - name: catalog
+    description: 課程主檔查詢（bounded catalog；只含已匯入的目標系所／學年學期）。
   - name: sync
     description: AIS 教務資料同步（驗證碼兩段式）。帳密不落庫、不進日誌、不回前端。
+  - name: admin
+    description: 管理端規則版本清單、草稿編輯、驗證、審核與發布。
 
 servers:
   - url: '{protocol}://{host}'
@@ -458,6 +462,549 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 
+  /api/me/records:
+    get:
+      tags: [student]
+      operationId: getMyRecords
+      summary: 取得修課紀錄與個人修正
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: 修課紀錄清單
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: object
+                    required: [records, dataSyncedAt]
+                    properties:
+                      records:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/StudentRecord'
+                      dataSyncedAt:
+                        type: [string, 'null']
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+        '401':
+          description: 請先登入
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    post:
+      tags: [student]
+      operationId: createMyRecord
+      summary: 新增個人紀錄
+      security:
+        - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ManualRecordInput'
+      responses:
+        '201':
+          description: 已新增
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/StudentRecord'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+        '400':
+          description: 內容不合法
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 請先登入
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 來源不同源
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/me/records/{recordKey}:
+    parameters:
+      - name: recordKey
+        in: path
+        required: true
+        schema:
+          type: string
+    patch:
+      tags: [student]
+      operationId: patchMyRecord
+      summary: 修正學分、分類、狀態或課名
+      security:
+        - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecordPatch'
+      responses:
+        '200':
+          description: 修正後的有效紀錄
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/StudentRecord'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+        '400':
+          description: 內容不合法
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 請先登入
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 找不到紀錄
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      tags: [student]
+      operationId: deleteMyManualRecord
+      summary: 刪除個人新增紀錄
+      security:
+        - sessionCookie: []
+      responses:
+        '204':
+          description: 已刪除
+        '400':
+          description: 不是個人新增紀錄
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 請先登入
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 找不到紀錄
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/me/records/{recordKey}/override:
+    delete:
+      tags: [student]
+      operationId: clearMyRecordOverride
+      summary: 恢復 AIS 原始值
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: recordKey
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 原始紀錄
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/StudentRecord'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+        '401':
+          description: 請先登入
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 找不到紀錄
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/me/condition-overrides/{requirementId}:
+    parameters:
+      - name: requirementId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      tags: [student]
+      operationId: setMyConditionOverride
+      summary: 設定或清除條件覆蓋
+      security:
+        - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConditionOverrideRequest'
+      responses:
+        '200':
+          description: 覆蓋結果
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ConditionOverrideResult'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+        '400':
+          description: 條件不存在或不可手動設定
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 請先登入
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 找不到已發布規則
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      tags: [student]
+      operationId: clearMyConditionOverride
+      summary: 清除條件覆蓋
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: bundleId
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 已清除
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ConditionOverrideResult'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+        '400':
+          description: bundleId 不合法
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 請先登入
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/admin/rules:
+    get:
+      tags: [admin]
+      operationId: listAdminRules
+      summary: 管理範圍內的規則包與最新版本
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: 規則包清單
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: object
+                    required: [items]
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/AdminRuleListItem'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+        '401':
+          description: 請先登入
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 沒有管理權
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/courses:
+    get:
+      tags: [catalog]
+      operationId: listCourses
+      summary: 查詢課程主檔
+      description: |
+        Bounded catalog：只包含已匯入的目標系所／學年學期。
+        缺資料以 null 表示，不補值、不宣稱全校完整。
+      parameters:
+        - in: query
+          name: q
+          schema: { type: string, maxLength: 100 }
+          description: 課號／中文課名／英文課名的子字串
+        - in: query
+          name: dept
+          schema: { type: string }
+        - in: query
+          name: term
+          schema: { type: string, pattern: '^[0-9]{3}-[1-4]$' }
+        - in: query
+          name: requirement
+          schema:
+            type: string
+            enum: [required, elective, generalEducation, unknown]
+        - in: query
+          name: area
+          schema: { type: string }
+        - in: query
+          name: cursor
+          schema: { type: string }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+      responses:
+        '200':
+          description: 課程清單
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: object
+                    required: [items, nextCursor]
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/CourseSummary'
+                      nextCursor:
+                        type: [string, 'null']
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+        '400':
+          description: 參數不合法
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/courses/{courseCode}:
+    get:
+      tags: [catalog]
+      operationId: getCourse
+      summary: 取得課程、開課紀錄、先修與別名
+      parameters:
+        - in: path
+          name: courseCode
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 40 }
+      responses:
+        '200':
+          description: 課程詳情
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: object
+                    required: [course, offerings, prerequisites, aliases]
+                    properties:
+                      course:
+                        $ref: '#/components/schemas/CourseDetail'
+                      offerings:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/CourseOffering'
+                      prerequisites:
+                        oneOf:
+                          - $ref: '#/components/schemas/CoursePrerequisites'
+                          - type: 'null'
+                      aliases:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            aisCourseCode: { type: string }
+                            canonicalCourseCode: { type: string }
+                            courseName: { type: [string, 'null'] }
+                            reason: { type: [string, 'null'] }
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+        '404':
+          description: 課程不在主檔
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/me/plan:
+    get:
+      tags: [student]
+      operationId: getPlan
+      summary: 取得本人修課計畫
+      parameters:
+        - in: query
+          name: term
+          schema: { type: string, pattern: '^[0-9]{3}-[1-4]$' }
+          description: 省略時取最新學期
+      responses:
+        '200':
+          description: 計畫內容
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanResponse'
+        '400':
+          description: 學期格式不合法
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 請先登入
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    put:
+      tags: [student]
+      operationId: putPlan
+      summary: 整份取代本人某學期計畫
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlanPutRequest'
+      responses:
+        '200':
+          description: 更新後的計畫
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanResponse'
+        '400':
+          description: 請求內容不合法
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 請先登入
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 請求來源不同源
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: 課程或班別不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/me/plan/export:
+    get:
+      tags: [student]
+      operationId: exportPlan
+      summary: 匯出本人修課計畫（擴充與剪貼簿共用，S1 僅凍結契約，實作見 S4）
+      description: |
+        S1 契約凍結：回傳 `plan-export v1` JSON，App 與瀏覽器擴充共用同一形狀。
+        欄位凍結後 UI 重寫與擴充不得再改形狀，只准加可選欄位。
+      parameters:
+        - in: query
+          name: term
+          schema: { type: string, pattern: '^[0-9]{3}-[1-4]$' }
+          description: 省略時取最新學期
+      responses:
+        '200':
+          description: 計畫匯出內容
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanExportResponse'
+        '400':
+          description: 學期格式不合法
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 請先登入
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
 components:
   securitySchemes:
     sessionCookie:
@@ -495,6 +1042,8 @@ components:
         - AUTH_ORIGIN_MISMATCH
         - REQUEST_INVALID
         - RESOURCE_NOT_FOUND
+        - COURSE_NOT_FOUND
+        - OFFERING_NOT_FOUND
         - RULE_BUNDLE_NOT_FOUND
         - RULE_VERSION_NOT_FOUND
         - RULE_VERSION_NOT_PUBLISHED
@@ -516,7 +1065,7 @@ components:
         - INTERNAL
       x-code-note: |
         錯誤碼是開放集合（api-spec §5.3）：AIS 上游還有其他具體代碼
-        （例如 AIS_GRADES_CONTRACT_CHANGED），客戶端必須容忍未知 `code`。
+        （例如 AIS_GRADES_CREDITS_HEADER_CHANGED），客戶端必須容忍未知 `code`。
 
     ErrorDetail:
       type: object
@@ -694,6 +1243,9 @@ components:
           type: [string, 'null']
           format: date-time
           description: 最後一次成功同步的時間；從未同步時為 null
+        planTerm:
+          type: [string, 'null']
+          description: 僅 `scenario=planned` 時出現，表示 what-if 使用的計畫學期
 
     ProgressResponse:
       type: object
@@ -964,5 +1516,380 @@ components:
       properties:
         data:
           $ref: '#/components/schemas/ProfileData'
+        meta:
+          $ref: '#/components/schemas/Meta'
+
+    StudentRecord:
+      type: object
+      required: [recordKey, courseCode, courseName, credits, category, status, source, syncedAt, overridden, original]
+      properties:
+        recordKey:
+          type: string
+        courseCode:
+          type: string
+        courseName:
+          type: [string, 'null']
+        credits:
+          type: number
+          minimum: 0
+        category:
+          type: string
+          enum: [CE, REQ, ELE, required, elective, unknown]
+        status:
+          type: string
+          enum: [passed, failed, inProgress, transfer, waived, excluded, unknown]
+        term:
+          type: [string, 'null']
+        tags:
+          type: array
+          items:
+            type: string
+        owner:
+          type: string
+          enum: [own, other]
+        source:
+          type: string
+          enum: [ais, manual, seed]
+        sourceCourseCode:
+          type: [string, 'null']
+          description: AIS 原始課號；分類正規化後仍可顯示
+        syncedAt:
+          type: string
+        overridden:
+          type: array
+          items:
+            type: string
+        original:
+          type: object
+          required: [courseName, credits, category, status]
+          properties:
+            courseName:
+              type: [string, 'null']
+            credits:
+              type: number
+            category:
+              type: string
+            status:
+              type: string
+
+    RecordPatch:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        credits:
+          type: number
+          minimum: 0
+          maximum: 60
+        category:
+          type: string
+          enum: [CE, REQ, ELE, required, elective, unknown]
+        status:
+          type: string
+          enum: [passed, failed, inProgress, transfer, waived, excluded, unknown]
+        courseName:
+          type: string
+          minLength: 1
+          maxLength: 200
+
+    ManualRecordInput:
+      type: object
+      additionalProperties: false
+      required: [courseCode, credits, status]
+      properties:
+        courseCode:
+          type: string
+          minLength: 1
+          maxLength: 40
+        courseName:
+          type: string
+          minLength: 1
+          maxLength: 200
+        credits:
+          type: number
+          minimum: 0
+          maximum: 60
+        category:
+          type: string
+          enum: [CE, REQ, ELE, required, elective, unknown]
+          default: unknown
+        status:
+          type: string
+          enum: [passed, failed, inProgress, transfer, waived, excluded, unknown]
+
+    ConditionOverrideRequest:
+      type: object
+      additionalProperties: false
+      required: [bundleId, state]
+      properties:
+        bundleId:
+          type: string
+          pattern: '^[a-z0-9][a-z0-9-]*$'
+        state:
+          type: string
+          enum: [met, notMet, unknown]
+
+    ConditionOverrideResult:
+      type: object
+      required: [requirementId, state, manual]
+      properties:
+        requirementId:
+          type: string
+        state:
+          type: string
+          enum: [met, notMet, unknown]
+        manual:
+          type: boolean
+
+    AdminRuleListItem:
+      type: object
+      required: [bundleId, deptId, entryYear, program, title, latestVersionId, latestVersionNo, latestStatus, allowedActions]
+      properties:
+        bundleId:
+          type: string
+        deptId:
+          type: string
+        entryYear:
+          type: integer
+        program:
+          type: string
+        title:
+          type: string
+        latestVersionId:
+          type: [string, 'null']
+        latestVersionNo:
+          type: [integer, 'null']
+        latestStatus:
+          type: [string, 'null']
+        publishedAt:
+          type: [string, 'null']
+        updatedAt:
+          type: [string, 'null']
+        allowedActions:
+          type: array
+          items:
+            type: string
+
+    CourseSummary:
+      type: object
+      required: [courseCode, courseName, credits, department, requirementKind, offeringCount, latestTerm, offeredTerms]
+      properties:
+        courseCode: { type: string }
+        courseName: { type: string }
+        courseNameEn: { type: [string, 'null'] }
+        credits: { type: number }
+        hours: { type: [number, 'null'] }
+        department: { type: [string, 'null'] }
+        departmentId: { type: [string, 'null'] }
+        requirementKind:
+          type: [string, 'null']
+          enum: [required, elective, generalEducation, unknown, 'null']
+        primaryArea: { type: [string, 'null'] }
+        secondaryArea: { type: [string, 'null'] }
+        curriculumAttribute: { type: [string, 'null'] }
+        offeringCount: { type: integer }
+        latestTerm: { type: [string, 'null'] }
+        offeredTerms:
+          type: array
+          items: { type: string }
+
+    CourseDetail:
+      allOf:
+        - $ref: '#/components/schemas/CourseSummary'
+        - type: object
+          properties:
+            description: { type: [string, 'null'] }
+            objectiveZh: { type: [string, 'null'] }
+            objectiveEn: { type: [string, 'null'] }
+            prerequisitesTextZh: { type: [string, 'null'] }
+            prerequisitesTextEn: { type: [string, 'null'] }
+            coreCompetencies: { type: [string, 'null'] }
+            sustainableGoals:
+              type: array
+              items: { type: string }
+            featureDomains:
+              type: array
+              items: { type: string }
+            sourcePkno: { type: [string, 'null'] }
+            lastSeenTerm: { type: [string, 'null'] }
+
+    CourseOffering:
+      type: object
+      required: [offeringId, term, section, instructors, meetingSlots, scheduleStatus]
+      properties:
+        offeringId: { type: string }
+        term: { type: string }
+        section: { type: string }
+        department: { type: [string, 'null'] }
+        instructors:
+          type: array
+          items: { type: string }
+        requirementKind: { type: [string, 'null'] }
+        credits: { type: number }
+        hours: { type: [number, 'null'] }
+        enrollmentLimitMin: { type: [integer, 'null'] }
+        enrollmentLimitMax: { type: [integer, 'null'] }
+        enrollment: { type: [integer, 'null'] }
+        meetingSlots:
+          type: array
+          items:
+            type: object
+            properties:
+              weekday: { type: integer }
+              periodCode: { type: string }
+              sourceCode: { type: string }
+              room: { type: [string, 'null'] }
+        classroom: { type: [string, 'null'] }
+        distanceLearning: { type: [boolean, 'null'] }
+        scheduleStatus:
+          type: string
+          enum: [complete, partial, not_scheduled, unknown]
+
+    CoursePrerequisites:
+      type: object
+      required: [textZh, textEn, codes, confidence]
+      properties:
+        textZh: { type: [string, 'null'] }
+        textEn: { type: [string, 'null'] }
+        codes:
+          type: array
+          items: { type: string }
+        confidence:
+          type: [string, 'null']
+          enum: [parsed, text-only, 'null']
+        source: { type: [string, 'null'] }
+
+    PlanItem:
+      type: object
+      required: [courseCode, sectionId, courseName, credits, category, tags, source, alreadyPassed, risk]
+      properties:
+        courseCode: { type: string }
+        sectionId: { type: string }
+        courseName: { type: string }
+        credits: { type: number }
+        category:
+          type: string
+          enum: [CE, REQ, ELE, required, elective, unknown]
+        tags:
+          type: array
+          items: { type: string }
+        source:
+          type: string
+          enum: [catalog, manual, seed]
+        catalog:
+          oneOf:
+            - type: object
+              required: [courseName, credits]
+              properties:
+                courseName: { type: string }
+                credits: { type: number }
+                department: { type: [string, 'null'] }
+                requirementKind: { type: [string, 'null'] }
+                primaryArea: { type: [string, 'null'] }
+                secondaryArea: { type: [string, 'null'] }
+            - type: 'null'
+        prerequisites:
+          oneOf:
+            - $ref: '#/components/schemas/CoursePrerequisites'
+            - type: 'null'
+        offerings:
+          type: array
+          items:
+            $ref: '#/components/schemas/CourseOffering'
+        offeredTerms:
+          type: array
+          items: { type: string }
+        alreadyPassed: { type: boolean }
+        risk:
+          type: object
+          required: [prerequisite, offering, conflict]
+          properties:
+            prerequisite:
+              type: string
+              enum: [met, missing, none, unknown]
+            offering:
+              type: string
+              enum: [offered, historical, unknown]
+            conflict:
+              type: string
+              enum: [none, conflict, unknown]
+
+    PlanData:
+      type: object
+      required: [term, items, conflicts, updatedAt]
+      properties:
+        term: { type: [string, 'null'] }
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlanItem'
+        conflicts:
+          type: array
+          items:
+            type: object
+            properties:
+              aCourseCode: { type: string }
+              bCourseCode: { type: string }
+              weekday: { type: integer }
+              periodCode: { type: string }
+        updatedAt: { type: [string, 'null'] }
+
+    PlanResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          $ref: '#/components/schemas/PlanData'
+        meta:
+          $ref: '#/components/schemas/Meta'
+
+    PlanPutRequest:
+      type: object
+      additionalProperties: false
+      required: [term, items]
+      properties:
+        term:
+          type: string
+          pattern: '^[0-9]{3}-[1-4]$'
+        items:
+          type: array
+          maxItems: 30
+          items:
+            type: object
+            additionalProperties: false
+            required: [courseCode]
+            properties:
+              courseCode: { type: string, minLength: 1, maxLength: 40 }
+              sectionId: { type: string, maxLength: 20 }
+
+    PlanExportItem:
+      type: object
+      required: [courseCode, sectionId, order]
+      properties:
+        courseCode: { type: string, minLength: 1, maxLength: 40 }
+        sectionId: { type: string, maxLength: 20 }
+        order: { type: integer, minimum: 0 }
+        backupFor: { type: [string, 'null'] }
+
+    PlanExportData:
+      type: object
+      description: plan-export v1，App 與擴充共用，fill-only，失敗停手
+      required: [format, term, items, exportedAt]
+      properties:
+        format: { type: string, const: plan-export-v1 }
+        term: { type: string, pattern: '^[0-9]{3}-[1-4]$' }
+        items:
+          type: array
+          maxItems: 30
+          items:
+            $ref: '#/components/schemas/PlanExportItem'
+        exportedAt: { type: string, format: date-time }
+
+    PlanExportResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          $ref: '#/components/schemas/PlanExportData'
         meta:
           $ref: '#/components/schemas/Meta'

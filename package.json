@@ -21,6 +21,8 @@
     "db:migrate": "node scripts/db/migrate.mjs",
     "db:seed": "node scripts/db/seed.mjs",
     "db:reclassify": "tsx scripts/reclassify-ais-records.ts",
+    "catalog:ingest": "node scripts/catalog/ingest.mjs",
+    "catalog:details": "node scripts/catalog/details.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -30,6 +32,7 @@
     "tough-cookie": "^6.0.2"
   },
   "devDependencies": {
+    "@mermaid-js/mermaid-cli": "^12.2.0",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.0",
     "@testing-library/user-event": "^14.6.1",
