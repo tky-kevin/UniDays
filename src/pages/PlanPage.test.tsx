@@ -30,6 +30,8 @@ const savedPlan: PlanData = {
     {
       courseCode: course.courseCode,
       sectionId: '',
+      offeringId: '',
+      sourcePkno: null,
       courseName: course.courseName,
       credits: 3,
       category: 'ELE',
@@ -74,7 +76,7 @@ describe('修課規劃頁', () => {
     await user.click(screen.getByRole('button', { name: '加入' }))
     await user.click(screen.getByRole('button', { name: '儲存並試算' }))
 
-    expect(save).toHaveBeenCalledWith('115-1', [{ courseCode: 'B5703K59', sectionId: '' }])
+    expect(save).toHaveBeenCalledWith('115-1', [{ courseCode: 'B5703K59', sectionId: '', offeringId: '' }])
     expect(await screen.findByText('135')).toBeVisible()
     expect(await screen.findByText('本學期有開課紀錄')).toBeVisible()
     expect(await screen.findByText(/先修原文/)).toBeVisible()

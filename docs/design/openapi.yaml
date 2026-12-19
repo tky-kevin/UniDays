@@ -1761,10 +1761,16 @@ components:
 
     PlanItem:
       type: object
-      required: [courseCode, sectionId, courseName, credits, category, tags, source, alreadyPassed, risk]
+      required: [courseCode, sectionId, offeringId, courseName, credits, category, tags, source, alreadyPassed, risk]
       properties:
         courseCode: { type: string }
         sectionId: { type: string }
+        offeringId:
+          type: string
+          description: 唯一一堂課的主鍵；空字串為舊資料，擴充比對優先用它
+        sourcePkno:
+          type: [string, 'null']
+          description: 校務內部主鍵快照（detail 頁 PKNO），可能為 null，僅備援
         courseName: { type: string }
         credits: { type: number }
         category:
@@ -1861,15 +1867,43 @@ components:
             properties:
               courseCode: { type: string, minLength: 1, maxLength: 40 }
               sectionId: { type: string, maxLength: 20 }
+              offeringId:
+                type: string
+                maxLength: 80
+                description: 唯一一堂課的主鍵；課號可重複時靠它精準定位，省略為空字串
 
     PlanExportItem:
       type: object
-      required: [courseCode, sectionId, order]
+      required: [courseCode, sectionId, offeringId, order]
       properties:
         courseCode: { type: string, minLength: 1, maxLength: 40 }
         sectionId: { type: string, maxLength: 20 }
+        offeringId:
+          type: string
+          maxLength: 80
+          description: 唯一一堂課的主鍵；擴充填選課頁時優先用它定位，課號僅顯示
+        sourcePkno:
+          type: [string, 'null']
+          description: 校務內部主鍵（detail 頁 PKNO），可能為 null，僅備援比對
         order: { type: integer, minimum: 0 }
         backupFor: { type: [string, 'null'] }
+        display:
+          type: object
+          description: 人工確認用（老師／時間／教室）；擴充顯示去重複用，不當主鍵
+          properties:
+            courseName: { type: string }
+            instructors:
+              type: array
+              items: { type: string }
+            meetingSlots:
+              type: array
+              items:
+                type: object
+                properties:
+                  weekday: { type: integer }
+                  periodCode: { type: string }
+                  room: { type: [string, 'null'] }
+            classroom: { type: [string, 'null'] }
 
     PlanExportData:
       type: object

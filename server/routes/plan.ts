@@ -15,6 +15,8 @@ const TERM_PATTERN = /^\d{3}-[1-4]$/
 export interface PlanItemInput {
   courseCode: string
   sectionId: string
+  /** offering 主鍵（catalog identityKey 的穩定 digest）；空字串代表舊資料／未指定。 */
+  offeringId: string
 }
 
 export interface PlanPutBody {
@@ -60,17 +62,29 @@ export function parsePlanPut(value: unknown): ParseResult<PlanPutBody> {
       : typeof item.sectionId === 'string'
         ? item.sectionId.trim()
         : null
+    const offeringId = item.offeringId === undefined || item.offeringId === null
+      ? ''
+      : typeof item.offeringId === 'string'
+        ? item.offeringId.trim()
+        : null
     if (courseCode.length === 0 || courseCode.length > 40) {
       problems.push({ field: `items[${index}].courseCode`, reason: '長度必須是 1–40' })
     }
     if (sectionId === null || sectionId.length > 20) {
       problems.push({ field: `items[${index}].sectionId`, reason: '長度必須是 0–20' })
     }
-    if (courseCode.length > 0 && seen.has(courseCode)) {
+    if (offeringId === null || offeringId.length > 80) {
+      problems.push({ field: `items[${index}].offeringId`, reason: '長度必須是 0–80' })
+    }
+    // 課號可能重複（同課號多班／多老師）：去重鍵必須含 section＋offering。
+    const dedupeKey = `${courseCode}\u0000${sectionId ?? ''}\u0000${offeringId ?? ''}`
+    if (courseCode.length > 0 && seen.has(dedupeKey)) {
       problems.push({ field: `items[${index}].courseCode`, reason: `重複的課程 ${courseCode}` })
     }
-    if (courseCode.length > 0) seen.add(courseCode)
-    if (courseCode.length > 0 && sectionId !== null) items.push({ courseCode, sectionId })
+    if (courseCode.length > 0) seen.add(dedupeKey)
+    if (courseCode.length > 0 && sectionId !== null && offeringId !== null) {
+      items.push({ courseCode, sectionId, offeringId })
+    }
   })
 
   return problems.length === 0 ? { ok: true, value: { term, items } } : { ok: false, problems }
@@ -79,6 +93,9 @@ export function parsePlanPut(value: unknown): ParseResult<PlanPutBody> {
 interface PlanRow {
   course_code: string
   section_id: string
+  offering_id: string
+  source_pkno: string | null
+  catalog_pkno: string | null
   sort: number
   course_name: string | null
   credits: string | number | null
@@ -116,6 +133,7 @@ interface OfferingRow {
   classroom: string | null
   distance_learning: boolean | null
   schedule_status: string
+  source_pkno: string | null
 }
 
 interface PassedRow {
@@ -139,6 +157,10 @@ interface MeetingSlot {
 export interface PlanItem {
   courseCode: string
   sectionId: string
+  /** 唯一一堂課的主鍵；空字串為舊資料。擴充比對優先用它，課號只供顯示。 */
+  offeringId: string
+  /** 校務內部主鍵快照（detail 頁 PKNO）；可能為 null，僅備援比對。 */
+  sourcePkno: string | null
   courseName: string
   credits: number
   category: string
@@ -240,6 +262,10 @@ function offeringDto(row: OfferingRow) {
 
 function selectedOffering(item: PlanItem): PlanItem['offerings'][number] | null {
   if (item.offerings.length === 0) return null
+  // 課號可重複：優先用 offering_id 精準定位，其次 section，最後單一候選。
+  if (item.offeringId.length > 0) {
+    return item.offerings.find((offering) => offering.offeringId === item.offeringId) ?? null
+  }
   if (item.sectionId.length > 0) {
     return item.offerings.find((offering) => offering.section === item.sectionId) ?? null
   }
@@ -312,10 +338,11 @@ async function loadPlan(
 
   const rows = (
     await query(
-      `select p.course_code, p.section_id, p.sort, p.course_name, p.credits, p.category, p.tags,
+      `select p.course_code, p.section_id, p.offering_id, p.source_pkno, p.sort, p.course_name, p.credits, p.category, p.tags,
               p.source, p.updated_at,
               c.course_name_zh as catalog_name, c.credits as catalog_credits,
               c.department, c.requirement_kind, c.primary_area, c.secondary_area,
+              c.source_pkno as catalog_pkno,
               pr.prerequisite_text_zh, pr.prerequisite_text_en,
               pr.prerequisite_codes, pr.confidence as prerequisite_confidence,
               (select coalesce(jsonb_agg(distinct o.term order by o.term desc), '[]'::jsonb)
@@ -339,7 +366,8 @@ async function loadPlan(
     await query(
       `select offering_id, course_code, term, section, department, instructors,
               requirement_kind, credits, hours, enrollment_limit_min, enrollment_limit_max,
-              enrollment, meeting_slots, classroom, distance_learning, schedule_status
+              enrollment, meeting_slots, classroom, distance_learning, schedule_status,
+              source_pkno
          from course_offerings
         where term = $1 and course_code = any($2::text[])
         order by course_code, section, offering_id`,
@@ -397,6 +425,8 @@ async function loadPlan(
     return {
       courseCode: row.course_code,
       sectionId: row.section_id,
+      offeringId: row.offering_id ?? '',
+      sourcePkno: row.source_pkno ?? row.catalog_pkno ?? null,
       courseName: name,
       credits: credit,
       category,
@@ -536,6 +566,58 @@ export function createPlanRoutes({ query, devUserSub, nodeEnv }: PlanRouteOption
       },
     },
     {
+      method: 'GET',
+      path: '/api/me/plan/export',
+      handler: async (ctx) => {
+        const identity = await identityFor(ctx)
+        if (!identity) return unauthorized(ctx.requestId)
+        const term = ctx.url.searchParams.get('term')?.trim() ?? null
+        if (term !== null && !TERM_PATTERN.test(term)) {
+          return invalid(ctx.requestId, 'term', '格式必須是 115-1')
+        }
+        const profile = await profileFor(identity.userId)
+        const data = await loadPlan(query, identity.userId, profile, term)
+        if (data.term === null) {
+          return invalid(ctx.requestId, 'term', '該學期沒有計畫')
+        }
+        // plan-export v1：擴充與剪貼簿共用。主鍵 offering_id，課號僅顯示；
+        // sourcePkno 可能為 null（detail 未抓到），擴充不得只靠它比對。
+        const exportedAt = isoNow()
+        return {
+          status: 200,
+          body: ok(
+            {
+              format: 'plan-export-v1' as const,
+              term: data.term,
+              items: data.items.map((item, index) => {
+                const selected =
+                  item.offerings.find((offering) => offering.offeringId === item.offeringId) ??
+                  item.offerings.find((offering) => offering.section === item.sectionId) ??
+                  null
+                return {
+                  courseCode: item.courseCode,
+                  sectionId: item.sectionId,
+                  offeringId: item.offeringId,
+                  sourcePkno: item.sourcePkno,
+                  order: index,
+                  backupFor: null,
+                  display: {
+                    courseName: item.courseName,
+                    instructors: selected?.instructors ?? [],
+                    meetingSlots: selected?.meetingSlots ?? [],
+                    classroom: selected?.classroom ?? null,
+                  },
+                }
+              }),
+              exportedAt,
+            },
+            makeMeta(ctx.requestId),
+          ),
+          headers: NO_STORE,
+        }
+      },
+    },
+    {
       method: 'PUT',
       path: '/api/me/plan',
       handler: async (ctx) => {
@@ -566,7 +648,32 @@ export function createPlanRoutes({ query, devUserSub, nodeEnv }: PlanRouteOption
             )
           }
 
-          const withSection = items.filter((item) => item.sectionId.length > 0)
+          // offering_id 有給就必須在該學期存在；課號重複時靠它精準定位。
+          const withOffering = items.filter((item) => item.offeringId.length > 0)
+          if (withOffering.length > 0) {
+            const offerings = (
+              await query(
+                `select offering_id from course_offerings
+                  where term = $1 and offering_id = any($2::text[])`,
+                [term, [...new Set(withOffering.map((item) => item.offeringId))]],
+              )
+            ).rows as Array<{ offering_id: string }>
+            const offered = new Set(offerings.map((row) => row.offering_id))
+            const missingOfferings = withOffering.filter((item) => !offered.has(item.offeringId))
+            if (missingOfferings.length > 0) {
+              return unprocessable(
+                ctx.requestId,
+                'OFFERING_NOT_FOUND',
+                '計畫中有開課不存在於該學期。',
+                missingOfferings.map((item) => ({
+                  field: 'offeringId',
+                  reason: `${item.courseCode} 的開課 ${item.offeringId} 不在 ${term}`,
+                })),
+              )
+            }
+          }
+
+          const withSection = items.filter((item) => item.sectionId.length > 0 && item.offeringId.length === 0)
           if (withSection.length > 0) {
             const offerings = (
               await query(
@@ -595,16 +702,16 @@ export function createPlanRoutes({ query, devUserSub, nodeEnv }: PlanRouteOption
 
         await query(
           `with requested as (
-             select * from unnest($3::text[], $4::text[]) with ordinality as x(course_code, section_id, ord)
+             select * from unnest($3::text[], $4::text[], $5::text[]) with ordinality as x(course_code, section_id, offering_id, ord)
            ),
            ins as (
              insert into student_plans
-               (user_id, term, course_code, section_id, sort, course_name, credits, category, tags, source, updated_at)
-             select $1::uuid, $2, r.course_code, coalesce(r.section_id, ''), (r.ord - 1)::int,
+               (user_id, term, course_code, section_id, offering_id, sort, course_name, credits, category, tags, source, updated_at)
+             select $1::uuid, $2, r.course_code, coalesce(r.section_id, ''), coalesce(r.offering_id, ''), (r.ord - 1)::int,
                     c.course_name_zh, c.credits, 'unknown', '{}', 'catalog', now()
                from requested r
                join courses c on c.course_code = r.course_code
-             on conflict (user_id, term, course_code, section_id) do update
+             on conflict (user_id, term, course_code, section_id, offering_id) do update
                set sort = excluded.sort,
                    course_name = excluded.course_name,
                    credits = excluded.credits,
@@ -621,6 +728,7 @@ export function createPlanRoutes({ query, devUserSub, nodeEnv }: PlanRouteOption
                   select 1 from requested r
                    where r.course_code = p.course_code
                      and coalesce(r.section_id, '') = p.section_id
+                     and coalesce(r.offering_id, '') = p.offering_id
                 )
              returning 1
            )
@@ -631,6 +739,7 @@ export function createPlanRoutes({ query, devUserSub, nodeEnv }: PlanRouteOption
             term,
             items.map((item) => item.courseCode),
             items.map((item) => item.sectionId),
+            items.map((item) => item.offeringId),
           ],
         )
 

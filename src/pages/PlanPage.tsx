@@ -118,7 +118,7 @@ export default function PlanPage({
       .then(([plan, progress]) => {
         if (!active) return
         setPlanView({ status: 'ready', data: plan })
-        setItems(plan.items.map((item) => ({ courseCode: item.courseCode, sectionId: item.sectionId })))
+        setItems(plan.items.map((item) => ({ courseCode: item.courseCode, sectionId: item.sectionId, offeringId: item.offeringId ?? '' })))
         setBase(progress)
       })
       .catch((error: unknown) => {
@@ -146,8 +146,8 @@ export default function PlanPage({
   const selectedCodes = useMemo(() => new Set(items.map((item) => item.courseCode)), [items])
   const unsaved = useMemo(() => {
     if (!plan) return items.length > 0
-    const saved = new Set(plan.items.map((item) => `${item.courseCode}|${item.sectionId}`))
-    return items.some((item) => !saved.has(`${item.courseCode}|${item.sectionId ?? ''}`))
+    const saved = new Set(plan.items.map((item) => `${item.courseCode}|${item.sectionId}|${item.offeringId ?? ''}`))
+    return items.some((item) => !saved.has(`${item.courseCode}|${item.sectionId ?? ''}|${item.offeringId ?? ''}`))
   }, [items, plan])
 
   function switchTerm(event: FormEvent) {
@@ -180,7 +180,7 @@ export default function PlanPage({
       setMessage(`${course.courseName} 已在計畫中。`)
       return
     }
-    setItems((current) => [...current, { courseCode: course.courseCode, sectionId: '' }])
+    setItems((current) => [...current, { courseCode: course.courseCode, sectionId: '', offeringId: '' }])
     setMessage(`已加入 ${course.courseName}；按「儲存並試算」後才會重算缺額。`)
   }
 
@@ -197,7 +197,7 @@ export default function PlanPage({
     try {
       const saved = await savePlanFn(term, items)
       setPlanView({ status: 'ready', data: saved })
-      setItems(saved.items.map((item) => ({ courseCode: item.courseCode, sectionId: item.sectionId })))
+      setItems(saved.items.map((item) => ({ courseCode: item.courseCode, sectionId: item.sectionId, offeringId: item.offeringId ?? '' })))
       const planned = await loadProgressFn('planned', term)
       setWhatIf(planned)
       setMessage(`已儲存 ${saved.items.length} 門課程，並用 ${term} 重算缺額。`)
