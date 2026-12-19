@@ -1,0 +1,624 @@
+/* 可點原型 v2：版式取自 opencode.ai/data（白底、hairline、全直角、dot 網格），
+   字體統一黑體、中文為主，不做中英混排雙風格。
+   全部掛在 .proto 之下，不污染既有 styles.css。 */
+
+.proto {
+  --bg: #fbfbfb;
+  --layer: #ffffff;
+  --layer-2: #eeeeee;
+  --line: rgba(0, 0, 0, 0.1);
+  --line-strong: rgba(0, 0, 0, 0.2);
+  --text: #161616;
+  --muted: #5c5c5c;
+  --faint: #6b6b6b;
+  --accent: #3b5cf6;
+  --dot: #d2d2d2;
+  --pattern: #eeeeee;
+  --ok: #198b43;
+  --neg: #b82d35;
+  --font: 'Noto Sans TC', 'PingFang TC', 'Hiragino Sans GB', 'Microsoft JhengHei', 'Microsoft YaHei', sans-serif;
+  font-family: var(--font);
+  color: var(--text);
+  background: var(--bg);
+  min-height: 100dvh;
+  font-size: 14px;
+}
+
+/* dot 網格：SVG mask，同 opencode */
+.proto-dots {
+  background-color: var(--pattern);
+  height: 16px;
+  overflow: hidden;
+  mask-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 6 6' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M0 0H2V2H0V0Z' fill='black'/%3E%3C/svg%3E");
+  mask-position: top;
+  mask-size: 6px 6px;
+  mask-repeat: repeat;
+}
+
+/* 頂欄：sticky、hairline、mono 小字 */
+.proto-top {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+
+.proto-top-row {
+  max-width: 1080px;
+  margin: 0 auto;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0 20px;
+}
+
+.proto-mark {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  border: 2px solid var(--text);
+  position: relative;
+}
+
+.proto-mark::after {
+  content: '';
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  top: 3px;
+  bottom: 3px;
+  background: var(--text);
+}
+
+.proto-brand {
+  font-weight: 600;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  margin-right: auto;
+}
+
+.proto-nav {
+  display: flex;
+}
+
+.proto-nav a {
+  height: 32px;
+  display: flex;
+  align-items: center;
+  padding: 0 15px;
+  color: var(--muted);
+  text-decoration: none;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.proto-nav a:hover {
+  color: var(--text);
+}
+
+.proto-nav a[aria-current='page'] {
+  color: var(--text);
+  font-weight: 600;
+}
+
+@media (max-width: 767px) {
+  .proto-nav {
+    display: none;
+  }
+}
+
+/* 手機底部導航：只在小螢幕出現 */
+.proto-tabs {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .proto-tabs {
+    display: flex;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 10;
+    background: var(--layer);
+    border-top: 1px solid var(--line);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .proto-tabs a {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 56px;
+    color: var(--muted);
+    text-decoration: none;
+    font-size: 14px;
+  }
+
+  .proto-tabs a[aria-current='page'] {
+    color: var(--text);
+    font-weight: 600;
+  }
+}
+
+/* 內容容器 */
+.proto-inner {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 0 20px 64px;
+}
+
+@media (max-width: 767px) {
+  .proto-inner {
+    padding-bottom: calc(56px + env(safe-area-inset-bottom) + 48px);
+  }
+}
+
+/* Hero：大標 + dot 網格 + 右對齊說明 */
+.proto-hero {
+  position: relative;
+  padding: 72px 0 32px;
+}
+
+.proto-hero-dots {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(100%, 1280px);
+  height: 240px;
+  background-color: var(--pattern);
+  mask-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 6 6' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M0 0H2V2H0V0Z' fill='black'/%3E%3C/svg%3E");
+  mask-size: 6px 6px;
+  mask-repeat: repeat;
+  pointer-events: none;
+}
+
+.proto-hero-title {
+  position: relative;
+  z-index: 1;
+  background: var(--bg);
+  width: max-content;
+  max-width: 100%;
+  padding: 0 12px 12px 0;
+  margin: 0;
+  font-size: 48px;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.proto-hero-meta {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 8px;
+  margin-bottom: 20px;
+  background: var(--layer-2);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.proto-hero-copy {
+  position: relative;
+  z-index: 1;
+  background: var(--bg);
+  width: min(520px, 100%);
+  margin-left: auto;
+  padding: 12px 0 0 16px;
+  text-align: right;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+@media (max-width: 767px) {
+  .proto-hero {
+    padding: 40px 0 24px;
+  }
+  .proto-hero-title {
+    font-size: 32px;
+  }
+  .proto-hero-dots {
+    display: none;
+  }
+  .proto-hero-copy {
+    text-align: left;
+    padding-left: 0;
+    margin-left: 0;
+    margin-top: 16px;
+  }
+}
+
+/* 區塊：hairline 框線、大留白 */
+.proto-section {
+  border-top: 1px solid var(--line);
+  box-shadow: inset 1px 0 var(--line), inset -1px 0 var(--line);
+  padding: 48px 32px;
+}
+
+.proto-section + .proto-section {
+  margin-top: -1px;
+}
+
+@media (max-width: 767px) {
+  .proto-section {
+    padding: 32px 16px;
+    box-shadow: none;
+  }
+}
+
+.proto-section-title {
+  font-size: 24px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--text);
+  margin: 0 0 32px;
+}
+
+/* 大數字 */
+.proto-big {
+  font-size: 72px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.proto-big small {
+  font-size: 28px;
+  color: var(--muted);
+}
+
+.proto-big-label {
+  color: var(--muted);
+  font-size: 14px;
+  margin-top: 8px;
+}
+
+/* 表格列：rank + name + bar + value */
+.proto-rows {
+  display: grid;
+  gap: 4px;
+}
+
+.proto-row {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 40px minmax(140px, 1fr) minmax(120px, 1.4fr) 80px;
+  align-items: center;
+  gap: 16px;
+  min-height: 48px;
+  border: 1px solid var(--line);
+  background: var(--layer);
+  padding: 8px 12px;
+}
+
+.proto-row:hover {
+  border-color: var(--line-strong);
+  background: var(--layer-2);
+}
+
+.proto-row-rank {
+  color: var(--faint);
+  font-size: 13px;
+}
+
+.proto-row-name {
+  font-size: 13px;
+  font-weight: 600;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.proto-row-sub {
+  color: var(--muted);
+  font-weight: 400;
+  font-size: 12px;
+  margin-top: 2px;
+}
+
+.proto-row-bar {
+  height: 10px;
+  background: var(--layer-2);
+  position: relative;
+}
+
+.proto-row-bar i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--accent);
+}
+
+.proto-row-value {
+  text-align: right;
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.proto-row-value[data-tone='warn'] {
+  color: var(--neg);
+}
+
+@media (max-width: 767px) {
+  .proto-row {
+    grid-template-columns: 28px minmax(0, 1fr) 72px;
+  }
+  .proto-row-bar {
+    display: none;
+  }
+}
+
+/* 小卡網格（leaderboard 風格） */
+.proto-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 8px;
+}
+
+.proto-card {
+  box-sizing: border-box;
+  border: 1px solid var(--line);
+  background: var(--layer);
+  padding: 16px;
+  font-size: 13px;
+  line-height: 1.4;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 88px;
+}
+
+.proto-card:hover {
+  border-color: var(--line-strong);
+}
+
+.proto-card-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--faint);
+  font-size: 12px;
+}
+
+.proto-card-name {
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.proto-card-meta {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.proto-card-value {
+  color: var(--accent);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 按鈕：直角、黑底白字 */
+.proto-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 0;
+  cursor: pointer;
+  background: var(--text);
+  color: var(--bg);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: none;
+  box-shadow: 0 0 0 0.5px var(--text), 0 1px 1.5px rgba(0, 0, 0, 0.2);
+}
+
+.proto-btn:active {
+  transform: translateY(1px);
+}
+
+.proto-btn[disabled] {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.proto-btn-ghost {
+  background: var(--layer);
+  color: var(--text);
+  border: 1px solid var(--line);
+  box-shadow: none;
+}
+
+.proto-btn-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+}
+
+/* 搜尋輸入 */
+.proto-search {
+  box-sizing: border-box;
+  width: 100%;
+  height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 0;
+  background: var(--layer);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 14px;
+}
+
+.proto-search::placeholder {
+  color: var(--faint);
+}
+
+.proto-search:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* 清單（購物車） */
+.proto-list {
+  border: 1px solid var(--line);
+  background: var(--layer);
+}
+
+.proto-list-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+
+.proto-list-row:first-child {
+  border-top: 0;
+}
+
+.proto-list-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.proto-list-name {
+  font-weight: 600;
+}
+
+.proto-list-meta {
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 2px;
+}
+
+.proto-remove {
+  border: 0;
+  background: none;
+  color: var(--faint);
+  font-family: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  padding: 6px 8px;
+}
+
+.proto-remove:hover {
+  color: var(--neg);
+}
+
+.proto-empty {
+  padding: 32px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.proto-toast {
+  margin-top: 12px;
+  color: var(--ok);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.proto-codebox {
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 12px;
+  border: 1px solid var(--line);
+  border-radius: 0;
+  background: var(--layer-2);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 11px;
+  padding: 10px;
+}
+
+/* 加入按鈕（卡片內） */
+.proto-add {
+  align-self: flex-start;
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 0;
+  background: var(--layer);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.proto-add:hover {
+  border-color: var(--line-strong);
+  background: var(--layer-2);
+}
+
+.proto-add[disabled] {
+  color: var(--ok);
+  cursor: default;
+}
+
+/* 待確認抽屜 */
+.proto-pending {
+  border: 1px solid var(--line);
+  background: var(--layer);
+}
+
+.proto-pending summary {
+  cursor: pointer;
+  list-style: none;
+  padding: 14px 16px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.proto-pending summary::-webkit-details-marker {
+  display: none;
+}
+
+.proto-pending-body {
+  padding: 0 16px 16px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* 成績 */
+.proto-term {
+  color: var(--faint);
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  margin: 24px 0 8px;
+}
+
+.proto-grade {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  min-width: 32px;
+  text-align: right;
+}
+
+/* 頁尾 */
+.proto-footer {
+  border-top: 1px solid var(--line);
+  padding: 24px 0;
+  color: var(--faint);
+  font-size: 11px;
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
