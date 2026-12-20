@@ -67,6 +67,7 @@ describe('demo 身分切換', () => {
     expect(result.status).toBe(200)
     expect(result.body.data.enabled).toBe(true)
     expect(result.body.data.current).toBe('dev-student')
+    expect(result.body.data.source).toBe('fallback')
     expect(result.body.data.identities.map((identity: any) => identity.sub)).toEqual([
       'dev-admin',
       'dev-student',
@@ -89,6 +90,7 @@ describe('demo 身分切換', () => {
       headers: { Cookie: 'planner_demo_identity=dev-admin' },
     })
     expect(withCookie.body.data.current).toBe('dev-admin')
+    expect(withCookie.body.data.source).toBe('cookie')
 
     const cleared = await call(base, '/auth/demo', {
       method: 'DELETE',
