@@ -1,537 +1,846 @@
-import { useEffect, useMemo, useState } from 'react'
-import type { FormEvent } from 'react'
-import StudentShell from '../student/StudentShell'
+// 修課規劃頁（P8）：多份規劃、手動／主檔加入項目、規劃檢核、缺口與兩方案比較。
+// 規劃項目不寫入 records；一律複製名稱、學分、課號，並可選填 offering 快照。
+import { useEffect, useState } from 'react'
+import { useLocation } from 'wouter'
+import { toast } from 'sonner'
+import { CalendarDays, CheckCircle2, Plus, Save, Scale, Search, Trash2, XCircle } from 'lucide-react'
+import { GoogleLoginCard, SetupRequiredCard } from '@/components/Prerequisites'
+import { PageIntro } from '@/components/shared/PageIntro'
 import { ProgressApiError } from '../data/mockProgress'
-import type { ProgressData, Scenario } from '../data/mockProgress'
 import { loadProgress } from '../api/progress'
-import { loadPlan, loadPlanExport, savePlan } from '../api/plan'
-import type { PlanData, PlanExportItem, PlanInputItem } from '../api/plan'
-import { searchCourses, getCourse } from '../api/courses'
-import type { CourseSearchQuery, CourseSearchResult, CourseSummary, CourseOffering } from '../api/courses'
+import type { ProgressData } from '../api/progress'
+import { getRuleSelection } from '../api/ruleSelection'
+import {
+  comparePlans,
+  createPlan,
+  deletePlan,
+  getPlan,
+  listPlans,
+  updatePlan,
+  validatePlanItems,
+} from '../api/plan'
+import type { CompareResult, PlanDetail, PlanSummary } from '../api/plan'
+import { getCourse, searchCourses } from '../api/courses'
+import type { CourseSummary } from '../api/courses'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Separator } from '@/components/ui/separator'
+import type { PlanItemInput } from '../rules/types'
+import type { PlanValidationResult } from '../rules/planValidator'
 
-export interface PlanPageProps {
-  loadPlan?: (term?: string) => Promise<PlanData>
-  savePlan?: (term: string, items: readonly PlanInputItem[]) => Promise<PlanData>
-  searchCourses?: (query: CourseSearchQuery) => Promise<CourseSearchResult>
-  loadProgress?: (scenario: Scenario, planTerm?: string) => Promise<ProgressData>
-  getCourse?: (courseCode: string) => Promise<{ offerings: CourseOffering[] }>
+const DEFAULT_TERM = '115-1'
+const CONTRIBUTION_LABEL: Record<string, string> = {
+  counted: '計入',
+  overflow: '超額',
+  duplicate: '重複',
+  unclassified: '待分類',
+  excluded: '排除',
+  failed: '未通過',
 }
 
-/** 清單主鍵：課號＋班＋開課鍵（同課號多班可並存）。 */
-function itemKey(item: { courseCode: string; sectionId?: string; offeringId?: string }): string {
-  return `${item.courseCode}|${item.sectionId ?? ''}|${item.offeringId ?? ''}`
+interface DraftItem extends PlanItemInput {
+  clientId: string
 }
 
-interface PickedInfo {
-  courseName: string
-  credits: number
-  section: string
-  instructors: string[]
-  slots: Array<{ weekday: number; periodCode: string; room?: string | null }>
+function toDraft(items: readonly PlanItemInput[]): DraftItem[] {
+  return items.map((item, index) => ({ ...item, clientId: item.id ?? `item-${index}` }))
 }
 
-type PlanView =
-  | { status: 'loading' }
-  | { status: 'ready'; data: PlanData }
-  | { status: 'unauthenticated' }
-  | { status: 'error'; code: string; requestId: string | null; message: string }
-
-const DEFAULT_TERM = '115-2'
-const TERM_PATTERN = /^\d{3}-[1-4]$/
-
-function daysLabel(weekday: number): string {
-  return ['', '一', '二', '三', '四', '五', '六', '日'][weekday] ?? String(weekday)
+function toInput(item: DraftItem): PlanItemInput {
+  return {
+    term: item.term.trim(),
+    code: item.code?.trim() || null,
+    name: item.name.trim(),
+    credits: Number(item.credits),
+    categoryHint: item.categoryHint ?? null,
+    offeringId: item.offeringId ?? null,
+    sectionId: item.sectionId ?? null,
+    instructors: item.instructors ?? [],
+    meetingSlots: item.meetingSlots ?? [],
+    capturedAt: item.capturedAt ?? null,
+  }
 }
 
-/** 儲存前後哪些要求變了（L1 收斂試算用）。 */
-function changedRequirements(before: ProgressData | null, after: ProgressData | null) {
-  if (!before || !after) return []
-  return after.requirements
-    .map((requirement) => {
-      const previous = before.requirements.find((entry) => entry.id === requirement.id)
-      if (!previous) return null
-      const beforeCredits = previous.credits ?? 0
-      const afterCredits = requirement.credits ?? 0
-      if (beforeCredits === afterCredits && previous.state === requirement.state) return null
-      return {
-        id: requirement.id,
-        name: requirement.name,
-        beforeCredits,
-        afterCredits,
-        delta: afterCredits - beforeCredits,
-      }
-    })
-    .filter((entry): entry is NonNullable<typeof entry> => entry !== null)
-}
-
-function slotLabel(slot: { weekday: number; periodCode: string; room?: string | null }): string {
-  const room = slot.room ? `／${slot.room}` : ''
-  return `週${daysLabel(slot.weekday)} ${slot.periodCode}${room}`
-}
-
-export default function PlanPage({
-  loadPlan: loadPlanFn = loadPlan,
-  savePlan: savePlanFn = savePlan,
-  searchCourses: searchFn = searchCourses,
-  loadProgress: loadProgressFn = loadProgress,
-  getCourse: getCourseFn = getCourse,
-}: PlanPageProps) {
-  const [termInput, setTermInput] = useState(DEFAULT_TERM)
-  const [term, setTerm] = useState(DEFAULT_TERM)
-  const [query, setQuery] = useState('')
-  const [results, setResults] = useState<CourseSummary[]>([])
-  const [searchState, setSearchState] = useState<'idle' | 'loading' | 'error'>('idle')
-  const [searchError, setSearchError] = useState<string | null>(null)
-  const [planView, setPlanView] = useState<PlanView>({ status: 'loading' })
-  const [items, setItems] = useState<PlanInputItem[]>([])
-  const [pickedInfo, setPickedInfo] = useState<Record<string, PickedInfo>>({})
-  const [offerings, setOfferings] = useState<Record<string, CourseOffering[]>>({})
-  const [expanded, setExpanded] = useState<Record<string, boolean>>({})
-  const [offerLoading, setOfferLoading] = useState<string | null>(null)
-  const [base, setBase] = useState<ProgressData | null>(null)
-  const [whatIf, setWhatIf] = useState<ProgressData | null>(null)
+export default function PlanPage() {
+  const [, navigate] = useLocation()
+  const [gate, setGate] = useState<'loading' | 'ready' | 'no-rule' | 'no-records' | 'auth' | 'error'>('loading')
+  const [gateMessage, setGateMessage] = useState<string | null>(null)
+  const [plans, setPlans] = useState<PlanSummary[]>([])
+  const [activePlanId, setActivePlanId] = useState<string>('')
+  const [plan, setPlan] = useState<PlanDetail | null>(null)
+  const [planName, setPlanName] = useState('')
+  const [items, setItems] = useState<DraftItem[]>([])
+  const [dirty, setDirty] = useState(false)
+  const [evaluation, setEvaluation] = useState<ProgressData | null>(null)
   const [busy, setBusy] = useState(false)
-  const [message, setMessage] = useState<string | null>(null)
-  const [actionError, setActionError] = useState<string | null>(null)
-  const [copied, setCopied] = useState<'idle' | 'done' | 'manual'>('idle')
-  const [manualCode, setManualCode] = useState('')
-  const [reloadKey, setReloadKey] = useState(0)
+  const [validation, setValidation] = useState<PlanValidationResult | null>(null)
+
+  const [termInput, setTermInput] = useState(DEFAULT_TERM)
+  const [codeInput, setCodeInput] = useState('')
+  const [nameInput, setNameInput] = useState('')
+  const [creditsInput, setCreditsInput] = useState('3')
+
+  const [courseQuery, setCourseQuery] = useState('')
+  const [courseResults, setCourseResults] = useState<CourseSummary[]>([])
+  const [courseSearching, setCourseSearching] = useState(false)
+
+  const [compareLeft, setCompareLeft] = useState('')
+  const [compareRight, setCompareRight] = useState('')
+  const [compare, setCompare] = useState<CompareResult | null>(null)
+  const [compareBusy, setCompareBusy] = useState(false)
 
   useEffect(() => {
-    document.title = '修課規劃｜NTOUER Academic Planner'
+    document.title = '課表規劃｜UniDays'
   }, [])
 
+  // 前置條件：已選畢業規則＋至少一筆修課紀錄（沿用既有 gating）。
   useEffect(() => {
     let active = true
-    setPlanView({ status: 'loading' })
-    setMessage(null)
-    setActionError(null)
-    setWhatIf(null)
-    setCopied('idle')
-    Promise.all([loadPlanFn(term), loadProgressFn('inProgress')])
-      .then(([plan, progress]) => {
+    Promise.all([getRuleSelection(), loadProgress()])
+      .then(([selection, progress]) => {
         if (!active) return
-        setPlanView({ status: 'ready', data: plan })
-        setItems(plan.items.map((item) => ({ courseCode: item.courseCode, sectionId: item.sectionId, offeringId: item.offeringId ?? '' })))
-        setBase(progress)
+        if (!selection.selected) {
+          setGate('no-rule')
+          return
+        }
+        if (progress.recordCount === 0) {
+          setGate('no-records')
+          return
+        }
+        setGate('ready')
       })
       .catch((error: unknown) => {
         if (!active) return
-        if (error instanceof ProgressApiError && error.code === 'AUTH_REQUIRED') {
-          setPlanView({ status: 'unauthenticated' })
-          return
+        if (error instanceof ProgressApiError && error.code === 'AUTH_REQUIRED') setGate('auth')
+        else {
+          setGate('error')
+          setGateMessage(error instanceof Error ? error.message : '無法載入規劃頁。')
         }
-        setPlanView({
-          status: 'error',
-          code: error instanceof ProgressApiError ? error.code : 'INTERNAL',
-          requestId: error instanceof ProgressApiError ? error.requestId : null,
-          message: error instanceof ProgressApiError ? error.message : '無法載入修課計畫。',
-        })
       })
     return () => {
       active = false
     }
-  }, [term, reloadKey, loadPlanFn, loadProgressFn])
+  }, [])
 
-  const plan = planView.status === 'ready' ? planView.data : null
-  const savedByKey = useMemo(() => new Map((plan?.items ?? []).map((item) => [itemKey(item), item])), [plan])
-  const resultByCode = useMemo(() => new Map(results.map((course) => [course.courseCode, course])), [results])
-  const selectedKeys = useMemo(() => new Set(items.map(itemKey)), [items])
-  const changed = useMemo(() => changedRequirements(base, whatIf), [base, whatIf])
-  const totalCredits = items.reduce(
-    (sum, item) => sum + (savedByKey.get(itemKey(item))?.credits ?? pickedInfo[itemKey(item)]?.credits ?? 0),
-    0,
-  )
-  const unsaved = useMemo(() => {
-    if (!plan) return items.length > 0
-    const saved = new Set(plan.items.map(itemKey))
-    return items.some((item) => !saved.has(itemKey(item)))
-  }, [items, plan])
-
-  function switchTerm(event: FormEvent) {
-    event.preventDefault()
-    const next = termInput.trim()
-    if (!TERM_PATTERN.test(next)) {
-      setActionError('學期格式必須是 115-2。')
-      return
+  async function reloadPlans(preferredId?: string) {
+    const data = await listPlans()
+    setPlans(data.plans)
+    const nextId =
+      preferredId && data.plans.some((entry) => entry.id === preferredId)
+        ? preferredId
+        : activePlanId && data.plans.some((entry) => entry.id === activePlanId)
+          ? activePlanId
+          : (data.plans[0]?.id ?? '')
+    setActivePlanId(nextId)
+    if (nextId) await loadPlan(nextId)
+    else {
+      setPlan(null)
+      setItems([])
+      setEvaluation(null)
     }
-    setActionError(null)
-    setTerm(next)
-    // 班別是按學期抓的，切換學期就清空快取。
-    setOfferings({})
-    setExpanded({})
+    return data.plans
   }
 
-  async function runSearch(event: FormEvent) {
-    event.preventDefault()
-    setSearchState('loading')
-    setSearchError(null)
-    try {
-      const data = await searchFn({ q: query.trim(), term, limit: 20 })
-      setResults(data.items)
-      setSearchState('idle')
-    } catch (error) {
-      setSearchState('error')
-      setSearchError(error instanceof ProgressApiError ? error.message : '課程搜尋失敗。')
-    }
+  async function loadPlan(planId: string) {
+    const data = await getPlan(planId)
+    setPlan(data.plan)
+    setPlanName(data.plan.name)
+    setItems(toDraft(data.plan.items))
+    setDirty(false)
+    setValidation(null)
+    const progress = await loadProgress({ planId })
+    setEvaluation(progress)
   }
 
-  function addCourse(course: CourseSummary) {
-    addItem(
-      { courseCode: course.courseCode, sectionId: '', offeringId: '' },
-      { courseName: course.courseName, credits: course.credits, section: '', instructors: [], slots: [] },
-    )
-  }
-
-  /** 加入指定班別；同課號不同班可並存。 */
-  function addItem(input: PlanInputItem, info: PickedInfo) {
-    const key = itemKey(input)
-    if (selectedKeys.has(key)) {
-      setMessage(`${info.courseName}已在計畫中。`)
-      return
-    }
-    setItems((current) => [...current, input])
-    setPickedInfo((current) => ({ ...current, [key]: info }))
-    setMessage(`已加入 ${info.courseName}；按「儲存並試算」後才會重算缺額。`)
-  }
-
-  function removeItem(key: string) {
-    setItems((current) => current.filter((item) => itemKey(item) !== key))
-    setPickedInfo((current) => {
-      const next = { ...current }
-      delete next[key]
-      return next
+  useEffect(() => {
+    if (gate !== 'ready') return
+    void reloadPlans().catch((error: unknown) => {
+      toast.error(error instanceof Error ? error.message : '無法載入規劃清單。')
     })
-    setMessage('已從計畫移除；按「儲存並試算」後才會重算缺額。')
-  }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gate])
 
-  /** 展開班別：查該課全開課資料，只留本學期的班。 */
-  async function toggleOfferings(course: CourseSummary) {
-    const code = course.courseCode
-    if (expanded[code]) {
-      setExpanded((current) => ({ ...current, [code]: false }))
-      return
-    }
-    setExpanded((current) => ({ ...current, [code]: true }))
-    if (offerings[code] || offerLoading === code) return
-    setOfferLoading(code)
-    try {
-      const detail = await getCourseFn(code)
-      setOfferings((current) => ({ ...current, [code]: detail.offerings.filter((offering) => offering.term === term) }))
-    } catch {
-      setOfferings((current) => ({ ...current, [code]: [] }))
-    } finally {
-      setOfferLoading(null)
-    }
-  }
-
-  async function saveAndEvaluate() {
+  async function handleCreatePlan() {
     if (busy) return
     setBusy(true)
-    setActionError(null)
-    setMessage(null)
     try {
-      const saved = await savePlanFn(term, items)
-      setPlanView({ status: 'ready', data: saved })
-      setItems(saved.items.map((item) => ({ courseCode: item.courseCode, sectionId: item.sectionId, offeringId: item.offeringId ?? '' })))
-      const planned = await loadProgressFn('planned', term)
-      setWhatIf(planned)
-      setMessage(`已儲存 ${saved.items.length} 門課程，並用 ${term} 重算缺額。`)
+      const name = `規劃 ${plans.length + 1}`
+      const created = await createPlan({ name })
+      toast.success('已建立新規劃。')
+      await reloadPlans(created.plan.id)
     } catch (error) {
-      setActionError(error instanceof ProgressApiError ? error.message : '儲存或試算失敗，請稍後再試。')
+      toast.error(error instanceof Error ? error.message : '建立規劃失敗。')
     } finally {
       setBusy(false)
     }
   }
 
-  function buildExportText(exported: { term: string; items: PlanExportItem[] }): string {
-    return JSON.stringify(exported)
-  }
-
-  async function copy() {
+  async function handleDeletePlan() {
+    if (!activePlanId || busy) return
+    setBusy(true)
     try {
-      const exported = await loadPlanExport(term)
-      const code = buildExportText(exported)
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(code)
-        setCopied('done')
-      } else {
-        setManualCode(code)
-        setCopied('manual')
-      }
-    } catch {
-      setCopied('idle')
-      setActionError('選課碼產生失敗，請稍後再試。')
+      await deletePlan(activePlanId)
+      toast.success('已刪除規劃。')
+      setActivePlanId('')
+      setCompare(null)
+      await reloadPlans()
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : '刪除規劃失敗。')
+    } finally {
+      setBusy(false)
     }
   }
 
+  function addManualItem() {
+    const name = nameInput.trim()
+    const credits = Number(creditsInput)
+    const term = termInput.trim() || DEFAULT_TERM
+    if (!name) {
+      toast.error('請填課名。')
+      return
+    }
+    if (!Number.isFinite(credits) || credits < 0) {
+      toast.error('學分必須是大於等於 0 的數字。')
+      return
+    }
+    const next: DraftItem = {
+      clientId: `draft-${Date.now()}-${items.length}`,
+      term,
+      code: codeInput.trim() || null,
+      name,
+      credits,
+      categoryHint: null,
+    }
+    setItems((current) => [...current, next])
+    setDirty(true)
+    setNameInput('')
+    setCodeInput('')
+    setCreditsInput('3')
+  }
+
+  async function handleSearchCourses() {
+    const q = courseQuery.trim()
+    if (!q) return
+    setCourseSearching(true)
+    try {
+      const data = await searchCourses({ q, limit: 10 })
+      setCourseResults(data.items)
+      if (data.items.length === 0) toast.info('課程主檔沒有符合的課程；仍可手動新增規劃項目。')
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : '搜尋課程主檔失敗。')
+    } finally {
+      setCourseSearching(false)
+    }
+  }
+
+  async function addFromCatalog(course: CourseSummary) {
+    try {
+      const detail = await getCourse(course.courseCode)
+      const term = items.length > 0 ? items[items.length - 1]!.term : termInput || DEFAULT_TERM
+      const offering = detail.offerings.find((entry) => entry.term === term) ?? detail.offerings[0]
+      const next: DraftItem = {
+        clientId: `catalog-${Date.now()}-${items.length}`,
+        term: offering?.term ?? term,
+        code: course.courseCode,
+        name: course.courseName,
+        credits: course.credits,
+        categoryHint: course.requirementKind,
+        offeringId: offering?.offeringId ?? null,
+        sectionId: offering?.section ?? null,
+        instructors: offering?.instructors ?? [],
+        meetingSlots: offering?.meetingSlots ?? [],
+        capturedAt: offering ? new Date().toISOString() : null,
+      }
+      setItems((current) => [...current, next])
+      setDirty(true)
+      toast.success(`已加入 ${course.courseName}。`)
+    } catch {
+      // 沒有主檔詳細資料時，仍用搜尋結果加入基本欄位。
+      setItems((current) => [
+        ...current,
+        {
+          clientId: `catalog-${Date.now()}-${current.length}`,
+          term: termInput || DEFAULT_TERM,
+          code: course.courseCode,
+          name: course.courseName,
+          credits: course.credits,
+        },
+      ])
+      setDirty(true)
+    }
+  }
+
+  async function handleSave() {
+    if (!activePlanId || busy) return
+    setBusy(true)
+    try {
+      const saved = await updatePlan(activePlanId, {
+        name: planName.trim() || plan?.name || '我的規劃',
+        items: items.map(toInput),
+      })
+      setPlan(saved.plan)
+      setPlanName(saved.plan.name)
+      setItems(toDraft(saved.plan.items))
+      setDirty(false)
+      const list = await listPlans()
+      setPlans(list.plans)
+      const progress = await loadProgress({ planId: activePlanId })
+      setEvaluation(progress)
+      toast.success('已儲存規劃並重新試算。')
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : '儲存規劃失敗。')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function handleValidate() {
+    if (!activePlanId || busy) return
+    setBusy(true)
+    try {
+      const result = await validatePlanItems(activePlanId, items.map(toInput))
+      setValidation(result)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : '驗證規劃失敗。')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function handleCompare() {
+    const leftId = compareLeft || activePlanId
+    const rightId = compareRight || plans.find((entry) => entry.id !== leftId)?.id || ''
+    if (!leftId || !rightId) return
+    if (leftId === rightId) {
+      toast.error('請選擇兩份不同的規劃。')
+      return
+    }
+    setCompareBusy(true)
+    try {
+      setCompare(await comparePlans(leftId, rightId))
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : '比較規劃失敗。')
+    } finally {
+      setCompareBusy(false)
+    }
+  }
+
+  const plannedSegment = evaluation?.result?.byStatus
+  const tolerance = (value: number) => Math.round(value * 100) / 100
+
+  if (gate === 'loading') {
+    return (
+      <Card>
+        <CardContent className="py-10 text-center text-body text-muted-foreground" role="status" aria-busy="true">
+          載入中…
+        </CardContent>
+      </Card>
+    )
+  }
+  if (gate === 'auth') return <GoogleLoginCard description="登入後才能建立與評估修課規劃。" />
+  if (gate === 'no-rule') {
+    return (
+      <div className="space-y-4">
+        <PageIntro title="課表規劃" description="建立多份規劃方案，試算畢業缺口並比較。" />
+        <SetupRequiredCard
+          title="先選擇畢業規則"
+          description="規劃項目會用目前選用的畢業規則試算；請先到進度頁選擇規則。"
+        >
+          <Button onClick={() => navigate('/')}>前往畢業進度</Button>
+        </SetupRequiredCard>
+      </div>
+    )
+  }
+  if (gate === 'no-records') {
+    return (
+      <div className="space-y-4">
+        <PageIntro title="課表規劃" description="建立多份規劃方案，試算畢業缺口並比較。" />
+        <SetupRequiredCard
+          title="先匯入至少一筆修課紀錄"
+          description="規劃試算需要目前修課紀錄作為基準，才能看出還缺哪些學分。"
+        >
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={() => navigate('/records')}>前往修課紀錄</Button>
+            <Button variant="outline" onClick={() => navigate('/')}>回到畢業進度</Button>
+          </div>
+        </SetupRequiredCard>
+      </div>
+    )
+  }
+  if (gate === 'error') {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>無法載入規劃頁</CardTitle>
+          <CardDescription>{gateMessage}</CardDescription>
+        </CardHeader>
+      </Card>
+    )
+  }
+
   return (
-    <StudentShell active="plan">
-      <section className="stu-hero" aria-label="排課">
-        <div className="stu-hero-dots" aria-hidden="true" />
-        <span className="stu-hero-meta">{term} 學期・登記抽籤</span>
-        <h1 className="stu-hero-title">排課</h1>
-        <p className="stu-hero-copy">搜尋課程，加入清單，儲存後複製選課碼。選課時貼上即可逐筆填入。</p>
-        <form className="stu-term-row" onSubmit={switchTerm} aria-label="規劃學期">
-          <label htmlFor="plan-term">規劃學期</label>
-          <input id="plan-term" value={termInput} onChange={(event) => setTermInput(event.target.value)} maxLength={5} />
-          <button type="submit" className="stu-btn stu-btn-ghost">
-            切換
-          </button>
-        </form>
-      </section>
+    <div className="space-y-5">
+      <PageIntro
+        title="課表規劃"
+        description="建立多份規劃方案；已通過 > 修課中 > 規劃中依序採計，規劃項目不寫入正式修課紀錄。"
+        actions={
+          <Button size="sm" onClick={() => void handleCreatePlan()} disabled={busy}>
+            <Plus className="size-3.5" /> 新增規劃
+          </Button>
+        }
+      />
 
-      {planView.status === 'loading' ? (
-        <section className="stu-section" aria-label="載入中">
-          <p className="stu-empty">載入中…</p>
-        </section>
-      ) : null}
-
-      {planView.status === 'unauthenticated' ? (
-        <section className="stu-section" aria-label="請登入">
-          <h2 className="stu-section-title">請用 Google 登入</h2>
-          <p className="stu-empty">登入後才能儲存你的修課計畫。</p>
-          <div className="stu-btn-row">
-            <a className="stu-btn" href="/auth/google/start">
-              用 Google 登入
-            </a>
-          </div>
-        </section>
-      ) : null}
-
-      {planView.status === 'error' ? (
-        <section className="stu-section" aria-label="載入失敗">
-          <h2 className="stu-section-title">載入失敗</h2>
-          <p className="stu-empty">
-            {planView.message}（{planView.code}）
-          </p>
-          <div className="stu-btn-row">
-            <button type="button" className="stu-btn" onClick={() => setReloadKey((key) => key + 1)}>
-              重新載入
-            </button>
-          </div>
-        </section>
-      ) : null}
-
-      {planView.status === 'ready' ? (
+      {plans.length === 0 ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>還沒有規劃</CardTitle>
+            <CardDescription>新增第一份規劃後，可手動輸入課程或從課程主檔加入。</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button onClick={() => void handleCreatePlan()} disabled={busy}>
+              <Plus className="size-3.5" /> 建立第一份規劃
+            </Button>
+          </CardContent>
+        </Card>
+      ) : (
         <>
-          <section className="stu-section" aria-label="課程搜尋">
-            <h2 className="stu-section-title">下學期想修什麼</h2>
-            <form onSubmit={runSearch}>
-              <input
-                className="stu-search"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder="搜課名、老師、課號"
-                aria-label="搜尋課程"
-              />
-              <div className="stu-btn-row">
-                <button type="submit" className="stu-btn" disabled={searchState === 'loading'}>
-                  {searchState === 'loading' ? '搜尋中…' : '搜尋'}
-                </button>
-              </div>
-            </form>
-            {searchError ? <p className="stu-toast" style={{ color: 'var(--neg)' }}>{searchError}</p> : null}
-            <div className="stu-cards" style={{ marginTop: 12 }}>
-              {results.map((course) => {
-                const list = offerings[course.courseCode]
-                const isOpen = expanded[course.courseCode] === true
-                return (
-                  <div className="stu-card" key={course.courseCode}>
-                    <div className="stu-card-top">
-                      <span>{course.courseCode}</span>
-                      <span>{course.credits} 學分</span>
-                    </div>
-                    <div className="stu-card-name">{course.courseName}</div>
-                    <div className="stu-card-meta">
-                      {course.department ?? '系所未收錄'}
-                      {course.offeredTerms.length > 0 ? `・開課：${course.offeredTerms.slice(0, 3).join('、')}` : '・開課未收錄'}
-                    </div>
-                    <div className="stu-btn-row">
-                      <button className="stu-add" onClick={() => void toggleOfferings(course)}>
-                        {isOpen ? '收起班別' : '選班別'}
-                      </button>
-                      <button className="stu-add" onClick={() => addCourse(course)}>
-                        整課加入
-                      </button>
-                    </div>
-                    {isOpen ? (
-                      <div className="stu-list" style={{ marginTop: 8 }}>
-                        {offerLoading === course.courseCode ? (
-                          <div className="stu-empty">讀取班別中…</div>
-                        ) : list === undefined ? (
-                          <div className="stu-empty">讀取班別中…</div>
-                        ) : list.length === 0 ? (
-                          <div className="stu-empty">{term} 沒有班別資料，請用整課加入</div>
-                        ) : (
-                          list.map((offering) => {
-                            const key = itemKey({
-                              courseCode: course.courseCode,
-                              sectionId: offering.section,
-                              offeringId: offering.offeringId,
-                            })
-                            const added = selectedKeys.has(key)
-                            const teachers = offering.instructors.length > 0 ? offering.instructors.join('、') : '老師未收錄'
-                            const slots = offering.meetingSlots.map(slotLabel).join('、')
-                            return (
-                              <div className="stu-list-row" key={offering.offeringId}>
-                                <div className="stu-list-main">
-                                  <div className="stu-list-name">
-                                    {offering.section || '未分班'}・{teachers}
-                                  </div>
-                                  <div className="stu-list-meta">{slots || '時間未收錄'}</div>
-                                </div>
-                                <button
-                                  className="stu-add"
-                                  disabled={added}
-                                  onClick={() =>
-                                    addItem(
-                                      {
-                                        courseCode: course.courseCode,
-                                        sectionId: offering.section,
-                                        offeringId: offering.offeringId,
-                                      },
-                                      {
-                                        courseName: course.courseName,
-                                        credits: course.credits,
-                                        section: offering.section,
-                                        instructors: offering.instructors,
-                                        slots: offering.meetingSlots.map((slot) => ({
-                                          weekday: slot.weekday,
-                                          periodCode: slot.periodCode,
-                                          room: slot.room ?? null,
-                                        })),
-                                      },
-                                    )
-                                  }
-                                >
-                                  {added ? '已加入' : '加入'}
-                                </button>
-                              </div>
-                            )
-                          })
-                        )}
-                      </div>
-                    ) : null}
-                  </div>
-                )
-              })}
-            </div>
-            {searchState === 'idle' && results.length === 0 && query.trim().length > 0 ? (
-              <p className="stu-empty">沒有符合的課程；換個課名或課號。</p>
-            ) : null}
-          </section>
-
-          <section className="stu-section" aria-label="我的清單">
-            <h2 className="stu-section-title">
-              我的清單（{items.length} 項{totalCredits > 0 ? `，共 ${totalCredits} 學分` : ''}）
-              {unsaved ? '・有未儲存的變更' : ''}
-            </h2>
-            <div className="stu-list">
-              {items.length === 0 ? (
-                <div className="stu-empty">還沒加入任何課，從上面搜尋加入吧</div>
-              ) : (
-                items.map((item) => {
-                  const key = itemKey(item)
-                  const saved = savedByKey.get(key)
-                  const info = pickedInfo[key]
-                  const name =
-                    saved?.courseName ?? info?.courseName ?? resultByCode.get(item.courseCode)?.courseName ?? item.courseCode
-                  // 班別顯示：儲存後用伺服器回的該班，儲存前用挑選時的快照。
-                  const savedOffering =
-                    saved && item.offeringId ? saved.offerings.find((offering) => offering.offeringId === item.offeringId) : undefined
-                  const section = savedOffering?.section ?? info?.section ?? item.sectionId
-                  const teachers =
-                    savedOffering && savedOffering.instructors.length > 0
-                      ? savedOffering.instructors
-                      : info?.instructors ?? []
-                  const slots = savedOffering?.meetingSlots ?? info?.slots ?? []
-                  return (
-                    <div className="stu-list-row" key={key}>
-                      <div className="stu-list-main">
-                        <div className="stu-list-name">{name}</div>
-                        <div className="stu-list-meta">
-                          {item.courseCode}・{saved ? `${saved.credits} 學分` : `${info?.credits ?? ''} 學分・尚未儲存`}
-                          {saved?.alreadyPassed ? '・已修過' : ''}
-                        </div>
-                        {section || teachers.length > 0 || slots.length > 0 ? (
-                          <div className="stu-list-meta">
-                            {section || '未分班'} {teachers.length > 0 ? teachers.join('、') : '老師未收錄'}
-                            {slots.length > 0 ? ` ${slots.map(slotLabel).join('、')}` : ''}
-                          </div>
-                        ) : null}
-                        {saved?.risk.prerequisite === 'missing' ? (
-                          <div className="stu-list-meta" style={{ color: 'var(--neg)' }}>
-                            先修未符合{saved.prerequisites?.textZh ? `：${saved.prerequisites.textZh}` : ''}
-                          </div>
-                        ) : null}
-                      </div>
-                      <button className="stu-remove" onClick={() => removeItem(key)} aria-label={`移除${name}`}>
-                        移除
-                      </button>
-                    </div>
-                  )
-                })
-              )}
-            </div>
-            {items.length > 0 ? (
-              <div className="stu-btn-row">
-                <button className="stu-btn" disabled={busy} onClick={() => void saveAndEvaluate()}>
-                  {busy ? '儲存中…' : '儲存並試算'}
-                </button>
-                <button className="stu-btn stu-btn-ghost" onClick={() => void copy()}>
-                  複製選課碼
-                </button>
-              </div>
-            ) : null}
-            {message ? <div className="stu-toast">{message}</div> : null}
-            {actionError ? <div className="stu-toast" style={{ color: 'var(--neg)' }}>{actionError}</div> : null}
-            {copied === 'done' ? <div className="stu-toast">已複製，選課時貼上即可</div> : null}
-            {copied === 'manual' ? (
-              <textarea className="stu-codebox" readOnly rows={4} value={manualCode} aria-label="選課短碼（手動複製）" />
-            ) : null}
-          </section>
-
-          <section className="stu-section" aria-label="缺口收斂">
-            <h2 className="stu-section-title">缺口收斂</h2>
-            {whatIf && base ? (
-              <>
-                <div className="stu-big">
-                  {base.totalCredits}
-                  <small> → {whatIf.totalCredits}</small>
+          <Card>
+            <CardHeader className="gap-3">
+              <div className="flex flex-wrap items-end gap-3">
+                <div className="min-w-48 flex-1 space-y-1.5">
+                  <Label htmlFor="plan-select">目前規劃</Label>
+                  <Select
+                    value={activePlanId}
+                    onValueChange={(value) => {
+                      setActivePlanId(value)
+                      void loadPlan(value).catch((error: unknown) => {
+                        toast.error(error instanceof Error ? error.message : '載入規劃失敗。')
+                      })
+                    }}
+                  >
+                    <SelectTrigger id="plan-select">
+                      <SelectValue placeholder="選擇規劃" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {plans.map((entry) => (
+                        <SelectItem key={entry.id} value={entry.id}>
+                          {entry.name}（{entry.itemCount} 門・{entry.totalCredits} 學分）
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
-                <div className="stu-big-label">目前 → 加上這份計畫全部通過</div>
-                {changed.length === 0 ? (
-                  <p className="stu-empty">這份計畫目前沒有改變已知缺口；可能是課程已採計、分類待確認，或不在規則包內。</p>
-                ) : (
-                  <div className="stu-rows" style={{ marginTop: 16 }}>
-                    {changed.map((entry, index) => (
-                      <div className="stu-row" key={entry.id}>
-                        <span className="stu-row-rank">{String(index + 1).padStart(2, '0')}</span>
-                        <div className="stu-row-name">{entry.name}</div>
-                        <span className="stu-row-value">
-                          {entry.beforeCredits} → {entry.afterCredits}
+                <div className="min-w-52 flex-1 space-y-1.5">
+                  <Label htmlFor="plan-name">規劃名稱</Label>
+                  <Input
+                    id="plan-name"
+                    value={planName}
+                    onChange={(event) => {
+                      setPlanName(event.target.value)
+                      setDirty(true)
+                    }}
+                  />
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button onClick={() => void handleSave()} disabled={busy || !activePlanId}>
+                    <Save className="size-4" /> {busy ? '處理中…' : dirty ? '儲存規劃' : '重新試算'}
+                  </Button>
+                  <Button variant="outline" onClick={() => void handleValidate()} disabled={busy || !activePlanId}>
+                    驗證規劃
+                  </Button>
+                  <Button variant="outline" onClick={() => void handleDeletePlan()} disabled={busy || !activePlanId}>
+                    <Trash2 className="size-4" /> 刪除
+                  </Button>
+                </div>
+              </div>
+              <CardDescription>
+                使用規則：{plan?.ruleName ?? '目前選用規則'}・項目 {items.length} 門・
+                {tolerance(items.reduce((sum, item) => sum + (Number(item.credits) || 0), 0))} 學分
+                {dirty ? '・有未儲存變更' : ''}
+              </CardDescription>
+            </CardHeader>
+          </Card>
+
+          {validation ? (
+            <Card>
+              <CardHeader>
+                <CardTitle>規劃驗證器</CardTitle>
+                <CardDescription>
+                  {validation.available
+                    ? '依課程主檔檢查每學期學分、開課學期、先修與衝堂。'
+                    : validation.note ?? '沒有課程主檔，只進行基本檢查。'}
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-2">
+                {validation.available && validation.checks.length === 0 ? (
+                  <p className="flex items-center gap-2 text-body text-success">
+                    <CheckCircle2 className="size-4" /> 沒有發現先修、衝堂或開課學期問題。
+                  </p>
+                ) : null}
+                {validation.checks.map((check) => (
+                  <p key={check.id} className="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/10 p-2 text-body">
+                    <XCircle className="mt-0.5 size-4 shrink-0 text-warning-foreground" />
+                    {check.message}
+                  </p>
+                ))}
+                {validation.available && validation.checks.length === 0 && items.some((item) => (item.meetingSlots?.length ?? 0) > 0) ? (
+                  <p className="text-caption text-muted-foreground">已檢查項目中的 meetingSlots 時段。</p>
+                ) : null}
+              </CardContent>
+            </Card>
+          ) : null}
+
+          <div className="grid gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
+            <div className="space-y-4">
+              <Card>
+                <CardHeader>
+                  <CardTitle>規劃項目</CardTitle>
+                  <CardDescription>項目可自由編輯；儲存後以同一份規則引擎重新試算。</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  {items.length === 0 ? (
+                    <p className="py-6 text-center text-body text-muted-foreground">尚未加入任何課程。</p>
+                  ) : (
+                    items.map((item, index) => (
+                      <div key={item.clientId} className="grid gap-2 rounded-lg border p-3">
+                        <div className="grid gap-2 sm:grid-cols-[90px_110px_minmax(0,1fr)_84px_auto] sm:items-end">
+                          <div className="space-y-1">
+                            <Label htmlFor={`item-term-${index}`}>學期</Label>
+                            <Input
+                              id={`item-term-${index}`}
+                              value={item.term}
+                              onChange={(event) => {
+                                const value = event.target.value
+                                setItems((current) => current.map((entry, i) => (i === index ? { ...entry, term: value } : entry)))
+                                setDirty(true)
+                              }}
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <Label htmlFor={`item-code-${index}`}>課號</Label>
+                            <Input
+                              id={`item-code-${index}`}
+                              value={item.code ?? ''}
+                              onChange={(event) => {
+                                const value = event.target.value
+                                setItems((current) => current.map((entry, i) => (i === index ? { ...entry, code: value || null } : entry)))
+                                setDirty(true)
+                              }}
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <Label htmlFor={`item-name-${index}`}>課名</Label>
+                            <Input
+                              id={`item-name-${index}`}
+                              value={item.name}
+                              onChange={(event) => {
+                                const value = event.target.value
+                                setItems((current) => current.map((entry, i) => (i === index ? { ...entry, name: value } : entry)))
+                                setDirty(true)
+                              }}
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <Label htmlFor={`item-credits-${index}`}>學分</Label>
+                            <Input
+                              id={`item-credits-${index}`}
+                              type="number"
+                              min={0}
+                              step={0.5}
+                              value={item.credits}
+                              onChange={(event) => {
+                                const value = Number(event.target.value)
+                                setItems((current) => current.map((entry, i) => (i === index ? { ...entry, credits: value } : entry)))
+                                setDirty(true)
+                              }}
+                            />
+                          </div>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            aria-label={`移除 ${item.name}`}
+                            onClick={() => {
+                              setItems((current) => current.filter((_, i) => i !== index))
+                              setDirty(true)
+                            }}
+                          >
+                            <Trash2 className="size-4" />
+                          </Button>
+                        </div>
+                        {item.meetingSlots && item.meetingSlots.length > 0 ? (
+                          <p className="flex flex-wrap items-center gap-2 text-caption text-muted-foreground">
+                            <CalendarDays className="size-3.5" />
+                            {item.meetingSlots
+                              .map((slot) => `週${slot.weekday ?? '?'} ${slot.periodCode ?? ''}${slot.room ? `／${slot.room}` : ''}`)
+                              .join('、')}
+                            {item.instructors && item.instructors.length > 0 ? `・${item.instructors.join('、')}` : ''}
+                          </p>
+                        ) : null}
+                      </div>
+                    ))
+                  )}
+
+                  <Separator />
+                  <div className="space-y-2">
+                    <p className="text-body font-medium">手動新增項目</p>
+                    <div className="grid gap-2 sm:grid-cols-[90px_110px_minmax(0,1fr)_84px_auto] sm:items-end">
+                      <div className="space-y-1">
+                        <Label htmlFor="new-term">學期</Label>
+                        <Input id="new-term" value={termInput} onChange={(event) => setTermInput(event.target.value)} />
+                      </div>
+                      <div className="space-y-1">
+                        <Label htmlFor="new-code">課號（選填）</Label>
+                        <Input id="new-code" value={codeInput} onChange={(event) => setCodeInput(event.target.value)} />
+                      </div>
+                      <div className="space-y-1">
+                        <Label htmlFor="new-name">課名</Label>
+                        <Input id="new-name" value={nameInput} onChange={(event) => setNameInput(event.target.value)} />
+                      </div>
+                      <div className="space-y-1">
+                        <Label htmlFor="new-credits">學分</Label>
+                        <Input
+                          id="new-credits"
+                          type="number"
+                          min={0}
+                          step={0.5}
+                          value={creditsInput}
+                          onChange={(event) => setCreditsInput(event.target.value)}
+                        />
+                      </div>
+                      <Button variant="outline" onClick={addManualItem}>
+                        <Plus className="size-4" /> 加入
+                      </Button>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle>從課程主檔加入（選填）</CardTitle>
+                  <CardDescription>課程主檔只協助選課與規劃驗證；沒有主檔時仍可手動建立規劃。</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  <div className="flex gap-2">
+                    <Input
+                      value={courseQuery}
+                      onChange={(event) => setCourseQuery(event.target.value)}
+                      placeholder="輸入課名或課號搜尋"
+                      aria-label="搜尋課程主檔"
+                    />
+                    <Button variant="outline" onClick={() => void handleSearchCourses()} disabled={courseSearching || !courseQuery.trim()}>
+                      <Search className="size-4" /> {courseSearching ? '搜尋中…' : '搜尋'}
+                    </Button>
+                  </div>
+                  {courseResults.length > 0 ? (
+                    <div className="divide-y rounded-lg border">
+                      {courseResults.map((course) => (
+                        <div key={course.courseCode} className="flex flex-wrap items-center justify-between gap-2 p-2.5">
+                          <div>
+                            <p className="text-body font-medium">{course.courseName}</p>
+                            <p className="text-caption text-muted-foreground">
+                              {course.courseCode}・{course.credits} 學分
+                              {course.department ? `・${course.department}` : ''}
+                            </p>
+                          </div>
+                          <Button size="sm" variant="outline" onClick={() => void addFromCatalog(course)}>
+                            加入規劃
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
+                </CardContent>
+              </Card>
+            </div>
+
+            <div className="space-y-4">
+              <Card>
+                <CardHeader>
+                  <CardTitle>規劃試算結果</CardTitle>
+                  <CardDescription>
+                    {evaluation?.result
+                      ? `規則：${evaluation.result.ruleName}・及格 ${evaluation.result.passingScore} 分`
+                      : dirty
+                        ? '儲存後會重新試算目前規劃。'
+                        : '載入規劃中…'}
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  {evaluation?.result && plannedSegment ? (
+                    <>
+                      <div className="grid grid-cols-3 gap-2">
+                        <div className="rounded-lg border p-2.5">
+                          <p className="text-caption text-muted-foreground">總計入</p>
+                          <p className="numeric text-h4 font-semibold">
+                            {evaluation.result.total.countedCredits} / {evaluation.result.total.targetCredits}
+                          </p>
+                        </div>
+                        <div className="rounded-lg border p-2.5">
+                          <p className="text-caption text-muted-foreground">規劃中</p>
+                          <p className="numeric text-h4 font-semibold text-warning-foreground">
+                            {plannedSegment.planned}
+                          </p>
+                        </div>
+                        <div className="rounded-lg border p-2.5">
+                          <p className="text-caption text-muted-foreground">尚缺</p>
+                          <p className="numeric text-h4 font-semibold">{evaluation.result.total.gap}</p>
+                        </div>
+                      </div>
+                      {evaluation.result.diff ? (
+                        <p className="text-caption text-muted-foreground">
+                          加入此規劃前總缺口 {evaluation.result.diff.totalGapBefore} → 規劃後{' '}
+                          {evaluation.result.diff.totalGapAfter}（
+                          {evaluation.result.diff.totalDelta <= 0
+                            ? `減少 ${Math.abs(evaluation.result.diff.totalDelta)}`
+                            : `增加 ${evaluation.result.diff.totalDelta}`}
+                          ）
+                        </p>
+                      ) : null}
+                      <div className="space-y-2">
+                        {evaluation.result.categories.map((category) => (
+                          <div key={category.id} className="space-y-1">
+                            <div className="flex items-center justify-between text-caption">
+                              <span className="font-medium">{category.name}</span>
+                              <span className={category.state === 'met' ? 'text-success' : 'text-warning-foreground'}>
+                                {category.countedCredits} / {category.targetCredits}
+                                {category.state === 'met' ? ' 已達標' : ` 差 ${category.gap}`}
+                                {category.plannedCredits > 0 ? `（規劃 ${category.plannedCredits}）` : ''}
+                              </span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                      {evaluation.result.missing.length > 0 ? (
+                        <div className="space-y-1 rounded-lg border border-warning/40 bg-warning/10 p-2.5">
+                          <p className="text-caption font-semibold text-warning-foreground">缺口清單</p>
+                          {evaluation.result.missing.map((missing) => (
+                            <p key={`${missing.kind}:${missing.id}`} className="text-caption">{missing.label}</p>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="text-body text-success">這份規劃已補齊所有缺口。</p>
+                      )}
+                    </>
+                  ) : (
+                    <p className="py-6 text-center text-body text-muted-foreground">儲存規劃後會顯示試算結果。</p>
+                  )}
+                </CardContent>
+              </Card>
+
+              {evaluation?.result && evaluation.result.itemContribution.length > 0 ? (
+                <Card>
+                  <CardHeader>
+                    <CardTitle>規劃項目採計明細</CardTitle>
+                    <CardDescription>重複項目與超出上限的項目會標示原因，不重複計入。</CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-2">
+                    {evaluation.result.itemContribution.map((contribution, index) => (
+                      <div key={`${contribution.itemId ?? contribution.key}-${index}`} className="rounded-lg border p-2.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <p className="text-body font-medium">{contribution.name}</p>
+                          <Badge
+                            variant={contribution.countedCredits > 0 ? 'secondary' : 'outline'}
+                            className={contribution.countedCredits > 0 ? 'bg-success/15 text-success' : 'text-warning-foreground'}
+                          >
+                            {CONTRIBUTION_LABEL[contribution.reason] ?? contribution.reason}・計入 {contribution.countedCredits}
+                          </Badge>
+                        </div>
+                        <p className="mt-0.5 text-caption text-muted-foreground">
+                          {contribution.credits} 學分・{contribution.detail}
+                        </p>
+                      </div>
+                    ))}
+                  </CardContent>
+                </Card>
+              ) : null}
+            </div>
+          </div>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Scale className="size-5" /> 並排比較兩份規劃
+              </CardTitle>
+              <CardDescription>比較兩份規劃的尚缺學分與各分類缺口，選擇較接近畢業的方案。</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <div className="flex flex-wrap items-end gap-3">
+                <div className="min-w-44 flex-1 space-y-1.5">
+                  <Label htmlFor="compare-left">方案 A</Label>
+                  <Select value={compareLeft || activePlanId} onValueChange={setCompareLeft}>
+                    <SelectTrigger id="compare-left"><SelectValue placeholder="選擇方案" /></SelectTrigger>
+                    <SelectContent>
+                      {plans.map((entry) => (
+                        <SelectItem key={entry.id} value={entry.id}>{entry.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="min-w-44 flex-1 space-y-1.5">
+                  <Label htmlFor="compare-right">方案 B</Label>
+                  <Select
+                    value={compareRight || plans.find((entry) => entry.id !== activePlanId)?.id || ''}
+                    onValueChange={setCompareRight}
+                  >
+                    <SelectTrigger id="compare-right"><SelectValue placeholder="選擇方案" /></SelectTrigger>
+                    <SelectContent>
+                      {plans.map((entry) => (
+                        <SelectItem key={entry.id} value={entry.id}>{entry.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <Button
+                  onClick={() => void handleCompare()}
+                  disabled={compareBusy || plans.length < 2 || !(compareLeft || activePlanId) || !(compareRight || plans.find((entry) => entry.id !== activePlanId)?.id)}
+                >
+                  {compareBusy ? '比較中…' : '比較'}
+                </Button>
+              </div>
+              {plans.length < 2 ? (
+                <p className="text-caption text-muted-foreground">至少建立兩份規劃才能並排比較。</p>
+              ) : null}
+              {compare ? (
+                <div className="space-y-3">
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="rounded-lg border p-3">
+                      <p className="text-caption text-muted-foreground">方案 A：{compare.left.plan.name}</p>
+                      <p className="numeric mt-1 text-h4 font-semibold">尚缺 {compare.compare.totalGapLeft} 學分</p>
+                      <p className="text-caption text-muted-foreground">
+                        已得 {compare.left.result.byStatus.earned}・規劃中 {compare.left.result.byStatus.planned}
+                      </p>
+                    </div>
+                    <div className="rounded-lg border p-3">
+                      <p className="text-caption text-muted-foreground">方案 B：{compare.right.plan.name}</p>
+                      <p className="numeric mt-1 text-h4 font-semibold">尚缺 {compare.compare.totalGapRight} 學分</p>
+                      <p className="text-caption text-muted-foreground">
+                        已得 {compare.right.result.byStatus.earned}・規劃中 {compare.right.result.byStatus.planned}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="divide-y rounded-lg border">
+                    {compare.compare.categories.map((category) => (
+                      <div key={category.id} className="grid grid-cols-[minmax(0,1fr)_repeat(3,72px)] items-center gap-2 px-3 py-2 text-caption">
+                        <span className="text-body">{category.name}</span>
+                        <span className="numeric text-right">A 缺 {category.gapLeft}</span>
+                        <span className="numeric text-right">B 缺 {category.gapRight}</span>
+                        <span className={`numeric text-right ${category.delta < 0 ? 'text-success' : category.delta > 0 ? 'text-destructive' : 'text-muted-foreground'}`}>
+                          {category.delta < 0 ? `B 少缺 ${Math.abs(category.delta)}` : category.delta > 0 ? `B 多缺 ${category.delta}` : '相同'}
                         </span>
                       </div>
                     ))}
                   </div>
-                )}
-                {plan?.conflicts.length ? (
-                  <p className="stu-empty" style={{ color: 'var(--neg)' }}>
-                    已知可能衝堂：
-                    {plan.conflicts
-                      .map((conflict) => `${conflict.aCourseCode} ↔ ${conflict.bCourseCode}（週${daysLabel(conflict.weekday)}第${conflict.periodCode}節）`)
-                      .join('；')}
-                  </p>
-                ) : null}
-              </>
-            ) : (
-              <p className="stu-empty">按「儲存並試算」後，這裡會顯示總學分與缺口變化。</p>
-            )}
-            {plan?.updatedAt ? <p className="stu-empty">最後儲存：{plan.updatedAt}</p> : null}
-          </section>
+                </div>
+              ) : null}
+            </CardContent>
+          </Card>
         </>
-      ) : null}
-    </StudentShell>
+      )}
+    </div>
   )
 }
