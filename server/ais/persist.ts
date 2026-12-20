@@ -21,14 +21,15 @@ export interface PersistResult {
 function toRow(record: SyncRecord): Record<string, unknown> {
   return {
     record_key: record.recordKey,
-    course_code: record.courseCode,
-    course_name: record.courseName,
+    code: record.code,
+    name: record.name,
     credits: record.credits,
-    category: record.category,
     status: record.status,
     term: record.term,
-    tags: record.tags,
-    owner: record.owner,
+    score: record.score,
+    grade: record.grade,
+    type: record.type,
+    outcome: record.outcome,
     raw: record.raw ?? null,
   }
 }
@@ -40,26 +41,27 @@ export async function persistSync({ query, userId, records, departmentName, sync
   let insertedOrUpdated = 0
   if (rows.length > 0) {
     const result = await query(
-      `insert into student_records
-         (user_id, record_key, course_code, course_name, credits, category, status, term, tags, owner, raw, synced_at)
-       select $1::uuid, x.record_key, x.course_code, x.course_name, x.credits, x.category, x.status, x.term,
-              coalesce(x.tags, '{}'::text[]), coalesce(x.owner, 'own'), x.raw, $3::timestamptz
+      `insert into records
+         (user_id, record_key, code, name, credits, status, term, score, grade, type, outcome, raw, source, synced_at)
+       select $1::uuid, x.record_key, x.code, x.name, x.credits, x.status, x.term, x.score, x.grade,
+              x.type, x.outcome, x.raw, 'ais', $3::timestamptz
          from jsonb_to_recordset($2::jsonb) as x(
-           record_key text, course_code text, course_name text, credits numeric,
-           category text, status text, term text, tags text[], owner text, raw jsonb)
+           record_key text, code text, name text, credits numeric, status text, term text,
+           score numeric, grade text, type text, outcome text, raw jsonb)
        on conflict (user_id, record_key) do update set
-         course_code   = excluded.course_code,
-         course_name   = excluded.course_name,
-         credits       = excluded.credits,
-         category      = excluded.category,
-         status        = excluded.status,
-         term          = excluded.term,
-         tags          = excluded.tags,
-         owner         = excluded.owner,
-         previous_raw  = student_records.raw,
-         previous_synced_at = student_records.synced_at,
-         raw           = excluded.raw,
-         synced_at     = excluded.synced_at
+         code       = excluded.code,
+         name       = excluded.name,
+         credits    = excluded.credits,
+         status     = excluded.status,
+         term       = excluded.term,
+         score      = excluded.score,
+         grade      = excluded.grade,
+         type       = excluded.type,
+         outcome    = excluded.outcome,
+         raw        = excluded.raw,
+         source     = 'ais',
+         synced_at  = excluded.synced_at,
+         updated_at = now()
        returning record_key`,
       [userId, JSON.stringify(rows), syncedAt],
     )
@@ -67,9 +69,9 @@ export async function persistSync({ query, userId, records, departmentName, sync
   }
 
   // AIS 已經沒有的紀錄要移除，否則會留下幽靈學分。只清 `ais:` 開頭，
-  // 個人修正（student_overrides）與非 AIS 來源的紀錄不動。
+  // 個人手動與匯入紀錄不動。
   const stale = await query(
-    `delete from student_records
+    `delete from records
       where user_id = $1::uuid
         and record_key like 'ais:%'
         and not (record_key = any($2::text[]))
@@ -78,11 +80,10 @@ export async function persistSync({ query, userId, records, departmentName, sync
   )
   let removed = stale.rows.length
 
-  // 示範帳號（dev-*）的假資料只到第一次真實同步為止。留著會和 AIS 的同名課程
-  // 各算一次（課號不同，引擎無法去重），所以同步成功後直接移除種子紀錄。
+  // 示範帳號（dev-*）的假資料只到第一次真實同步為止。
   if (rows.length > 0) {
     const fixtures = await query(
-      `delete from student_records
+      `delete from records
         where user_id = $1::uuid and record_key like 'dev-%'
         returning record_key`,
       [userId],

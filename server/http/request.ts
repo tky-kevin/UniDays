@@ -30,12 +30,36 @@ export async function readJsonBody(req: IncomingMessage, limit = DEFAULT_LIMIT):
   }
 }
 
-/** 變更類請求必須同源；沒有 Origin（curl、伺服器端呼叫）時放行，cookie 仍受 SameSite 保護。 */
+function normalizedHost(host: string, protocol: 'http:' | 'https:'): string | null {
+  // Host 只能有 hostname[:port]；拒絕空白、path、userinfo 等會讓 URL 解析寬容通過的值。
+  if (host === '' || /[\s/?#@\\]/.test(host)) return null
+  try {
+    const url = new URL(`${protocol}//${host}`)
+    if (url.username !== '' || url.password !== '' || url.pathname !== '/' || url.search !== '' || url.hash !== '') {
+      return null
+    }
+    return url.host
+  } catch {
+    return null
+  }
+}
+
+/**
+ * 變更類請求必須同源；沒有 Origin（curl、伺服器端呼叫）時放行，cookie 仍受 SameSite 保護。
+ * 以 URL 正規化後比對 host（含 port）：大小寫與預設 port（http:80／https:443）不敏感，
+ * 但 scheme、主機或 port 任一不同即視為不同源。反向前提是 proxy 保留原始 Host
+ * （Vite dev proxy 必須 changeOrigin: false）。
+ */
 export function isSameOrigin(req: IncomingMessage): boolean {
   const origin = req.headers.origin
   if (!origin) return true
+  const host = req.headers.host
+  if (!host) return false
   try {
-    return new URL(origin).host === req.headers.host
+    const originUrl = new URL(origin)
+    if (originUrl.protocol !== 'http:' && originUrl.protocol !== 'https:') return false
+    const expectedHost = normalizedHost(host, originUrl.protocol)
+    return expectedHost !== null && originUrl.host === expectedHost
   } catch {
     return false
   }

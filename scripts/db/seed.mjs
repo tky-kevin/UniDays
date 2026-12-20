@@ -1,21 +1,41 @@
-// 套用 db/seed/*.sql，並把 docs/design/examples/*.json 建成 @1 的 draft 版本。
-// 用法：node scripts/db/seed.mjs  （需要 DATABASE_URL，會讀 .env.local）
-import { readFileSync, readdirSync } from "node:fs";
+// 套用 db/seed/*.sql，並把 db/seed/rules/*.json 建成官方 published 規則。
+// 用法：node --import tsx scripts/db/seed.mjs  （需要 DATABASE_URL，會讀 .env.local）
 import { createHash } from "node:crypto";
+import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import pg from "pg";
 import { loadDatabaseEnv } from "./load-env.mjs";
 import { seedDevStudent } from "./seed-dev-student.mjs";
+import { validateRule } from "../../src/rules/schema.ts";
 
 const root = process.cwd();
 const connectionString = loadDatabaseEnv(root);
-
 const client = new pg.Client({ connectionString });
 
-const SAMPLES = [
-  { file: "113-cse.json", bundleId: "cse-113-day" },
-  { file: "115-mmd.json", bundleId: "mmd-115-day" },
+const RULE_FILES = [
+  { id: "cse-113-day", file: "113-cse.json" },
+  { id: "mmd-115-day", file: "115-mmd.json" },
 ];
+
+function contentHash(raw) {
+  return "sha256:" + createHash("sha256").update(raw).digest("hex");
+}
+
+function canonical(value) {
+  if (Array.isArray(value)) return value.map(canonical);
+  if (value && typeof value === "object") {
+    return Object.fromEntries(
+      Object.keys(value)
+        .sort()
+        .map((key) => [key, canonical(value[key])]),
+    );
+  }
+  return value;
+}
+
+function samePayload(left, right) {
+  return JSON.stringify(canonical(left)) === JSON.stringify(canonical(right));
+}
 
 async function main() {
   await client.connect();
@@ -25,79 +45,38 @@ async function main() {
     console.log("seed ok:", sql);
   }
 
-  for (const sample of SAMPLES) {
-    const raw = readFileSync(path.join(root, "docs/design/examples", sample.file), "utf8");
-    const bundle = JSON.parse(raw);
-    const versionId = `${sample.bundleId}@1`;
-    const contentHash = "sha256:" + createHash("sha256").update(raw).digest("hex");
-
-    const existing = await client.query("select 1 from rule_versions where version_id = $1", [versionId]);
+  for (const sample of RULE_FILES) {
+    const raw = readFileSync(path.join(root, "db/seed/rules", sample.file), "utf8");
+    const parsed = JSON.parse(raw);
+    const validation = validateRule(parsed);
+    if (!validation.ok) {
+      throw new Error(`${sample.file} 規則格式不合法：${validation.problems.map((p) => `${p.field} ${p.reason}`).join("；")}`);
+    }
+    const rule = validation.rule;
+    const hash = contentHash(JSON.stringify(rule));
+    const existing = await client.query(
+      `select payload, base_rule_content_hash from rules where id = $1`,
+      [sample.id],
+    );
     if (existing.rowCount > 0) {
-      console.log("skip (already seeded):", versionId);
+      const same = samePayload(existing.rows[0].payload, rule);
+      if (!same) {
+        throw new Error(`${sample.id} 已存在但內容與 db/seed/rules/${sample.file} 不同；請跑 npm run db:reset 重建開發資料庫`);
+      }
+      console.log("skip (already seeded):", sample.id);
       continue;
     }
-
-    await client.query("begin");
-    try {
-      await client.query(
-        `insert into rule_versions
-           (version_id, bundle_id, version_no, status, payload, schema_version, content_hash, notes)
-         values ($1, $2, 1, 'draft', $3, $4, $5, $6)`,
-        [
-          versionId,
-          sample.bundleId,
-          bundle,
-          bundle.schemaVersion ?? "1.0",
-          contentHash,
-          "由 docs/design/examples 匯入，樣本本身標示為 draft，未經審核",
-        ],
-      );
-
-      for (const source of bundle.sources ?? []) {
-        await client.query(
-          `insert into rule_sources (version_id, source_id, title, url, locator, sha256, retrieved_at, status)
-           values ($1, $2, $3, $4, $5, $6, $7, $8)
-           on conflict (version_id, source_id) do nothing`,
-          [
-            versionId,
-            source.sourceId ?? source.id,
-            source.title ?? "",
-            source.url ?? null,
-            source.locator ?? "",
-            source.sha256 ?? null,
-            source.retrievedAt ?? null,
-            source.status ?? "active",
-          ],
-        );
-      }
-
-      for (const clause of bundle.clauses ?? []) {
-        await client.query(
-          `insert into rule_clauses (version_id, clause_id, source_id, locator, text, reading, status)
-           values ($1, $2, $3, $4, $5, $6, $7)
-           on conflict (version_id, clause_id) do nothing`,
-          [
-            versionId,
-            clause.clauseId ?? clause.id,
-            clause.sourceId,
-            clause.locator ?? "",
-            clause.text ?? "",
-            clause.reading ?? null,
-            clause.status ?? "verified",
-          ],
-        );
-      }
-
-      await client.query("commit");
-      console.log("seeded version:", versionId, "| sources:", (bundle.sources ?? []).length, "| clauses:", (bundle.clauses ?? []).length);
-    } catch (error) {
-      await client.query("rollback");
-      throw error;
-    }
+    await client.query(
+      `insert into rules
+         (id, owner_id, name, school, total_credits, passing_score, payload, status, visibility,
+          base_rule_content_hash, published_at)
+       values ($1, null, $2, $3, $4, $5, $6::jsonb, 'published', 'public', $7, now())`,
+      [sample.id, rule.name, rule.school ?? null, rule.totalCredits, rule.passingScore, JSON.stringify(rule), hash],
+    );
+    console.log("seeded official rule:", sample.id);
   }
 
   await seedDevStudent(client, root);
-
   await client.end();
 }
 

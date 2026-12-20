@@ -13,7 +13,7 @@ const SEVEN_DAYS = 7 * 24 * 60 * 60
 interface DemoRow {
   google_sub: string
   email: string
-  role: 'student' | 'sysadmin'
+  role: 'student' | 'admin' | 'sysadmin'
 }
 
 function notFound(requestId: string): Reply {
@@ -81,8 +81,9 @@ export function createDemoRoutes({ query, nodeEnv }: DemoRouteOptions): Route[] 
         const rows = await load()
         const cookies = parseCookies(ctx.req.headers.cookie)
         const cookieSub = cookies[DEMO_COOKIE]?.trim() ?? ''
+        const cookieIdentity = rows.some((row) => row.google_sub === cookieSub)
         const fallback = process.env.DEV_USER_SUB?.trim() || 'dev-student'
-        const current = rows.some((row) => row.google_sub === cookieSub)
+        const current = cookieIdentity
           ? cookieSub
           : rows.some((row) => row.google_sub === fallback)
             ? fallback
@@ -93,6 +94,9 @@ export function createDemoRoutes({ query, nodeEnv }: DemoRouteOptions): Route[] 
             {
               enabled: true,
               current,
+              // cookie＝使用者明確選過 Demo 身分（resolveIdentity 會優先採用）；
+              // fallback＝只是預設替身，若同時有 Google session，實際生效的是 session。
+              source: cookieIdentity ? 'cookie' : 'fallback',
               identities: rows.map((row) => ({
                 sub: row.google_sub,
                 email: row.email,

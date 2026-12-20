@@ -3,7 +3,7 @@ import { ScriptedTransport } from './scripted-transport.js'
 import type { FixtureStep } from './scripted-transport.js'
 import type { GradePolicy } from '../types.js'
 
-export const fixturePolicy: GradePolicy = { version: 'fixture-grading-v0.1', source: '人工開發測試及格規則；不是正式學校規定', numericPassingScore: 60 }
+export const fixturePolicy: GradePolicy = { version: 'fixture-grading-v0.1', source: '人工開發測試及格規則；不是正式學校規定' }
 export const fixedClock = { now: () => new Date('2026-10-14T00:00:00.000Z') }
 export const loginSteps: readonly FixtureStep[] = [
   { operation: 'create_auth_challenge', fixture: 'login-current.html' },
