@@ -1,74 +1,137 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import RecordsPage from './RecordsPage'
-import type { StudentRecord } from '../api/records'
+import type { RecordsResponse, StudentRecord } from '../api/records'
 
-function record(overrides: Partial<StudentRecord> & { recordKey: string; courseCode: string }): StudentRecord {
-  return {
-    courseName: null,
-    credits: 3,
-    category: 'REQ',
-    status: 'passed',
-    term: '115-1',
-    tags: [],
-    owner: 'self',
-    source: 'ais',
-    sourceCourseCode: null,
-    syncedAt: '2026-12-05T18:32:00+08:00',
-    overridden: [],
-    original: { courseName: null, credits: 3, category: 'REQ', status: 'passed' },
-    ...overrides,
-  }
+const loadRecords = vi.fn()
+const createRecord = vi.fn()
+const patchRecord = vi.fn()
+const deleteRecord = vi.fn()
+
+vi.mock('../api/records', () => ({
+  loadRecords: (...args: unknown[]) => loadRecords(...args),
+  createRecord: (...args: unknown[]) => createRecord(...args),
+  patchRecord: (...args: unknown[]) => patchRecord(...args),
+  deleteRecord: (...args: unknown[]) => deleteRecord(...args),
+}))
+vi.mock('wouter', () => ({ useLocation: () => ['/', () => undefined] }))
+vi.mock('../components/SyncDialog', () => ({ SyncDialog: () => null }))
+vi.mock('../components/ImportDialog', () => ({ ImportDialog: () => null }))
+vi.mock('../components/ClassifyDialog', () => ({ ClassifyDialog: () => null }))
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+
+const record: StudentRecord = {
+  key: 'r1',
+  code: 'CS101',
+  name: '程式設計',
+  credits: 3,
+  status: 'passed',
+  storedStatus: 'passed',
+  term: '114-1',
+  score: 90,
+  grade: 'A',
+  type: '必修',
+  outcome: 'numeric',
+  source: 'manual',
+  syncedAt: null,
 }
 
-const RECORDS: StudentRecord[] = [
-  record({ recordKey: 'ais:1', courseCode: 'B5703N01', courseName: '程式設計', term: '115-1' }),
-  record({ recordKey: 'ais:2', courseCode: 'B5703M97', courseName: '微積分（上）', term: '115-1' }),
-  record({ recordKey: 'ais:3', courseCode: 'B00002GE', courseName: '英文（一）', term: '114-2', category: 'unknown', status: 'unknown' }),
-  record({ recordKey: 'manual:1', courseCode: 'X001', courseName: '抵免課', source: 'manual', term: null }),
-]
+const response: RecordsResponse = {
+  records: [record],
+  passingScore: 60,
+  passingScoreSource: 'rule',
+  selectedRuleId: 'rule-1',
+  selectedRuleName: '測試規則',
+  dataSyncedAt: null,
+}
 
-describe('成績頁（S9 真實資料）', () => {
-  function setup() {
-    const load = vi.fn(async () => ({ records: RECORDS, dataSyncedAt: '2026-12-05T18:32:00+08:00' }))
-    render(<RecordsPage load={load} />)
-    return load
-  }
+beforeEach(() => {
+  loadRecords.mockResolvedValue(response)
+  createRecord.mockResolvedValue({ record })
+  patchRecord.mockResolvedValue({ record })
+  deleteRecord.mockResolvedValue({ deleted: true, key: 'r1' })
+})
 
-  it('按學期分組顯示，搜尋可過濾', async () => {
+afterEach(() => {
+  cleanup()
+  vi.clearAllMocks()
+})
+
+describe('RecordsPage', () => {
+  it('顯示紀錄列表、及格線來源與可搜尋篩選', async () => {
     const user = userEvent.setup()
-    setup()
-    expect(await screen.findByRole('heading', { name: '成績同步' })).toBeTruthy()
-    expect(screen.getByText('115-1 學期')).toBeTruthy()
-    expect(screen.getByText('程式設計')).toBeTruthy()
-    // 搜尋過濾
-    await user.type(screen.getByLabelText('搜尋修課紀錄'), '微積分')
-    expect(screen.getByText('微積分（上）')).toBeTruthy()
-    expect(screen.queryByText('程式設計')).toBeNull()
+    render(<RecordsPage />)
+    expect(await screen.findByText('程式設計')).toBeInTheDocument()
+    expect(screen.getByText(/依規則「測試規則」/)).toBeInTheDocument()
+    expect(screen.getByText(/共 1 筆；顯示 1 筆/)).toBeInTheDocument()
+
+    await user.type(screen.getByLabelText('搜尋修課紀錄'), '不存在的課程')
+    expect(await screen.findByText('沒有符合篩選條件的紀錄。')).toBeInTheDocument()
+    await user.clear(screen.getByLabelText('搜尋修課紀錄'))
+    expect(await screen.findByText('程式設計')).toBeInTheDocument()
   })
 
-  it('待確認頁籤只顯示未分類', async () => {
+  it('新增紀錄會檢查必填欄位並呼叫 createRecord', async () => {
     const user = userEvent.setup()
-    setup()
+    render(<RecordsPage />)
     await screen.findByText('程式設計')
-    await user.click(screen.getByRole('button', { name: '待確認' }))
-    expect(screen.getByText('英文（一）')).toBeTruthy()
-    expect(screen.queryByText('程式設計')).toBeNull()
+    await user.click(screen.getByRole('button', { name: '新增紀錄' }))
+    await user.click(screen.getByRole('button', { name: '儲存' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('課名必填。')
+
+    await user.type(screen.getByLabelText('課名'), '資料結構')
+    await user.click(screen.getByRole('button', { name: '儲存' }))
+    await waitFor(() =>
+      expect(createRecord).toHaveBeenCalledWith(
+        expect.objectContaining({ name: '資料結構', credits: 3, status: 'passed', outcome: null }),
+      ),
+    )
   })
 
-  it('修正模式才出現編輯按鈕', async () => {
+  it('編輯與刪除紀錄會呼叫對應 API', async () => {
     const user = userEvent.setup()
-    setup()
+    render(<RecordsPage />)
     await screen.findByText('程式設計')
-    expect(screen.queryByRole('button', { name: '編輯' })).toBeNull()
-    await user.click(screen.getByRole('button', { name: '修正資料' }))
-    const rows = screen.getAllByRole('button', { name: '編輯' })
-    expect(rows.length).toBeGreaterThan(0)
-    // 個人新增的分頁
-    await user.click(screen.getByRole('button', { name: '個人新增' }))
-    expect(screen.getByText('抵免課')).toBeTruthy()
-    expect(within(screen.getByText('抵免課').closest('.stu-list-row') as HTMLElement).getByRole('button', { name: '刪除' })).toBeTruthy()
+
+    await user.click(screen.getByRole('button', { name: '編輯 程式設計' }))
+    const nameInput = await screen.findByLabelText('課名')
+    await user.clear(nameInput)
+    await user.type(nameInput, '程式設計（重修）')
+    await user.click(screen.getByRole('button', { name: '儲存' }))
+    await waitFor(() =>
+      expect(patchRecord).toHaveBeenCalledWith(
+        'r1',
+        expect.objectContaining({ name: '程式設計（重修）', credits: 3, score: 90 }),
+      ),
+    )
+
+    await screen.findByText('程式設計')
+    await user.click(screen.getByRole('button', { name: '刪除 程式設計' }))
+    await waitFor(() => expect(deleteRecord).toHaveBeenCalledWith('r1'))
+  })
+
+  it('分數或學期格式錯誤時不送出', async () => {
+    const user = userEvent.setup()
+    render(<RecordsPage />)
+    await screen.findByText('程式設計')
+    await user.click(screen.getByRole('button', { name: '編輯 程式設計' }))
+    const score = await screen.findByLabelText(/分數/)
+    await user.clear(score)
+    await user.type(score, '101')
+    const form = screen.getByRole('button', { name: '儲存' }).closest('form')
+    expect(form).not.toBeNull()
+    fireEvent.submit(form!)
+    expect(screen.getByRole('alert')).toHaveTextContent('分數必須是 0–100 的數字。')
+
+    await user.clear(score)
+    await user.type(score, '88')
+    const term = screen.getByLabelText('學期')
+    await user.clear(term)
+    await user.type(term, '1155')
+    await user.click(screen.getByRole('button', { name: '儲存' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('學期格式必須是 115-1')
+    expect(patchRecord).not.toHaveBeenCalled()
   })
 })
