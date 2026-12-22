@@ -66,9 +66,9 @@ npx --yes @redocly/cli@latest lint docs/design/openapi.yaml  # valid
 
 ## 部署與線上驗證（2026-12-22）
 
-- **Web Service**：Render `ntouer-academic-planner`（`srv-dcl8lp6k1f9s73fk6q80`），新加坡區，Docker runtime，free plan；網址 <https://ntouer-academic-planner.onrender.com>。
+- **Web Service**：Render `unidays`（`srv-dcl8ra40916s73d89fmg`），新加坡區，Docker runtime，free plan；網址 <https://unidays-4ves.onrender.com>。
 - **PostgreSQL 16**：Render `unidays-db`（`dpg-dcl8k92vcj2c7391gbl0-a`），新加坡區，free plan（到期日 2027-01-21，覆蓋 1/18 展示需求）。已用 `pg_dump`／`psql` 將本機 DB 完整資料（schema_migrations、rules、users、records、assignments、checklist_states、plans、courses、course_offerings、course_prerequisites 等）匯入線上。
 - **線上資料確認**：rules 4（2 官方＋2 個人副本）、users 4（含 dev-admin／dev-student／dev-sysadmin）、records 189、assignments 1（tky 的社會企業→domainSociety）、courses 1953、course_offerings 2293、course_prerequisites 1840、course_catalog_sync_state 2（皆 ok）。
-- **線上 smoke test**：`GET /healthz` 200 `{data:{db:"ok"}}`；`GET /` 200 SPA；`GET /auth/demo` 200 enabled=true、預設 current=dev-student、identities=dev-admin/dev-student/dev-sysadmin；`GET /api/me/progress?scenario=inProgress` 200（dev-student 預設：63 筆紀錄、113 資工規則、總計入 138、overall=incomplete）；`GET /api/courses?term=115-2&q=程式設計` 200；`GET /api/courses/B01012YN` 200（offeringCount=1）；`GET /auth/google/start` 302 且 redirect_uri=https://ntouer-academic-planner.onrender.com/auth/callback。
-- **Keepalive**：GitHub repo variable `RENDER_URL=https://ntouer-academic-planner.onrender.com` 已設定，手動觸發 `keepalive.yml` 成功（`completed/success`）。
+- **線上 smoke test**：`GET /healthz` 200 `{data:{db:"ok"}}`；`GET /` 200 SPA；`GET /auth/demo` 200 enabled=true、預設 current=dev-student、identities=dev-admin/dev-student/dev-sysadmin；`GET /api/me/progress?scenario=inProgress` 200（dev-student 預設：63 筆紀錄、113 資工規則、總計入 138、overall=incomplete）；`GET /api/courses?term=115-2&q=程式設計` 200；`GET /api/courses/B01012YN` 200（offeringCount=1）；`GET /auth/google/start` 302 且 redirect_uri=https://unidays-4ves.onrender.com/auth/callback。
+- **Keepalive**：GitHub repo variable `RENDER_URL=https://unidays-4ves.onrender.com` 已設定，手動觸發 `keepalive.yml` 成功（`completed/success`）。
 - **環境變數**（Render，不進 repo）：DATABASE_URL、SESSION_SECRET、GOOGLE_CLIENT_ID/SECRET/REDIRECT_URI、NODE_ENV=development（展示用）、DEV_USER_SUB=dev-student、AIS_SYNC_CAPTCHA_TTL_SECONDS=300、AIS_SYNC_TIMEOUT_MS=120000。

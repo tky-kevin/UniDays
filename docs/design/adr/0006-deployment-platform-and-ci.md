@@ -12,7 +12,7 @@ Extends: system-design.md §3（容器到元件）、§12.2（風險）
 
 兩件事必須分開講，因為它們的成熟度不同：
 
-1. **CI 已經存在且跑過了。** [`.github/workflows/ci.yml`](../../../.github/workflows/ci.yml) 在 2026/11/16 首次於 `main` 綠燈（run [43753967327](https://github.com/tky-kevin/ntouer-academic-planner/actions/runs/43753967327)：`web` 11 秒、`docs` 6 秒）。
+1. **CI 已經存在且跑過了。** [`.github/workflows/ci.yml`](../../../.github/workflows/ci.yml) 在 2026/11/16 首次於 `main` 綠燈（run [43753967327](https://github.com/tky-kevin/UniDays/actions/runs/43753967327)：`web` 11 秒、`docs` 6 秒）。
 2. **部署平台還沒有任何決定。** SRS 只寫「Linux 主機、HTTPS」，沒有說誰的主機、怎麼進版、環境有幾個。
 
 同時，CI 的**邊界**必須寫下來，否則後面每個人都會想「順便把資料庫塞進 CI」。這條邊界是：**CI 不得使用 secrets、不得連外部服務**。它直接影響了 [ADR-0004](0004-migration-tooling.md)（遷移不進 CI）與 [ADR-0005](0005-test-framework-and-e2e.md)（E2E 不進 CI）。
@@ -83,7 +83,7 @@ Extends: system-design.md §3（容器到元件）、§12.2（風險）
 
 - CI：`main` 上 run 43753967327 兩個 job 皆 success；`web` 的日誌可見 `Test Files 5 passed`，`docs` 可見 `27 通過、0 失敗` 與 `check-doc-links: 0 個壞連結`。
 - 邊界：`grep -n "secrets\." .github/workflows/ci.yml` 應無結果；`grep -n "continue-on-error"` 亦應無結果。
-- 保護：`gh api repos/tky-kevin/ntouer-academic-planner/branches/main/protection` 應出現 `required_status_checks` 含 `web`、`docs`。
+- 保護：`gh api repos/tky-kevin/UniDays/branches/main/protection` 應出現 `required_status_checks` 含 `web`、`docs`。
 
 ## 確認結果（2026/11/16）
 
