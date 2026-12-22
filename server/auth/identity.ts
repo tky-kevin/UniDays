@@ -12,7 +12,7 @@ export const DEMO_COOKIE = 'planner_demo_identity'
 export interface Identity {
   userId: string
   email: string
-  role: 'student' | 'sysadmin'
+  role: 'student' | 'admin' | 'sysadmin'
   googleSub: string
   /** `session`＝真的登入；`dev`＝本機替身，畫面上必須標示。 */
   source: 'session' | 'dev'
@@ -26,7 +26,7 @@ export interface IdentityOptions {
 interface UserRow {
   user_id: string
   email: string
-  role: 'student' | 'sysadmin'
+  role: 'student' | 'admin' | 'sysadmin'
   google_sub: string
 }
 

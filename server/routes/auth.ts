@@ -1,8 +1,8 @@
 // Google OIDC 的三個路由：start／callback／session（GET＋DELETE）。
 // 規格：docs/design/api-spec.md §6.1、§7.1、§7.2；流程：system-design.md §14。
-import type { IncomingMessage } from 'node:http'
 import type { QueryFn, Reply, Route, RouteContext } from '../app.js'
 import { fail, isoNow, makeMeta, ok } from '../http/envelope.js'
+import { isSameOrigin } from '../http/request.js'
 import { clearCookie, parseCookies, serializeCookie } from '../http/cookies.js'
 import {
   assertStateMatches,
@@ -15,7 +15,6 @@ import {
 } from '../auth/oidc.js'
 import type { IdTokenClaims } from '../auth/oidc.js'
 import { createSession, readSession, revokeSession } from '../auth/session.js'
-import { loadDeptScopes } from '../authz/can.js'
 
 export interface AuthConfig {
   clientId: string
@@ -60,17 +59,8 @@ function cookieOptions(config: AuthConfig, maxAgeSeconds: number, path = '/') {
   }
 }
 
-// 變更類請求的 Origin 檢查（api-spec §2）。瀏覽器一定會帶 Origin；curl 沒有時放行，
-// 但 Authorization 不靠這個，cookie 仍是 HttpOnly＋SameSite=Lax。
-function sameOrigin(req: IncomingMessage): boolean {
-  const origin = req.headers.origin
-  if (!origin) return true
-  try {
-    return new URL(origin).host === req.headers.host
-  } catch {
-    return false
-  }
-}
+// 變更類請求的 Origin 檢查（api-spec §2）：共用 server/http/request.ts 的 isSameOrigin。
+// 瀏覽器一定會帶 Origin；curl 沒有時放行，但授權不靠這個，cookie 仍是 HttpOnly＋SameSite=Lax。
 
 export function createAuthRoutes({ query, config, fetchImpl = fetch }: AuthRouteOptions): Route[] {
   return [
@@ -181,15 +171,12 @@ export function createAuthRoutes({ query, config, fetchImpl = fetch }: AuthRoute
         if (!token) return unauthorized(requestId)
         const session = await readSession(query, token)
         if (!session) return unauthorized(requestId)
-        const deptScopes = session.role === 'sysadmin' ? [] : await loadDeptScopes(query, session.userId)
-
         return {
           status: 200,
           body: ok(
             {
               user: { userId: session.userId, email: session.email, displayName: null },
               role: session.role,
-              deptScopes,
               expiresAt: isoNow(session.expiresAt),
             },
             makeMeta(requestId),
@@ -202,7 +189,7 @@ export function createAuthRoutes({ query, config, fetchImpl = fetch }: AuthRoute
       method: 'DELETE',
       path: '/auth/session',
       handler: async ({ req, requestId }) => {
-        if (!sameOrigin(req)) {
+        if (!isSameOrigin(req)) {
           return {
             status: 403,
             body: fail(

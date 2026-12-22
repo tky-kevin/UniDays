@@ -52,13 +52,6 @@ export interface PrerequisiteRow {
   source: string | null
 }
 
-export interface AliasRow {
-  ais_course_code: string
-  canonical_course_code: string
-  course_name: string | null
-  reason: string | null
-}
-
 export interface CatalogRouteOptions {
   query: QueryFn
 }
@@ -244,14 +237,21 @@ export function createCatalogRoutes({ query }: CatalogRouteOptions): Route[] {
 
         const courseRows = (
           await query(
-            `select course_code, course_name_zh, course_name_en, credits, hours,
-                    department, department_id, requirement_kind,
-                    primary_area, secondary_area, curriculum_attribute,
-                    description, objective_zh, objective_en,
-                    prerequisites_text_zh, prerequisites_text_en,
-                    core_competencies, sustainable_goals, feature_domains,
-                    source_pkno, last_seen_term
-               from courses where course_code = $1`,
+            `select c.course_code, c.course_name_zh, c.course_name_en, c.credits, c.hours,
+                    c.department, c.department_id, c.requirement_kind,
+                    c.primary_area, c.secondary_area, c.curriculum_attribute,
+                    c.description, c.objective_zh, c.objective_en,
+                    c.prerequisites_text_zh, c.prerequisites_text_en,
+                    c.core_competencies, c.sustainable_goals, c.feature_domains,
+                    c.source_pkno, c.last_seen_term,
+                    (select count(*)::int from course_offerings o
+                      where o.course_code = c.course_code) as offering_count,
+                    (select max(o.term) from course_offerings o
+                      where o.course_code = c.course_code) as latest_term,
+                    (select coalesce(jsonb_agg(distinct o.term order by o.term desc), '[]'::jsonb)
+                       from course_offerings o
+                      where o.course_code = c.course_code) as offered_terms
+               from courses c where c.course_code = $1`,
             [courseCode],
           )
         ).rows as Array<CourseRow & Record<string, unknown>>
@@ -280,16 +280,6 @@ export function createCatalogRoutes({ query }: CatalogRouteOptions): Route[] {
         ).rows as PrerequisiteRow[]
         const prerequisite = prerequisiteRows[0]
 
-        const aliases = (
-          await query(
-            `select ais_course_code, canonical_course_code, course_name, reason
-               from course_aliases
-              where ais_course_code = $1 or canonical_course_code = $1
-              order by ais_course_code`,
-            [courseCode],
-          )
-        ).rows as AliasRow[]
-
         return {
           status: 200,
           body: ok(
@@ -317,12 +307,7 @@ export function createCatalogRoutes({ query }: CatalogRouteOptions): Route[] {
                     source: prerequisite.source,
                   }
                 : null,
-              aliases: aliases.map((alias) => ({
-                aisCourseCode: alias.ais_course_code,
-                canonicalCourseCode: alias.canonical_course_code,
-                courseName: alias.course_name,
-                reason: alias.reason,
-              })),
+              aliases: [],
             },
             makeMeta(requestId),
           ),

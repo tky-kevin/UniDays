@@ -1,6 +1,5 @@
-// 開發用學生：`GET /api/me/progress` 與學生端畫面需要一份「真的有修課紀錄」的學生。
-// 資料與 spike 的 cseComplete() 同一組（135 學分、仍有未解衝突 X01），
-// 讓 demo 與整合測試看到的是真實的引擎輸出，不是另一套假資料。
+// 開發用學生：提供一份有修課紀錄的 demo 學生（dev-student）。
+// 紀錄寫入新 records 表；分類由規則引擎依規則決定，不再 seed 舊 category/tags。
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -11,14 +10,6 @@ const DEV_USER = {
   entryYear: 113,
   program: "day",
 };
-
-const STATUS_OVERRIDES = [
-  ["R15", "met"],
-  ["R16", "met"],
-  ["R17", "met"],
-  ["R18", "met"],
-  ["R19", "met"],
-];
 
 export async function seedDevStudent(client, root = process.cwd()) {
   const records = JSON.parse(
@@ -37,33 +28,29 @@ export async function seedDevStudent(client, root = process.cwd()) {
 
   for (const record of records) {
     await client.query(
-      `insert into student_records
-         (user_id, record_key, course_code, course_name, credits, category, status, tags, owner, term, raw, synced_at)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, now())
+      `insert into records
+         (user_id, record_key, code, name, credits, status, term, score, grade, type, outcome, raw, source, synced_at)
+       values ($1, $2, $3, $4, $5, $6, $7, null, null, null, null, $8, 'seed', now())
        on conflict (user_id, record_key) do update
-         set course_code = excluded.course_code, course_name = excluded.course_name,
-             credits = excluded.credits, category = excluded.category, status = excluded.status,
-             tags = excluded.tags, owner = excluded.owner, term = excluded.term,
-             raw = excluded.raw, synced_at = now()`,
+         set code = excluded.code, name = excluded.name, credits = excluded.credits,
+             status = excluded.status, term = excluded.term, raw = excluded.raw,
+             source = 'seed', synced_at = now(), updated_at = now()`,
       [
         userId,
         record.recordKey,
-        record.courseCode,
-        record.courseName,
+        record.courseCode ?? null,
+        record.courseName ?? record.courseCode,
         record.credits,
-        record.category,
-        record.status,
-        record.tags,
-        record.owner,
-        record.term,
+        record.status ?? "unknown",
+        record.term ?? null,
         JSON.stringify({ source: "dev-seed" }),
       ],
     );
   }
 
-  // 移除不在 fixtures 裡的舊紀錄，重跑 seed 才會收斂到同一組資料。
+  // 移除不在 fixtures 裡的舊種子紀錄，重跑 seed 才會收斂到同一組資料（保留 AIS／手動紀錄）。
   await client.query(
-    `delete from student_records where user_id = $1 and not (record_key = any($2::text[]))`,
+    `delete from records where user_id = $1 and record_key like 'dev-%' and not (record_key = any($2::text[]))`,
     [userId, records.map((record) => record.recordKey)],
   );
 
@@ -75,13 +62,14 @@ export async function seedDevStudent(client, root = process.cwd()) {
     [userId],
   );
 
-  for (const [requirementId, state] of STATUS_OVERRIDES) {
+  // 預設選用官方 cse 規則；第一次使用時 API 會自動建立個人副本。
+  const rule = await client.query(`select id from rules where id = 'cse-113-day'`);
+  if (rule.rowCount > 0) {
     await client.query(
-      `insert into student_condition_overrides (user_id, bundle_id, requirement_id, state)
-       values ($1, 'cse-113-day', $2, $3)
-       on conflict (user_id, bundle_id, requirement_id) do update
-         set state = excluded.state, updated_at = now()`,
-      [userId, requirementId, state],
+      `insert into user_rule_selections (user_id, rule_id, updated_at)
+       values ($1, 'cse-113-day', now())
+       on conflict (user_id) do update set rule_id = excluded.rule_id, updated_at = now()`,
+      [userId],
     );
   }
 

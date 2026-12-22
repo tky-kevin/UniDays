@@ -1,198 +1,272 @@
-# 測試計畫
+# UniDays（NTOUER Academic Planner）測試文件（TD／STD）
 
-Extends: system-design.md §6（邊緣案例與測試設計）
+- **系統名稱**：UniDays — 通用畢業檢核與修課規劃平台
+- **專案名稱**：NTOUER Academic Planner（Iteration 3 最終交付）
+- **文件版本**：2.0（Iteration 3 最終版）
+- **撰寫日期**：2026/12/22
+- **發展者**：tky-kevin、Fritzcoding、MickXie、OscarAFK-code、Yili-code
 
-NTOUER Academic Planner｜Iteration 2｜2026/11/17
+## 版次變更記錄
 
-本文件是**測試落點的唯一真相**：每一條驗收案例（`TC-01`～`TC-34`）由哪一層、用什麼工具、目前有沒有實際證據。案例的內容與預期結果仍以 [SRS](../requirements/srs.md) §10 為準，本文件不重複定義。
+| 版次 | 變更項目 | 變更日期 |
+| --- | --- | --- |
+| 0.1 | 初版測試文件（I1） | 2026/11/26 |
+| 0.2 | 新增 Iteration 2 測試案例與 DB／遷移測試 | 2026/12/20 |
+| 2.0 | 對齊最終統一引擎架構：更新測試範圍、環境、44 檔 228 測試＋DB 15 測試＋遷移測試結果、NFR 效能基準、缺陷紀錄與需求追溯矩陣；專案管理改為 GitHub Projects | 2026/12/22 |
 
-工具選型的前置決策見 [ADR-0005](adr/0005-test-framework-and-e2e.md)；CI 的邊界見 [ADR-0006](adr/0006-deployment-platform-and-ci.md)。
+## 目錄
+
+1. [測試目的與接受準則](#t1)
+2. [測試環境](#t2)
+3. [測試案例](#t3)
+4. [測試工作指派與時程](#t4)
+5. [測試結果與分析](#t5)
+6. [追溯表](#t6)
 
 ---
 
-## 1. 測試層級
+## <span id="t1">1. 測試目的與接受準則 (Objectives and Acceptance Criteria)</span>
 
-| 層 | 名稱 | 工具 | 跑什麼 | 進 CI |
-| --- | --- | --- | --- | --- |
-| L0 | 純函式 | Vitest | 規則引擎、結構驗證器、normalize／parser | ✅ `web` |
-| L1 | 元件 | Vitest ＋ Testing Library ＋ jsdom | 畫面互動、提示文字、空資料、去重呈現 | ✅ `web` |
-| L2 | 整合 | Vitest ＋ 真實 PostgreSQL（`docker compose up db`） | API 端點、權限、交易、遷移 | ❌ 本機 |
-| L3 | E2E | Playwright（Chrome／Edge） | 登入 → 同步 → 進度 → 管理端發布全流程 | ❌ 本機 |
-| M | 人工／資料檢核 | 腳本 ＋ 人眼 | 規則覆蓋清單、來源追溯、版面 | 部分 ✅ `docs` |
+### 1.1 系統範圍
 
-**分工原則**（來自 ADR-0005）：
+本測試驗證 Iteration 3 最終版（本 repo 之統一規則引擎與 Web 應用），包含：
 
-- 引擎只在 L0 測，不在 L1／L3 重複測同一件事。
-- 權限與交易只在 L2 測：用真的資料庫驗外鍵、唯一約束與「A 不能讀 B」。
-- L3 只驗「流程走不走得完、畫面有沒有說實話」，不驗算術。
-- 沒有任何一層可以用截圖代替證據（SRS §10.2 末段明訂）。
+- 規則引擎 `evaluate()`、schema 驗證、中文敘述、測試案例 runner、規劃驗證器（`src/rules/`）
+- 通用匯入 `ntouer.import/v1`、CSV／欄位對應、AI 提示詞與 `ntouer.classify/v1` 驗證（`src/import/`）
+- GPA 與計分規定（`src/grades/`）
+- 前端頁面與互動：進度、成績、規劃、修課紀錄、規則編輯、管理端、帳戶／偏好（`src/pages/`, `src/components/`）
+- 後端 REST API、認證／session／同源檢查、資料庫存取與遷移（`server/`, `db/`）
+- AIS adapter（fixtures 與 scripted transport；不要求真實外部帳號進 CI）
+- 文件連結、OpenAPI 規格、規則覆蓋對照（`docs/`, `data/rules/`）
 
-## 2. CI 執行方式
+不在自動化範圍：真實 Google OAuth 帳號登入、真實 AIS 驗證碼登入、100 並發壓力測試、跨瀏覽器 E2E 錄影；列於 §5.4 已知限制。
 
-| Job | 指令 | 涵蓋 |
-| --- | --- | --- |
-| `web` | `npm ci` → `npm run build` → `npm test` | L0、L1（目前 42 檔 383 測試） |
-| `docs` | `node docs/design/spike/run-cases.mjs` | spike 27 項（歷史證據；已移植到 `ruleEngine.test.ts`） |
-| `docs` | `node scripts/verify-rule-coverage.mjs` | 46 條覆蓋清單 → `clauseId` 對照（#18） |
-| `docs` | `node scripts/check-doc-links.mjs` | 文件相對連結 |
-| `docs` | `npx @redocly/cli lint docs/design/openapi.yaml` | OpenAPI 可解析 |
+### 1.2 測試接受準則
 
-實際觀測（2026/11/16，共 6 次 run）：`web` job **16–21 秒**、`docs` job **7–11 秒**，兩者都含 checkout 與 `setup-node`；`npm test` 本身約 3–6 秒。這個速度是刻意維持的：CI 一旦變慢，紅燈就沒人看。
+1. 所有自動化測試（單元／元件／DB 整合／遷移）全數通過，0 失敗。
+2. TypeScript 前後端型別檢查、Vite production build、client boundary 檢查通過。
+3. 文件相對連結檢查 0 壞連結；OpenAPI `redocly lint` 無 error；113 資工 coverage 對照 46/46（6 筆 null 附理由）。
+4. 核心 NFR 可量化驗證：純引擎 200 筆紀錄 P95 < 100 ms（本機實測 11.39 ms）。
+5. 發現的缺陷需建立紀錄、指定嚴重性、修復並補迴歸測試（§5.2）。
 
-**為什麼 L2／L3 不進 CI**：兩者都需要資料庫與（L3）真實登入，會把外部依賴與 secret 帶進 CI，違反 ADR-0006 的邊界。I3 再評估以容器化資料庫 ＋ 專用測試帳號導入。
+---
 
-## 3. Fixtures 策略
+## <span id="t2">2. 測試環境 (Testing Environment)</span>
 
-| 來源 | 位置 | 性質 | 誰維護 |
-| --- | --- | --- | --- |
-| 系所規則包樣本 | `docs/design/examples/113-cse.json`、`115-mmd.json` | `status: draft` 的可驗證樣本，非正式規則 | 規則維護者；改動需通過結構驗證 |
-| 引擎案例 | `docs/design/spike/run-cases.mjs`（27 項） | 可執行的事實來源，正式實作時**逐項改寫**成 Vitest 案例並保留編號 | 實作 |
-| 教務（AIS）回應 | `server/ais/fixtures/`（HTML 與 callback 快照） | **人工撰寫的合成資料**，不是真實帳號的抓取結果 | 教務 adapter 負責人 |
-| 教務情境 | `server/ais/testing/scenarios.ts` ＋ `scripted-transport.ts` | 以腳本化 transport 模擬登入、成績、課表 | 同上 |
-| 學生修課紀錄 | `src/data/sampleRecords.ts`（I1 七組樣本） | 模擬資料，不含任何真實學號 | I1 交付，I2 起由真實資料取代 |
+### 2.1 硬體需求
 
-**硬規則**
-
-1. **不得放真實個資**：學號、姓名、成績、AIS 帳密一律不可進 fixtures。NFR-04 要求帳密不進持久儲存與日誌；fixture 同理。
-2. **fixture 必須能說明來源**：合成資料在檔頭註明「人工撰寫」；若來自官方文件，附上 `data/rules/sources-manifest.json` 的來源 ID 與 SHA256。
-3. **fixture 不可「順著程式碼寫」**：預期結果要獨立寫出（`src/data/sampleExpectations.ts` 的作法：直接寫常數，不用同一套演算法再算一次）。
-4. **`verify-client-boundary.mjs` 會把關**：`fixture-pass`、`AIS_PASSWORD` 等字串若出現在前端 bundle，build 直接失敗。
-
-## 4. 覆蓋率目標
-
-| 範圍 | 行覆蓋 | 分支覆蓋 | 理由 |
-| --- | --- | --- | --- |
-| 規則引擎（`engine/`） | ≥ 95% | ≥ 90% | 唯一「算錯就毀掉信任」的模組，不值得省 |
-| 規則結構驗證器 | ≥ 95% | ≥ 90% | 錯誤的規則包不得形成可發布版本 |
-| API 與權限（`server/`） | ≥ 80% | ≥ 70% | 每個錯誤碼至少一個案例；交易與權限靠 L2 補 |
-| UI 元件（`components/`） | 不設百分比 | 不設 | 覆蓋率對畫面意義低，以 TC 對照表為準 |
-| 全域 | 不設門檻 | 不設 | 避免為數字寫無意義的測試 |
-
-**現況**：**未量測**。`@vitest/coverage-v8` 尚未安裝，所以 CI 沒有覆蓋率數字。
-
-要啟用的話是三個步驟：`npm i -D @vitest/coverage-v8`、`vitest run --coverage`、在 `vite.config.ts` 設 `coverage.thresholds`。這會讓 `web` job 多約 3 秒。**I2 不啟用**，理由：目前 382 個測試的分佈不是照覆蓋率長的，先量數字只會誘導去補無關的檔案。
-
-## 5. TC-01～TC-34 自動化對照表
-
-層級代碼見 §1；「現況」只有四種：**自動**（有可執行的測試且進 CI）、**部分**（核心有測試，但某一層或某個情境還沒驗）、**spike**（由 `run-cases.mjs` 覆蓋，CI 會跑）、**未實作**。把「有測試」寫成自動、但其實只驗了 fake DB 的，一律標部分。
-
-| TC | 情境 | 層級 | 現況 | 落點／缺口 |
-| --- | --- | --- | --- | --- |
-| TC-01 | 不足 | L0 | 自動 | `ruleEngine.test.ts` 案例 3（缺額 6） |
-| TC-02 | 等於門檻 | L0 | 自動 | `ruleEngine.edge.test.ts`（剛好等於門檻） |
-| TC-03 | 超過門檻 | L0 | 自動 | `ruleEngine.edge.test.ts`（超過門檻、缺額不為負） |
-| TC-04 | 空資料 | L0＋L1 | 自動 | `ruleEngine.edge.test.ts`（空資料）＋ `ProgressPage.test.tsx`（空狀態） |
-| TC-05 | 不及格排除 | L0 | 自動 | `ruleEngine.edge.test.ts`（不及格不採計） |
-| TC-06 | 重複紀錄 | L0＋L1 | 自動 | `ruleEngine.test.ts` 案例 5 ＋ `ruleEngine.edge.test.ts`（重修只計一次） |
-| TC-07 | 簡單重修 | L0 | 自動 | `ruleEngine.edge.test.ts`（先不及格後及格） |
-| TC-08 | 部分範圍 | L1 | 自動 | `ProgressPage.test.tsx`（持續顯示部分檢核提示） |
-| TC-09 | 三情境 | L0 | 自動 | `ruleEngine.test.ts` 案例 9（completed／inProgress 切換） |
-| TC-10 | 條件覆蓋 | L0＋L2 | 自動 | `progress.test.ts`（節點覆蓋與上層重算）、`student.test.ts`（狀態節點限制）；端點以 fake QueryFn 覆蓋 |
-| TC-11 | 個人修正 | L0＋L2 | 自動 | `progress.test.ts`（`toEngineRecords` 套用 credits／status／category）、`student.test.ts`（有效值與原始值）、`RecordsPage.test.tsx` |
-| TC-12 | 同步失敗及變更 | L0＋L2 | 自動 | `sync.test.ts`（登入失敗不動 `student_records`、只寫 `last_result=failed`；成功才 upsert ＋ `previous_raw`）（[database-design.md](database-design.md) §3.11、§3.15） |
-| TC-13 | 身分與儲存 | L2＋L3 | 部分 | `oidc.test.ts`、`cookies.test.ts`、`session.db.test.ts`、`can.test.ts`；**真人 Google 登入待驗**（見 validation 紀錄） |
-| TC-14 | 必修及未知 | L0 | 自動 | `ruleEngine.test.ts` 案例 2（必修）與 7（未知狀態） |
-| TC-15 | 免修與重複分類 | L0 | 自動 | `ruleEngine.test.ts` 案例 6（免修不給學分）；「兩類互斥」待補 |
-| TC-16 | 查詢與缺額 | L2 | 未實作 | I3：課程查詢 API（Step 5 清單中的待擴充端點） |
-| TC-17 | 衝堂與未知 | L2 | 未實作 | I3：正式班別資料 |
-| TC-18 | 發布權限 | L2 | 自動 | `admin.test.ts`（401／403／跨系所／代理發布） |
-| TC-19 | 版本更新 | L2 | 自動 | `admin.test.ts`（draft→…→published 全程、非法轉移 409；`superseded` 未觸發） |
-| TC-20 | 覆蓋遷移 | L0＋L2 | 未實作 | I3：節點 ID 穩定 ＋ `retired`（system-design §4.2） |
-| TC-21 | PDF 草稿 | M | 未實作 | I3：AI PDF 整合；只驗「草稿不自動發布」 |
-| TC-22 | AI 與先修 | M | 未實作 | S 階段（MVP 後） |
-| TC-23 | 寫入失敗 | L2 | 部分 | 發布與快照 upsert 都用單一 statement（`persist.ts`）；**故障注入測試未做** |
-| TC-24 | 覆蓋與上層重算 | L0 | 自動 | `ruleEngine.test.ts` 案例 7（未知 → 衝突解除）；OR 分支待補 |
-| TC-25 | 指定必修缺漏 | L0 | 自動 | `ruleEngine.edge.test.ts`（學分足夠但缺一門必修 → notMet；全到齊 → met） |
-| TC-26 | 規則覆蓋範圍 | M | 自動 | `scripts/verify-rule-coverage.mjs`（CI `docs` job；46 條皆有對照或附理由） |
-| TC-27 | 管理員生命週期 | L2 | 自動 | `admin.test.ts`（有無有效系所管理員決定代理發布）、`can.test.ts`（24 格矩陣） |
-| TC-28 | 修正輸入與還原 | L0＋L2 | 自動 | `student.test.ts`（負學分、非法狀態、零學分、恢復原始值）；`RecordsPage.test.tsx`（表單與列表） |
-| TC-29 | 採計上限 | L0 | 自動 | `ruleEngine.test.ts` 案例 4（9 學分只認 6、博雅單領域上限） |
-| TC-30 | 重複採計 | L0 | 自動 | `ruleEngine.test.ts` 案例 5（同課只計一次、單一池） |
-| TC-31 | 抵免與免修 | L0 | 自動 | `ruleEngine.test.ts` 案例 6（抵免給學分、免修不給） |
-| TC-32 | 例外衝突 | L0 | 自動 | `ruleEngine.test.ts` 案例 7（未解衝突停在待確認） |
-| TC-33 | 多系所格式 | L0 | 自動 | `ruleEngine.test.ts` 案例 8（135／136、子集合不重複計入） |
-| TC-34 | 稽核追溯 | L2 | 自動 | `admin.test.ts`（每一步狀態變更都寫 `review_records`；cursor 分頁） |
-
-### 5.1 統計
-
-| 狀態 | 條數 | 佔比 | 證據來源 |
-| --- | --- | --- | --- |
-| 自動（`npm test` 或 CI 腳本） | **27**（TC-01～12、14、15、18、19、24～27、28、29～34） | 79% | 42 檔 383 測試；另加 `scripts/verify-rule-coverage.mjs` |
-| 部分 | **2**（TC-13、23） | 6% | 見上表逐條說明 |
-| 未實作 | **5**（TC-16、17、20、21、22） | 15% | I3 或 MVP 後 |
-| 合計 | 34 | 100% | — |
-
-> 誠實說明：TC-01～08 現在由正式引擎（`ruleEngine`）與學生端頁面承接；引擎的 27＋5 項案例是 113 資工與商船的真實規則，不是 I1 的三條測試門檻。
-
-## 6. 缺陷處理與停止條件
-
-| 嚴重度 | 定義 | 處理 |
-| --- | --- | --- |
-| S1 | 算錯學分、把未知顯示為達標、發布了不該發布的版本 | 立刻修；S1 未修 CI 不得綠 |
-| S2 | 權限或稽核紀錄不正確 | 當 Iteration 內修 |
-| S3 | 文案、版面、非關鍵提示 | 排入下一個 Iteration |
-
-**停止條件**：`npm test` 紅燈、spike 未達 27 項、`check-doc-links` 有壞連結、OpenAPI lint 失敗 → 不得合併。
-
-## 7. 與其他文件的界線
-
-| 事實 | Owner |
+| 項目 | 規格 |
 | --- | --- |
-| 案例的內容與預期結果（TC-01～34） | [SRS](../requirements/srs.md) §10 |
-| 案例落在哪一層、目前是否有證據 | **本文件** |
-| 引擎演算法與三態判定 | [system-design.md](system-design.md) §5 |
-| 錯誤碼與回應形狀 | [api-spec.md](api-spec.md) |
-| 資料表與約束 | [database-design.md](database-design.md) |
-| 工具選型的理由 | [ADR-0005](adr/0005-test-framework-and-e2e.md) |
+| 開發／測試主機 | x64 Windows 11 筆電（Intel Core Ultra 5 125H 級、32 GB RAM） |
+| 正式部署目標 | 1 vCPU／1 GB RAM 以上容器，外部 PostgreSQL 16（Render 等 PaaS） |
+| 使用者裝置 | 桌面 1366×768 以上、手機 390×844（實機或 headless Chrome 驗證） |
 
-## 8. 待確認
+### 2.2 軟體需求
 
-1. **要不要在 I2 啟用覆蓋率門檻？** 我建議不要（§4）。若要，需要多一個 devDependency 與 3 秒 CI。
-2. **L2 整合測試要不要進 CI？** 目前不進。若 I3 有容器化資料庫，可考慮加第三個 job。
-3. **TC-15／TC-24 的「待補」子項**（兩類互斥、OR 分支）要不要在 I2 補進 spike？目前 spike 已通過 27 項，補了會變成 29 項，需同步改 `SPIKE_EXPECTED_CASES`。
+| 類別 | 版本／設定 |
+| --- | --- |
+| Runtime | Node.js v24.11.1（專案最低 22.12）；npm 11 |
+| 前端 | React 19、Vite 7、TypeScript 7、Vitest 5、jsdom 29、Testing Library 16 |
+| 後端 | TypeScript、`node:http`、`pg` 8、PostgreSQL 16（本機 Docker 或已套用 migration 的資料庫） |
+| 瀏覽器 | Chromium（UI 驗證）；Chrome／Edge／Safari／Firefox 目標相容 |
+| CI | GitHub Actions Ubuntu latest、Node 22.x、Postgres 16 service container |
 
-## 9. I2 收尾測試（2026/11/17）
+### 2.3 測試資料來源
+
+| 來源 | 位置 | 說明 |
+| --- | --- | --- |
+| 官方規則 seed | `db/seed/rules/113-cse.json`、`115-mmd.json` | 113 資工、115 商船；`validateRule` 必過；匿名化的真實規則內容 |
+| 真實修課紀錄 | 本機 DB `records`（開發者個人帳號，63 筆） | 人工核對與引擎實算（含通識領域、第二外語、專題前綴、M57 研究所課程） |
+| 官方來源快照 | `data/rules/sources/`、`sources-manifest.json` | 113 新生手冊、修業規定、檢核表、共同教育須知、學則等 10 份，含 SHA-256 |
+| AIS fixtures | `server/ais/fixtures/` | 公開目錄、課表、成績、驗證碼流程的靜態 HTML／callback；不含真實憑證 |
+| 通用合成資料 | `src/rules/*.test.ts`、`src/import/*.test.ts`、`src/grades/*.test.ts`、`server/routes/unified.db.test.ts` | 明確建構邊界案例（重修、超額、缺學分、重複規劃、虛構系所） |
+
+### 2.4 測試工具與設備
+
+| 工具 | 用途 |
+| --- | --- |
+| `npm test`（Vitest） | L0 純函式、L1 React 元件、server 單元與 AIS protocol 測試；`--reporter` 顯示逐檔結果 |
+| `npm run test:db`（Vitest db config） | L2 真實 PostgreSQL API 整合（`server/routes/unified.db.test.ts`、`auth.db.test.ts`、`session.db.test.ts`） |
+| `npm run test:migrations` | 建立臨時 DB 套用 0001–0040 migrations、檢查 0040 Up 新舊表、執行 Down |
+| `npm run build` | `tsc -b`、Vite build、`verify-client-boundary.mjs`（瀏覽器資產不含 AIS 密碼／protocol／cookie／fixture） |
+| `npm run check:docs`、`verify-rule-coverage.mjs`、`@redocly/cli lint` | 文件與契約檢查 |
+| `npm run verify:perf` | 200 筆紀錄×300 次 `evaluate()` 純引擎效能基準 |
+| GitHub Actions `.github/workflows/ci.yml` | CI 自動執行 `web`、`docs`、`api` jobs |
+| 人工檢視 | 真實 63 筆紀錄逐項核對、瀏覽器畫面（桌面／390×844）、真實帳號 AIS 同步 smoke test |
+
+---
+
+## <span id="t3">3. 測試案例 (Test Cases)</span>
+
+> 自動化測試對應見 §3.2；完整逐檔測試名稱可由 `npm test` 輸出查閱。Severity：H＝金額／學分或權限錯誤；M＝功能失敗；L＝顯示或體驗。
+
+### 3.1 主要測試案例規格
+
+| ID | 名稱 | Reference | Severity | Instructions | Expected Result | Cleanup |
+| --- | --- | --- | --- | --- | --- | --- |
+| TC-01 | 規則 schema 白名單與非法輸入 | FR-04, FR-09, NFR-07 | H | 對缺必要欄位、未知 match 欄位、regex-like 欄位、重複 id、無效參照呼叫 `validateRule` | 回傳 `{ok:false, problems[]}` 並指出欄位；合法規則正規化回傳 | 無（純函式） |
+| TC-02 | 分類優先序與排除 | FR-04 | H | 輸入 assignments、classify、typeMap 命中同一課；另有 exclude 課程 | assignment > classify（依 priority）> typeMap；排除課程不計入總學分且不列待分類 | 無 |
+| TC-03 | 重修去重與最佳分數 | FR-04, NFR-03 | H | 同課號兩筆一通過一未通過；同課名重修 | 同科目只計一次、取最佳及格；重複標 duplicate 並說明原因 | 無 |
+| TC-04 | 分類上限與 overflowTo | FR-04, FR-08 | H | 設類別上限 6 與 overflowTo；超額課程 | 分類計 6、超額轉入目標類別；無 overflowTo 時超額不計且記 overflow | 無 |
+| TC-05 | 子分類 tags／min／max | FR-04, FR-07, FR-08 | H | 規則含 `domainSociety` tags min0 max4 與 `domainSustain` min2；用 assignment 補 tag | 子分類只統計父分類已計入課程；手動 tag 合併 derived tags；min0 顯示無最低、min2 顯示缺口 | 無 |
+| TC-06 | requirements alias 與課名序號前綴 | FR-04, FR-08 | H | 輸入 `B5711M97` 微積分、`28-資工系專題(一)` 等 | alias 對應微積分(上)/(下)；序號前綴可對應指定課程；alias 不額外計入門數 | 無 |
+| TC-07 | 三種情境與規劃項目 | FR-05, FR-10 | H | 輸入 completed/inProgress/planned 與 plan items | 情境正確包含/排除；規劃不寫入 records；itemContribution 標計入/超額/重複/待分類；diff 正確 | 無 |
+| TC-08 | checklist 推導與 override | FR-07, FR-22 | H | 同名 failed 與 exempt 課程；override done 與 derived pending 衝突 | failed 不滿足 exists；exempt 可作為證據；override 優先、衝突旗標、清除後恢復 derived | 無 |
+| TC-09 | 113 資工 seed 行為 | FR-04, FR-07, FR-17 | H | 以 113 CSE seed 驗證通識 fallback、社會脈動無最低、跨域永續至少 2、B9K 第二外語、M57 系內選修 | 課名未標領域的通識先歸 CE general 待手動 tag；韓文／越南文不計博雅；M57 計 inner | 無 |
+| TC-10 | 通用規則（虛構系所）與 115 商船 seed | FR-17 | M | 驗證任意 category id/label、aliases、tags、checklist，並評估 115 MMD seed | 不修改程式即可評估不同系所規則；標籤與名稱皆由規則讀取 | 無 |
+| TC-11 | 規則測試案例解析與執行 | FR-20 | M | 解析合法／非法 testCases 並跑 `runRuleTestCase` | 合法可執行並比對 overall/總學分/分類/缺口；非法回欄位問題 | 無 |
+| TC-12 | GPA 與 passingScore 一致 | FR-14, NFR-03 | H | 數字成績低於/高於規則 passingScore；exempt；同科重修 | 引擎與 GPA 對通過與取得學分一致；exempt 不計取得學分；GPA 同科只計一次 | 無（純函式／DB 測試清理） |
+| TC-13 | 計分規定 migration | FR-14 | M | `normalizeGradingSchemeState` 傳入舊版缺 points、含 passScore 的設定 | 補上預設 points、忽略 passScore、無效 selectedId 回 null | 無 |
+| TC-14 | 登入、session、OIDC、cookie、同源 | FR-01, FR-21, NFR-04 | H | 跑 auth/cookies/oidc/session.db/http request 測試 | state/nonce/aud/sub/簽章驗證、cookie 屬性正確、撤銷即失效、不同源寫入 403 | 測試建立資料由 afterAll 清理 |
+| TC-15 | 管理端草稿發布唯讀與副本 | FR-09, FR-15, FR-16 | H | admin 建立草稿 → 編輯 → 發布 → 再編輯 → 建立副本；非管理員動作 | 發布後 PUT 409；副本為新草稿；角色權限正確、同源檢查 | `createdRuleIds`／測試使用者 afterAll 清理 |
+| TC-16 | 規則選用自動個人副本 | FR-06 | H | student 選用官方規則，再次選用；修改副本後 restore | 首次 copied=true、後續沿用同一副本；baseRuleId/hash 存在；restore 回官方內容 | 清理測試規則／使用者 |
+| TC-17 | records／assignments／checklist DB 整合 | FR-03, FR-07 | H | 建立紀錄、指定分類與 tags、bulk 套用、checklist override/清除；改 passingScore | DB 持久化、狀態與 GPA 同步變化；tags 寫入並回傳；清除恢復 derived | 清理測試使用者（cascade） |
+| TC-18 | 規劃多份、比較、驗證 | FR-10, FR-11 | H | 建方案 A/B、重複項目、無主檔手動項目、查詢 compare、呼叫 validate | 重複不重複計入；比較缺口正確；termCredits 檢查必執行（有主檔時 available=true，無主檔 false 並說明） | 清理測試使用者 |
+| TC-19 | 通用匯入與撤銷 | FR-12 | H | 預覽缺學分 payload → 提交 → 補填再提交 → undo | 缺學分 invalid、提交 400；補填後新增/更新成功並寫 import_batches；undo 還原 | 清理測試使用者 |
+| TC-20 | AI 提示詞與分類解析 | FR-13 | M | 建構規則含子分類與 >30 條 classify，呼叫 `buildClassificationPrompt`；驗證分類結果 | 提示詞含主分類、typeMap、全部子分類、可用標籤、完整 classify、課程欄位；非法 categoryId/regex 被拒 | 無 |
+| TC-21 | CSV／欄位對應／匯入驗證 | FR-12 | M | 解析 CSV、自動欄位、缺學分預覽、補填；非法 schema | 正確對應 name/code/credits/term/status/score；缺學分 invalid，補填後 add | 無 |
+| TC-22 | 進度頁 UI 與分類標籤 | FR-05, FR-07, FR-08 | M | 渲染 ProgressPage；切換三視角、檢查子分類無最低文字、缺少清單、手動勾選領域標籤 | 顯示四段摘要、子分類上下限、缺少：指定課程；toggle 呼叫不同 scenario；標籤呼叫 `setAssignment` | cleanup |
+| TC-23 | 成績頁 UI | FR-14 | M | 渲染有資料／空資料 GradesPage；開啟自訂計分 dialog | 顯示規則 passingScore、GPA 摘要、趨勢；空資料引導；dialog 不含及格線設定 | cleanup + localStorage |
+| TC-24 | 修課紀錄頁 UI | FR-03 | M | 列表搜尋、新增必填驗證、編輯、刪除、分數／學期格式錯誤 | 對應 API 呼叫與欄位驗證、錯誤 alert 顯示、失敗不送出 | cleanup |
+| TC-25 | 規則編輯器與表單元件 | FR-09, FR-13 | M | 渲染 RuleEditorForm、展開進階、儲存、AI 產生 | 進階預設收起並顯示項數；展開見 JSON 區；儲存回傳驗證後規則與 visibility | cleanup |
+| TC-26 | 帳戶／偏好／頭像／全域搜尋元件 | FR-19 | M | 帳戶選單、設定對話框、頭像裁切驗證、搜尋 dialog、focus ring／theme | 正確呼叫 API、驗證檔案格式與大小、鍵盤操作與 focus 樣式 | cleanup |
+| TC-27 | 課程主檔 API 與 ingestion | FR-18 | M | `catalog.test.ts` 分頁、LIKE 跳脫、非法參數、404；ingestion CLI 實跑 | API 回傳正確格式與錯誤碼；115-2 `--all` ingestion 筆數與抽樣檢查（見 §5.1） | 測試 DB 隔離；真實目錄資料保留 |
+| TC-28 | 規則覆蓋、文件連結、OpenAPI | NFR-07, NFR-09 | M | `check:docs`、`verify-rule-coverage.mjs`、`redocly lint` | 0 壞連結、46/46 對照、OpenAPI valid | 無 |
+| TC-29 | 遷移鏈與 0040 Down | NFR-08 | H | `npm run test:migrations` 建立臨時 DB 執行全部 migrations 與 0040 Down | 38 migrations 成功、新表存在舊表移除、Down 移除新表 | 自動 drop 臨時 DB |
+| TC-30 | 純引擎效能 | NFR-02 | M | `npm run verify:perf`：200 筆×300 次 evaluate | P95 < 100 ms（實測 11.39 ms）；腳本失敗即非 0 | 無 |
+
+### 3.2 自動化測試分層與檔案對照
+
+| 層 | 檔案 | 主要覆蓋 |
+| --- | --- | --- |
+| L0 規則 | `src/rules/engine.test.ts`、`cse113Seed.test.ts`、`genericRule.test.ts`、`testCases.test.ts`、`planValidator.test.ts` | 引擎、seed、通用規則、測試案例、規劃驗證 |
+| L0 匯入／GPA | `src/import/aiPrompts.test.ts`、`csv-payload.test.ts`、`schema.test.ts`、`prompt.test.ts`、`options.test.ts`、`src/grades/gpa.test.ts`、`gradingSchemes.test.ts` | 提示詞、CSV／JSON 匯入、GPA、計分規定 |
+| L0 其他 | `src/terms/term.test.ts`、`src/utils/csv.test.ts`、`src/lib/utils.test.ts`、`src/courses/category.test.ts`、`src/api/client.test.ts`、`src/components/avatar/cropImage.test.ts`、`src/components/layout/typography.test.ts` | 學期、CSV、API client、圖像裁切、字體 tokens |
+| L1 UI | `src/pages/ProgressPage.test.tsx`、`GradesPage.test.tsx`、`RecordsPage.test.tsx`；`src/components/AccountMenu.test.tsx`、`AccountSettingsDialog.test.tsx`、`AdminAccessGate.test.tsx`、`GlobalSearch.test.tsx`、`ProfileForm.test.tsx`、`RuleEditorForm.test.tsx`、`SyncDialog.test.tsx` | 主要學生頁、規則表單、管理權限、帳戶與同步 |
+| L0/L1 後端單元 | `server/app.test.ts`、`server/http/request.test.ts`、`server/auth/cookies.test.ts`、`server/auth/oidc.test.ts`、`server/routes/account.test.ts`、`catalog.test.ts`、`demo.test.ts`、`preferences.test.ts` | envelope／錯誤處理、同源、OIDC、cookie、頭像、目錄 API |
+| AIS adapter | `server/ais/direct-query.test.ts`、`live-preflight.test.ts`、`menu-postback.test.ts`、`navigation.test.ts`、`transport.test.ts`、`server/ais/upstream/protocol/ais/protocol-error.test.ts` | 公開目錄查詢路徑、選單 postback、傳輸安全限制、protocol 錯誤 |
+| L2 DB 整合 | `server/routes/unified.db.test.ts`、`server/routes/auth.db.test.ts`、`server/auth/session.db.test.ts` | 真實 PostgreSQL 的規則副本、發布唯讀、records/assignments/checklist、規劃／比較、匯入／撤銷、權限、auth session |
+| 遷移／腳本 | `scripts/db/migration-file.test.mjs`、`npm run test:migrations` | 純 SQL migration 切段、BOM、Up/Down |
+
+---
+
+## <span id="t4">4. 測試工作指派與時程 (Personnel and Schedule)</span>
+
+### 4.1 測試成員
+
+| 姓名 | GitHub | 主要職責 |
+| --- | --- | --- |
+| tky-kevin | `tky-kevin` | 組長／架構與整合、需求與文件最終校對、跨領域測試協調 |
+| Yili-code | `Yili-code` | 規則／測試：引擎、schema、seed 測試、測試案例與驗證證據 |
+| Fritzcoding | `Fritzcoding` | 後端：API、認證、DB migration、catalog ingestion、DB 整合測試 |
+| MickXie | `MickXie` | 前端：設計系統、規則／管理頁元件、帳戶與 UI 測試 |
+| OscarAFK-code | `OscarAFK-code` | 前端：學生頁（進度／成績／規劃／紀錄）與學生 API 整合測試 |
+
+### 4.2 時程
+
+| 階段 | 期間 | 測試重點 |
+| --- | --- | --- |
+| Iteration 1 | 2026/10–10/21 | 基本 Demo、效能基準、需求與線稿核對 |
+| Iteration 2 | 2026/11/16–11/18 | AIS adapter、規則包與管理流程、課程主檔、CSV、UI 修正 |
+| Iteration 3 | 2026/12/19–12/22 | 統一規則引擎重構、個人副本、規劃比較、AI 匯入與分類、GPA 合併、通用性、最終測試與文件更新 |
+
+> 專案工作與 PR 以 GitHub Projects／Issues／PR 追蹤（[看板](https://github.com/users/tky-kevin/projects/2)、[PR 列表](https://github.com/tky-kevin/ntouer-academic-planner/pulls)）。
+
+---
+
+## <span id="t5">5. 測試結果與分析 (Test Results and Analysis)</span>
+
+### 5.1 測試結果（2026/12/22 最終執行）
 
 | 檢查 | 指令 | 結果 |
 | --- | --- | --- |
-| 單元／元件 | `npm test` | 37 檔、356 測試通過 |
-| DB 整合 | `npm run test:db` | 6 檔、22 測試通過 |
-| 建置 | `npm run build` | `tsc -b`＋Vite 四個入口＋client boundary `PASS` |
-| spike | `node docs/design/spike/run-cases.mjs` | 27 通過 |
-| 規則覆蓋 | `node scripts/verify-rule-coverage.mjs` | 46/46 登錄 |
+| 單元／元件／後端單元 | `npm test` | **44 檔、228 測試全數通過**（18.26 秒） |
+| DB 整合 | `npm run test:db` | **3 檔、15 測試全數通過**（3.72 秒） |
+| 遷移鏈 | `npm run test:migrations` | 38 migrations applied；新表存在、舊表移除；0040 Down OK |
+| 型別檢查（前端＋後端） | `npx tsc -p tsconfig.app.json --noEmit`、`tsc -p tsconfig.server.json --noEmit` | 通過 |
+| 建置與 client boundary | `npm run build` | 通過（`PASS: browser assets exclude AIS credentials, protocol, cookies and raw fixtures.`） |
+| 純引擎效能 | `npm run verify:perf` | 200 筆×300 次：min 7.22／p50 8.31／**p95 11.39**／max 16.35 ms（門檻 P95 < 100 ms） |
+| 文件連結 | `npm run check:docs` | 掃描 docs/data Markdown，0 壞連結 |
+| 規則覆蓋對照 | `node scripts/verify-rule-coverage.mjs` | 46/46 mapped（6 筆 clauseId:null 附理由） |
+| OpenAPI | `npx redocly lint docs/design/openapi.yaml` | valid |
+| 真實資料人工核對 | 63 筆 tky 紀錄與 113 CSE seed | 必修缺 `資工系專題(二)`、`資訊專題討論`（AIS 無紀錄）；核心選修已完成 3 門、含修課中達標；社會企業已手動標社會脈動；詳見 §5.2 修正紀錄 |
+| 課程主檔 ingestion（115-2 全校） | `catalog:ingest --term 115-2 --all` ＋ `catalog:details --jobs 4` | 1953 門課、2293 筆開課；明細 2293 筆寫入、0 失敗；先修 1840 列；`course_catalog_sync_state` 2 筆 ok |
 
-**新增測試對照：**
+**通過率**：自動化測試 243 / 243（228 unit/component + 15 DB），100%；遷移與靜態檢查全數通過。
 
-| 需求 | 測試 |
+### 5.2 缺失報告（Defect Tracking）
+
+| 編號 | 嚴重性 | 缺失說明 | 相關測試／發現方式 | 負責領域 | 修復狀態 | 修復說明 |
+| --- | --- | --- | --- | --- | --- | --- |
+| D-01 | High | AIS 只寫「微積分」缺上／下，導致指定必修 `微積分(上)/(下)` 遭誤判缺漏 | 真實 63 筆紀錄核對、`cse113Seed.test.ts` | 規則／測試 | Closed | requirement `aliases` 以課號 B5711M97／B5721M97 對應上／下 |
+| D-02 | High | 課名 `28-資工系專題(一)` 帶教學務序號前綴，對不到指定必修 | 真實紀錄核對、`engine.test.ts` | 規則／測試 | Closed | `courseInList` 正規化去除開頭 `28-` 序號；新增 `nameContains 資工系專題` |
+| D-03 | High | `exists` checklist 推導被同名 failed 課程滿足 | 引擎邊界測試 | 規則 | Closed | 改為僅 passed／exempt 證據；補測試 |
+| D-04 | High | 舊 `B9` 前綴分類把第二外語（韓文／越南文）誤計博雅 | 真實紀錄核對、`cse113Seed.test.ts` | 規則 | Closed | 移除 B9 fallback，改用 `type:通識` → CE general；第二外語走 ELE（外系／額外共同教育） |
+| D-05 | High | 課名未寫領域的通識（社會企業經營與行銷〈全球〉）無法自動歸入社會脈動，AI 分類提示詞也只列 3 個主分類且截斷線索 | 使用者回報、`ProgressPage.test.tsx`、`aiPrompts.test.ts` | 前端／規則 | Closed | 進度頁新增領域／標籤 Popover；提示詞動態列主分類、typeMap、子分類、可用標籤、完整 classify、課程欄位；手動指定 `domainSociety` 驗證 |
+| D-06 | Medium | 社會脈動子分類顯示「已計 0／上限 4」未說明無最低，易誤解法規 | 使用者回報、`ProgressPage.test.tsx` | 前端 | Closed | 子分類顯示改為「已計 X／無最低（上限 4）」；跨域永續顯示「至少 2（上限 4）」 |
+| D-07 | Medium | 資工系碩士班 M57 課程（資料探勘／軟體設計）未計入系內選修 | 真實紀錄核對、`cse113Seed.test.ts` | 規則 | Closed | 新增 M57 → ELE inner 分類 |
+| D-08 | Medium | 指定課程門檻只顯示已符合數量，未列出缺少課程名稱，造成「必修不是修滿了嗎」疑惑 | 使用者回報、`ProgressPage.test.tsx` | 前端 | Closed | 門檻列新增「缺少：…」清單 |
+| D-09 | Medium | GPA 與引擎及格判定各自維護，設定 passScore 容易不一致 | 重構設計、DB 整合測試 | 後端／規則 | Closed | `passingScore` 唯一來源、共用 `isPassed`；移除 GPA passScore 參數與設定 |
+| D-10 | Medium | Accordion 展開高度依賴 Radix CSS 變數導致無法展開 | UI 驗證、`RuleEditorForm.test.tsx` | 前端 | Closed | 改用 CSS grid rows `0fr → 1fr` |
+| D-11 | Low | Toast 位置可能遮擋 header／操作區 | UI 驗證 | 前端 | Closed | Toaster 移至內容右上並以 CSS 變數對齊 |
+| D-12 | Low | 課程主檔測試假設 DB 必為空，背景 ingestion 匯入後誤失敗 | `npm run test:db` | 測試 | Closed | 測試改驗 `available` 為 boolean 且 termCredits 檢查必存在 |
+| D-13 | Low | 前端存在未使用的舊 `categoryForRequirementKind` 假設 CE/REQ/ELE | 通用性檢查 | 前端 | Closed（保留為未引用工具） | 引擎與頁面不依賴；引擎已由 `genericRule.test.ts` 驗證任意 ID |
+
+### 5.3 非功能需求驗證結果
+
+| NFR | 驗證結果 |
 | --- | --- |
-| FR-05 修課紀錄修正 | `server/routes/student.test.ts`（有效值、原始值、驗證）；`src/pages/RecordsPage.test.tsx` |
-| FR-06 條件覆蓋 | `server/routes/progress.test.ts`（覆蓋與上層重算）；`server/routes/student.test.ts`（節點限制） |
-| FR-18／AP-I2-06 管理端版本清單 | `server/routes/admin.test.ts`（系所範圍、系統管理員、學生 403） |
-| AP-I2-06 草稿編輯器 | `src/pages/AdminValidatePage.test.tsx`（載入、驗證、測試、送審） |
+| NFR-01 最大同時使用人數 100 | **未完成 load test**：本機驗證為單使用者＋純引擎基準；部署時需以 k6/JMeter 驗證 100 並發（已列 §5.4 待辦）。設計連線池 10、Postgres 交易輕量。 |
+| NFR-02 回應時間 | 純引擎 200 筆 P95 **11.39 ms**（遠低於 100 ms 目標，`npm run verify:perf`）。HTTP API 本機平均 < 50 ms（DB 測試 15 請求＋多步驟流程總計 3.7 秒內完成）；部署端對端延遲待雲端量測。 |
+| NFR-03 正確性 | engine／gpa／DB 整合測試通過；DB 測試驗證改 passingScore 後 records、progress、GPA 同步一致。 |
+| NFR-04 安全性 | OIDC PKCE/state/nonce、session hash、cookie flags、同源檢查、頭像 magic bytes、client boundary 檢查、角色存取全部通過自動測試。 |
+| NFR-05 隱私 | 所有使用者資料以 user_id 範圍查詢；公開規則唯讀；AI 無伺服器 key、密碼不入庫；`.env*` 不進版控。 |
+| NFR-06 可用性 | mobile 390×844 截圖與 typography／focus 測試；警示與狀態有文字；跨瀏覽器僅 Chromium 自動化，其他需人工。 |
+| NFR-07 可維護性 | 共用 schema、40+ 測試檔、CI jobs、文件與 OpenAPI 檢查通過。 |
+| NFR-08 可靠性 | DB 約束、唯一副本、發布唯讀、匯入可撤銷、migration Up/Down 測試通過。 |
+| NFR-09 可追溯 | SRD/SDD/TD 互相連結且 `check:docs` 通過；data/rules 來源 manifest 與雜湊。 |
 
-**尚未自動化：** 真人 Google 登入、AIS 驗證碼、管理端編輯器儲存後的畫面重繪（手動以本機 API 驗證）。
+### 5.4 已知限制（未完成之驗收）
 
-## 10. I2 v2 新增測試（2026/11/18）
+1. 100 並發負載測試尚未在部署環境執行；目前僅有容量設計與純引擎基準。
+2. 真實 Google OAuth、AIS 驗證碼同步、雲端部署網址線上 smoke test 需在部署環境人工完成（CI 無 secrets）。
+3. E2E Playwright 腳本未納入 CI；互動流程由元件測試＋DB 整合測試＋人工操作覆蓋。
+4. 跨瀏覽器（Safari/Firefox）完整人工驗收未全數完成。
+5. AI 分類提示詞與目前規則動態綁定，但 `assignments` 未持久化綁定規則版本；切換不同系所規則時舊指定可能不適用（SDD 設計議題 5）。
+6. 課程主檔為 bounded ingestion；若某學期／系所未匯入，課程搜尋為空，規劃驗證只進行每學期學分檢查。
 
-本節只列這次新增或改寫的落點；TC 編號仍以 SRS §10 為準。
+---
 
-| 範圍 | 層級 | 落點 | 證據 |
-| --- | --- | --- | --- |
-| 微積分上／下課號對應 | L0 | `server/ais/classify.test.ts` | `B5711M97`→`微積分(上)`、`B5721M97`→`微積分(下)`；未命中課號仍回裸課名 |
-| R13 不重複計入海洋／AI | L0 | `server/ais/classify.test.ts`＋引擎樣本 | 海洋／AI 只帶 `ocean`／`ai` tag；R13 只算自由博雅 |
-| R07 核心 12 | L0 | `server/ais/classify.test.ts` | 14 門核心課名 → `inner／program／core`；真實 59 筆重跑 R07 可計算 |
-| 課程主檔查詢 | L0 | `server/routes/catalog.test.ts` | 分頁、`nextCursor`、LIKE 跳脫、非法 term／limit／requirement、404 |
-| 計畫 PUT 驗證 | L0 | `server/routes/plan.test.ts` | term、重複課程、30 門上限、空 items |
-| CSV 匯入 | L0 | `src/utils/csv.test.ts` | 標頭、引號、逗號、逐列錯誤、空檔案 |
-| 進度頁群組／缺口 | L1 | `src/pages/ProgressPage.test.tsx` | 既有 12 項仍通過；狀態列、缺口優先、群組、drawer |
-| 紀錄頁 tabs／CSV 入口 | L1 | `src/pages/RecordsPage.test.tsx` | 既有 5 項仍通過；待確認 tab、匯入按鈕 |
-| 規劃頁閉環 | L1 | `src/pages/PlanPage.test.tsx` | 搜尋→加入→儲存→what-if 135、風險 badge、未登入 |
-| 結構化規則編輯器 | L1 | `src/components/StructuredRuleEditor.test.tsx` | 條件樹、pools／sources／clauses、新增條件保留其他欄位、readOnly |
-| 管理端審核檢查清單 | L1 | `src/pages/AdminReviewPage.test.tsx` | 勾選「已看過差異」後才能發布；409 仍顯示 |
-| 計畫整份取代 | L2 | `server/routes/plan.db.test.ts` | 同學期重複 PUT 不撞主鍵、移除不在新清單的課程、空 items 清空、422 不動原計畫 |
-| DB 測試隔離 | L2 | `server/auth/session.db.test.ts`、`server/routes/auth.db.test.ts` | 改用專用測試使用者，避免並行測試互刪 session |
-| 課程主檔 ingestion | M | `npm run catalog:ingest` | 115-1 資工／商船：222 門課、295 筆開課 |
-| 課程明細 ingestion | M | `npm run catalog:details` | 295 筆明細、0 失敗；先修原文、時段、領域 |
-| what-if | M | `tmp/verify-catalog-plan.ts` | 計畫兩門課→`planned` 141 學分、`inProgress` 135；不寫回紀錄 |
+## <span id="t6">6. 追溯表 (Traceability Matrix)</span>
 
-**目前指令**：`npm test`（42 檔 383 項）、`npm run test:db`（7 檔 25 項）、`npm run typecheck:ais`、`npm run build`、OpenAPI lint、doc links。
+| Req. No. | Test Case / 測試檔案 | Verification |
+| --- | --- | --- |
+| FR-01 | TC-14；`oidc.test.ts`、`cookies.test.ts`、`session.db.test.ts`、`auth.db.test.ts`、`demo.test.ts` | Verified |
+| FR-02 | AIS adapter 測試、`SyncDialog.test.tsx`；真人 AIS 同步紀錄 | Verified（fixture）／Manual pending |
+| FR-03 | TC-17、TC-24；`RecordsPage.test.tsx`、`unified.db.test.ts` | Verified |
+| FR-04 | TC-01～TC-09、TC-30；`engine.test.ts`、`cse113Seed.test.ts`、`genericRule.test.ts` | Verified |
+| FR-05 | TC-22；`ProgressPage.test.tsx`、`engine.test.ts` | Verified |
+| FR-06 | TC-16；`unified.db.test.ts` | Verified |
+| FR-07 | TC-02、TC-05、TC-17、TC-22；`ProgressPage.test.tsx`、`unified.db.test.ts` | Verified |
+| FR-08 | TC-05、TC-06、TC-22；`cse113Seed.test.ts`、`ProgressPage.test.tsx` | Verified |
+| FR-09 | TC-15；`RuleEditorForm.test.tsx`、`unified.db.test.ts` | Verified |
+| FR-10、FR-11 | TC-07、TC-18；`planValidator.test.ts`、`unified.db.test.ts` | Verified |
+| FR-12 | TC-19、TC-21；`csv-payload.test.ts`、`schema.test.ts`、`unified.db.test.ts` | Verified |
+| FR-13 | TC-20、TC-22；`aiPrompts.test.ts`、`ProgressPage.test.tsx` | Verified |
+| FR-14 | TC-12、TC-13、TC-23；`gpa.test.ts`、`gradingSchemes.test.ts`、`GradesPage.test.tsx`、`unified.db.test.ts` | Verified |
+| FR-15、FR-16 | TC-15；`unified.db.test.ts`、`AdminAccessGate.test.tsx` | Verified |
+| FR-17 | TC-09、TC-10；`genericRule.test.ts`、`cse113Seed.test.ts` | Verified |
+| FR-18 | TC-27；`catalog.test.ts`、catalog ingestion CLI | Verified（API）／Manual（外部目錄） |
+| FR-19 | TC-26；`account.test.ts`、`preferences.test.ts`、帳戶／設定／搜尋元件測試 | Verified |
+| FR-20 | TC-11；`testCases.test.ts` | Verified |
+| FR-21 | TC-14；`app.test.ts`、`request.test.ts` | Verified |
+| FR-22 | TC-08；`engine.test.ts`、`unified.db.test.ts` | Verified |
+| NFR-01 | TC-30 部分（引擎）；100 並發 load test 待部署 | Partial |
+| NFR-02 | TC-30；`verify:perf` P95 11.39 ms | Verified（引擎）／部署延遲待量測 |
+| NFR-03 | TC-12、TC-16、TC-17；engine/gpa/DB 測試 | Verified |
+| NFR-04 | TC-14、TC-15、TC-17；auth/account/app/request tests、build boundary | Verified |
+| NFR-05 | TC-14、TC-17；DB 隔離與公開規則／頭像測試 | Verified |
+| NFR-06 | TC-22～TC-26；mobile 截圖、typography/focus 測試 | Verified（Chromium）／跨瀏覽器待人工 |
+| NFR-07 | TC-01、TC-28、TC-29；build、test、OpenAPI、doc links、CI | Verified |
+| NFR-08 | TC-15、TC-17、TC-19、TC-29；DB 與 migration 測試 | Verified |
+| NFR-09 | TC-28；SRD/SDD/TD 連結、sources manifest | Verified |

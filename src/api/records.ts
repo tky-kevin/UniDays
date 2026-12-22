@@ -1,113 +1,68 @@
-// 學生端個人資料 API：修課紀錄與條件覆蓋（api-spec §7.9）。
+// 修課紀錄 API client：新 records 模型（name／credits 必填，選填 code/term/score/grade/type/outcome/status）。
 import { apiFetch } from './client'
-
-export type StudentRecordStatus =
-  | 'passed'
-  | 'failed'
-  | 'inProgress'
-  | 'transfer'
-  | 'waived'
-  | 'excluded'
-  | 'unknown'
-
-export type StudentRecordCategory = 'CE' | 'REQ' | 'ELE' | 'required' | 'elective' | 'unknown'
+import type { PassingState } from '../rules/passing'
 
 export interface StudentRecord {
-  recordKey: string
-  courseCode: string
-  courseName: string | null
+  key: string
+  code: string | null
+  name: string
   credits: number
-  category: string
-  status: string
+  /** 以目前選定規則 passingScore 即時計算的狀態。 */
+  status: PassingState
+  storedStatus: string
   term: string | null
-  tags: string[]
-  owner: string
-  source: 'ais' | 'manual' | 'seed'
-  /** AIS 原始課號；分類把 courseCode 正規化成課名時仍可顯示。 */
-  sourceCourseCode: string | null
-  syncedAt: string
-  overridden: string[]
-  original: {
-    courseName: string | null
-    credits: number
-    category: string
-    status: string
-  }
+  score: number | null
+  grade: string | null
+  type: string | null
+  outcome: string | null
+  source: string
+  syncedAt: string | null
 }
 
 export interface RecordsResponse {
   records: StudentRecord[]
+  passingScore: number
+  passingScoreSource: 'rule' | 'default'
+  selectedRuleId: string | null
+  selectedRuleName: string | null
   dataSyncedAt: string | null
 }
 
-export interface RecordPatch {
+export interface RecordFields {
+  code?: string | null
+  name?: string
   credits?: number
-  category?: string
   status?: string
-  courseName?: string
-}
-
-export interface ManualRecordInput {
-  courseCode: string
-  courseName?: string
-  credits: number
-  category?: string
-  status: string
   term?: string | null
+  score?: number | null
+  grade?: string | null
+  type?: string | null
+  outcome?: string | null
 }
 
-export interface ConditionOverrideResult {
-  requirementId: string
-  state: 'met' | 'notMet' | 'unknown'
-  manual: boolean
-}
+export type ManualRecordInput = RecordFields & { name: string; credits: number }
+export type RecordPatch = RecordFields
 
 export function loadRecords(): Promise<RecordsResponse> {
   return apiFetch<RecordsResponse>('/api/me/records')
 }
 
-export function createRecord(input: ManualRecordInput): Promise<StudentRecord> {
-  return apiFetch<StudentRecord>('/api/me/records', {
+export function createRecord(input: ManualRecordInput): Promise<{ record: StudentRecord }> {
+  return apiFetch<{ record: StudentRecord }>('/api/me/records', {
     method: 'POST',
     body: JSON.stringify(input),
   })
 }
 
-export function patchRecord(recordKey: string, patch: RecordPatch): Promise<StudentRecord> {
-  return apiFetch<StudentRecord>(`/api/me/records/${encodeURIComponent(recordKey)}`, {
+export function patchRecord(recordKey: string, patch: RecordPatch): Promise<{ record: StudentRecord }> {
+  return apiFetch<{ record: StudentRecord }>(`/api/me/records/${encodeURIComponent(recordKey)}`, {
     method: 'PATCH',
     body: JSON.stringify(patch),
   })
 }
 
-export function clearRecordOverride(recordKey: string): Promise<StudentRecord> {
-  return apiFetch<StudentRecord>(`/api/me/records/${encodeURIComponent(recordKey)}/override`, {
+export function deleteRecord(recordKey: string): Promise<{ deleted: boolean; key: string }> {
+  return apiFetch<{ deleted: boolean; key: string }>(`/api/me/records/${encodeURIComponent(recordKey)}`, {
     method: 'DELETE',
   })
-}
-
-export function deleteRecord(recordKey: string): Promise<void> {
-  return apiFetch<void>(`/api/me/records/${encodeURIComponent(recordKey)}`, { method: 'DELETE' })
-}
-
-export function setConditionOverride(
-  bundleId: string,
-  requirementId: string,
-  state: 'met' | 'notMet' | 'unknown',
-): Promise<ConditionOverrideResult> {
-  return apiFetch<ConditionOverrideResult>(
-    `/api/me/condition-overrides/${encodeURIComponent(requirementId)}`,
-    {
-      method: 'PUT',
-      body: JSON.stringify({ bundleId, state }),
-    },
-  )
-}
-
-export function clearConditionOverride(bundleId: string, requirementId: string): Promise<ConditionOverrideResult> {
-  const query = new URLSearchParams({ bundleId })
-  return apiFetch<ConditionOverrideResult>(
-    `/api/me/condition-overrides/${encodeURIComponent(requirementId)}?${query.toString()}`,
-    { method: 'DELETE' },
-  )
 }

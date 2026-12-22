@@ -10,6 +10,7 @@ export const ADMIN_STATUS_LABEL: Record<string, string> = {
   approved: '已核准',
   published: '已發布',
   superseded: '已被取代',
+  revoked: '已撤銷',
 }
 
 export const ADMIN_ACTION_LABEL: Record<string, string> = {

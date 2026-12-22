@@ -3,7 +3,6 @@ import type { CreditRuleSet } from '../../src/domain/types.js'
 import type { AisGradesResult } from './upstream/protocol/ais/grades-parser.js'
 import type { AisTimetablePeriod, AisTimetableSlot } from './upstream/protocol/ais/timetable-parser.js'
 import type { AisCatalogCourse } from './upstream/protocol/ais/course-catalog-parser.js'
-import { parseAisCourseRequirement } from './upstream/protocol/ais/course-requirement.js'
 import { PlannerAisError } from './errors.js'
 import type { AcademicRecord, DataOrigin, GradeOutcome, GradePolicy, GradeSnapshot, TimetableSnapshot, CourseOffering, CatalogPage } from './types.js'
 
@@ -19,25 +18,20 @@ function outcome(value: string | null): { kind: GradeOutcome; score: number | nu
 }
 
 export function normalizeGrades(parsed: AisGradesResult, policy: GradePolicy, fetchedAt: string, origin: DataOrigin): GradeSnapshot {
-  if (policy.numericPassingScore !== undefined && (!Number.isFinite(policy.numericPassingScore) || policy.numericPassingScore < 0 || policy.numericPassingScore > 100)) {
-    throw new PlannerAisError('invalidRequest', 'INVALID_GRADE_POLICY')
-  }
+  void policy
   const records: AcademicRecord[] = parsed.courses.map(course => {
     const result = outcome(course.semesterScore)
     const reasons: string[] = []
-    const sourceKind = course.selection.trim() ? parseAisCourseRequirement(course.selection).kind : 'unknown'
-    const category = sourceKind === 'required' || sourceKind === 'elective' ? sourceKind : 'unknown'
-    if (category === 'unknown') reasons.push('classificationUnknown')
     let status: AcademicRecord['status'] = 'unknown'
     if (result.kind === 'passed') status = 'passed'
     else if (result.kind === 'failed') status = 'failed'
-    else if (result.kind === 'numeric' && policy.numericPassingScore !== undefined) status = result.score! >= policy.numericPassingScore ? 'passed' : 'failed'
-    else if (result.kind === 'exempt' && policy.countExemptCredits === true) status = 'passed'
-    else if (result.kind !== 'withdrawn') reasons.push(result.kind === 'numeric' ? 'gradingPolicyMissing' : result.kind === 'exempt' ? 'exemptionPolicyMissing' : result.kind)
+    else if (result.kind === 'unpublished') status = 'inProgress'
+    else if (result.kind === 'other') reasons.push('other')
+    // 數字成績保留原始分數與 outcome='numeric'，是否及格由套用規則的 passingScore 即時判定。
     return {
       recordId: `ais:${course.id}`, sourceRecordId: course.id, termId: course.termId,
       courseCode: course.courseCode, name: course.courseTitle, classSection: course.classSection,
-      credits: course.credits, category, status, sourceRequirement: course.selection,
+      credits: course.credits, category: 'unknown', status, sourceRequirement: course.selection,
       semesterScore: course.semesterScore, provisionalScore: course.provisionalScore,
       outcome: result.kind, numericScore: result.score, reviewReasons: reasons,
     }

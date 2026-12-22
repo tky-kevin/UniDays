@@ -80,14 +80,13 @@ describe('OIDC／工作階段路由', () => {
     expect(setCookie).toContain('SameSite=Lax')
   })
 
-  it('有效 cookie → GET 200（role、deptScopes、no-store），DELETE → 204 後同一 cookie 401', async () => {
+  it('有效 cookie → GET 200（role、no-store），DELETE → 204 後同一 cookie 401', async () => {
     const cookie = await cookieFor()
     const session = await fetch(`${base}/auth/session`, { headers: { Cookie: cookie } })
-    const body = (await session.json()) as { data: { role: string; deptScopes: string[]; user: { email: string } } }
+    const body = (await session.json()) as { data: { role: string; user: { email: string } } }
 
     expect(session.status).toBe(200)
     expect(body.data.role).toBe('student')
-    expect(body.data.deptScopes).toEqual([])
     expect(body.data.user.email).toBe('test-auth@example.edu')
     expect(session.headers.get('cache-control')).toBe('no-store')
 

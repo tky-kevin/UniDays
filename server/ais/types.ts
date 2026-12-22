@@ -9,9 +9,6 @@ export type GradeOutcome = 'numeric' | 'passed' | 'failed' | 'withdrawn' | 'exem
 export interface GradePolicy {
   readonly version: string
   readonly source: string
-  /** Omit when no verified numeric grading policy is available. No default passing score. */
-  readonly numericPassingScore?: number
-  readonly countExemptCredits?: boolean
 }
 export interface AcademicRecord extends CourseRecord {
   readonly sourceRecordId: string

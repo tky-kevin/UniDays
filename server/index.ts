@@ -10,16 +10,21 @@ import { loadDotEnv, readAisConfig, readAuthConfig, readConfig } from './env.js'
 import type { AisConfigValues, AuthConfigValues } from './env.js'
 import { createRulesRoutes } from './routes/rules.js'
 import { createProgressRoutes } from './routes/progress.js'
-import { createStudentRoutes } from './routes/student.js'
+import { createStudentDataRoutes } from './routes/records.js'
 import { createCatalogRoutes } from './routes/catalog.js'
 import { createPlanRoutes } from './routes/plan.js'
 import { createAuthRoutes } from './routes/auth.js'
 import { createSyncRoutes } from './routes/sync.js'
-import { createAdminRoutes } from './routes/admin.js'
+import { createAccountRoutes } from './routes/account.js'
+import { createAdminManageRoutes } from './routes/admin-manage.js'
+import { createRuleSelectionRoutes } from './routes/rule-selection.js'
 import { createDemoRoutes } from './routes/demo.js'
+import { createPreferencesRoutes } from './routes/preferences.js'
+import { createGpaRoutes } from './routes/gpa.js'
+import { createImporterRoutes } from './routes/importers.js'
+import { createImportsRoutes } from './routes/imports.js'
 import { createStaticRoutes } from './static.js'
 import { AisSyncService } from './ais/sync.js'
-import { loadClassificationTable } from './ais/classify.js'
 
 loadDotEnv()
 
@@ -53,19 +58,7 @@ const query: QueryFn = async (text, params) => {
   return { rows: result.rows }
 }
 
-// 課程分類資料是同步的必要輸入：壞掉時寧可起不來，也不要同步出錯誤的分類。
-let syncService: AisSyncService
-try {
-  syncService = new AisSyncService({ config: aisConfig, query, classification: loadClassificationTable() })
-} catch (error) {
-  console.error(
-    JSON.stringify({
-      level: 'error',
-      message: `無法載入課程分類資料（data/rules/113-cse-classification.json）：${error instanceof Error ? error.message : String(error)}`,
-    }),
-  )
-  process.exit(1)
-}
+const syncService = new AisSyncService({ config: aisConfig, query })
 
 // 前端建置產物存在才掛靜態服務；沒 build 過就只提供 API（訊息會顯示在啟動日誌）。
 const distDir = path.resolve(process.cwd(), 'dist')
@@ -88,13 +81,19 @@ const server = createServer(
     routes: [
       ...createRulesRoutes({ query }),
       ...createProgressRoutes({ query, ...identityOptions }),
-      ...createStudentRoutes({ query, ...identityOptions }),
+      ...createStudentDataRoutes({ query, ...identityOptions }),
+      ...createPreferencesRoutes({ query, ...identityOptions }),
+      ...createGpaRoutes({ query, ...identityOptions }),
+      ...createImporterRoutes({ service: syncService, aisConfigured: true }),
+      ...createImportsRoutes({ query, ...identityOptions }),
       ...createCatalogRoutes({ query }),
       ...createPlanRoutes({ query, ...identityOptions }),
       ...createAuthRoutes({ query, config: authConfig }),
       ...createDemoRoutes({ query, nodeEnv: identityOptions.nodeEnv }),
-      ...createSyncRoutes({ query, service: syncService, ...identityOptions }),
-      ...createAdminRoutes({ query, ...identityOptions }),
+      ...createSyncRoutes({ query, service: syncService, aisConfigured: true, ...identityOptions }),
+      ...createAccountRoutes({ query, ...identityOptions }),
+      ...createAdminManageRoutes({ query, ...identityOptions }),
+      ...createRuleSelectionRoutes({ query, ...identityOptions }),
       ...staticRoutes,
     ],
   }),

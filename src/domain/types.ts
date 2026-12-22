@@ -1,5 +1,5 @@
 export type CourseCategory = 'required' | 'elective' | 'unknown'
-export type CourseStatus = 'passed' | 'failed' | 'unknown'
+export type CourseStatus = 'passed' | 'failed' | 'inProgress' | 'unknown'
 
 export interface CourseRecord {
   readonly recordId: string
@@ -43,7 +43,7 @@ export interface ConditionResult {
   readonly countedRecords: readonly CourseRecord[]
 }
 
-export type ExclusionReason = 'duplicate-record' | 'failed' | 'unknown' | 'duplicate-course'
+export type ExclusionReason = 'duplicate-record' | 'failed' | 'inProgress' | 'unknown' | 'duplicate-course'
 
 export interface ExcludedRecord {
   readonly record: CourseRecord

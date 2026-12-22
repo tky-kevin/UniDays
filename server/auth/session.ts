@@ -5,7 +5,7 @@ import type { QueryFn } from '../app.js'
 export interface SessionRecord {
   userId: string
   email: string
-  role: 'student' | 'sysadmin'
+  role: 'student' | 'admin' | 'sysadmin'
   googleSub: string
   expiresAt: Date
 }
@@ -43,7 +43,7 @@ export async function readSession(query: QueryFn, token: string): Promise<Sessio
     [hashToken(token)],
   )
   const row = result.rows[0] as
-    | { user_id: string; expires_at: Date; email: string; role: 'student' | 'sysadmin'; google_sub: string }
+    | { user_id: string; expires_at: Date; email: string; role: 'student' | 'admin' | 'sysadmin'; google_sub: string }
     | undefined
   if (!row) return null
   return {

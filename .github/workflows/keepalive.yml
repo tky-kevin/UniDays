@@ -1,0 +1,30 @@
+name: Render keep-alive
+
+# 免費保活：GitHub Actions 每 5 分鐘戳 Render 的 /healthz，避免免費服務 15 分鐘無流量休眠。
+# 部署完成後在 repo Settings → Variables 設定 RENDER_URL（或 gh variable set RENDER_URL --body "https://xxx.onrender.com"）。
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: render-keepalive
+  cancel-in-progress: true
+
+jobs:
+  ping:
+    name: ping
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Ping Render health endpoint
+        env:
+          RENDER_URL: ${{ vars.RENDER_URL }}
+        run: |
+          if [ -z "$RENDER_URL" ]; then
+            echo "RENDER_URL repository variable is not set; skipping."
+            exit 0
+          fi
+          curl -fsS --retry 3 --retry-delay 10 --max-time 90 "${RENDER_URL%/}/healthz"

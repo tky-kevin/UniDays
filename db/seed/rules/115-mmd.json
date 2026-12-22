@@ -1,0 +1,46 @@
+{
+  "schemaVersion": "2.0",
+  "name": "商船學系 115 入學 日間學士班",
+  "school": "國立臺灣海洋大學",
+  "totalCredits": 136,
+  "passingScore": 60,
+  "typeMap": {
+    "必修": "REQ",
+    "選修": "ELE",
+    "通識": "CE"
+  },
+  "categories": [
+    { "id": "CE", "name": "共同教育", "minCredits": 28 },
+    { "id": "REQ", "name": "系定專業必修", "minCredits": 70 },
+    { "id": "ELE", "name": "系定主領域選修", "minCredits": 38 }
+  ],
+  "checklist": [
+    { "id": "conduct", "label": "操行成績各學期及格" },
+    { "id": "sea", "label": "海上實習（選修，非畢業必要條件）", "note": "依 115 學年度課程設計，海上實習為選修。" }
+  ],
+  "advanced": {
+    "priority": ["CE", "REQ", "ELE"],
+    "subCategories": [
+      { "id": "managerial", "name": "管理級專業選修", "parent": "ELE", "minCredits": 18 }
+    ],
+    "caps": [
+      { "scope": "category", "id": "ELE", "maxCredits": 44 }
+    ],
+    "classify": [
+      { "match": { "nameContains": "通識" }, "to": "CE", "tags": ["general"] },
+      { "match": { "codePrefix": "B9" }, "to": "CE", "tags": ["general"] },
+      { "match": { "nameContains": "航海" }, "to": "ELE", "tags": ["mainField"] },
+      { "match": { "nameContains": "船務" }, "to": "ELE", "tags": ["mainField"] },
+      { "match": { "nameContains": "輪機" }, "to": "ELE", "tags": ["mainField"] },
+      { "match": { "nameContains": "航運" }, "to": "ELE", "tags": ["mainField"] }
+    ],
+    "exclude": [
+      { "nameContains": "軍訓" },
+      { "nameContains": "服務學習" }
+    ],
+    "tagRules": [
+      { "tag": "mainField", "minCredits": 38 }
+    ],
+    "termCredits": { "min": 9, "max": 27 }
+  }
+}

@@ -1,107 +1,92 @@
-// 修課計畫（api-spec §7.13）。
+// 規劃 API client：多份 plans／plan_items、評估比較與規劃驗證器。
 import { apiFetch } from './client'
+import type { CheckResult, PlanItemInput, RuleDefinition } from '../rules/types'
+import type { PlanValidationResult } from '../rules/planValidator'
+import type { RuleDetailDto } from './rules'
 
-export interface PlanItem {
-  courseCode: string
-  sectionId: string
-  offeringId: string
-  sourcePkno: string | null
-  courseName: string
-  credits: number
-  category: string
-  tags: string[]
-  source: string
-  catalog: {
-    courseName: string
-    credits: number
-    department: string | null
-    requirementKind: string | null
-    primaryArea: string | null
-    secondaryArea: string | null
-  } | null
-  prerequisites: {
-    textZh: string | null
-    textEn: string | null
-    codes: string[]
-    confidence: string | null
-  } | null
-  offerings: Array<{
-    offeringId: string
-    term: string
-    section: string
-    instructors: string[]
-    meetingSlots: Array<{ weekday: number; periodCode: string; room?: string | null }>
-    scheduleStatus: string
-    classroom: string | null
-    distanceLearning: boolean | null
-  }>
-  offeredTerms: string[]
-  alreadyPassed: boolean
-  risk: {
-    prerequisite: 'met' | 'missing' | 'none' | 'unknown'
-    offering: 'offered' | 'historical' | 'unknown'
-    conflict: 'none' | 'conflict' | 'unknown'
-  }
-}
-
-export interface PlanData {
-  term: string | null
-  items: PlanItem[]
-  conflicts: Array<{ aCourseCode: string; bCourseCode: string; weekday: number; periodCode: string }>
+export interface PlanSummary {
+  id: string
+  ownerId: string
+  ruleId: string
+  ruleName: string | null
+  name: string
+  itemCount: number
+  totalCredits: number
+  createdAt: string | null
   updatedAt: string | null
 }
 
-export interface PlanInputItem {
-  courseCode: string
-  sectionId?: string
-  offeringId?: string
+export interface PlanItem extends PlanItemInput {
+  id: string
+  sort: number
 }
 
-// plan-export v1：S1 僅凍結型別與 client，server 實作見 S4。
-// App 與瀏覽器擴充共用同一形狀，fill-only。
-// 主鍵是 offeringId（課號可重複）；sourcePkno 僅備援；display 只供人工確認。
-export interface PlanExportItem {
-  courseCode: string
-  sectionId: string
-  offeringId: string
-  sourcePkno: string | null
-  order: number
-  backupFor: string | null
-  display?: {
-    courseName: string
-    instructors: string[]
-    meetingSlots: Array<{ weekday: number; periodCode: string; room?: string | null }>
-    classroom: string | null
-  } | null
+export interface PlanDetail {
+  id: string
+  ownerId: string
+  ruleId: string
+  ruleName: string | null
+  name: string
+  createdAt: string | null
+  updatedAt: string | null
+  items: PlanItem[]
 }
 
-export interface PlanExportData {
-  format: 'plan-export-v1'
-  term: string
-  items: PlanExportItem[]
-  exportedAt: string
+export interface CompareResult {
+  left: { plan: PlanDetail; rule: RuleDetailDto; result: CheckResult }
+  right: { plan: PlanDetail; rule: RuleDetailDto; result: CheckResult }
+  compare: {
+    totalGapLeft: number
+    totalGapRight: number
+    totalDelta: number
+    categories: Array<{ id: string; name: string; gapLeft: number; gapRight: number; delta: number }>
+  }
 }
 
-export function loadPlan(term?: string): Promise<PlanData> {
-  const query = term ? `?term=${encodeURIComponent(term)}` : ''
-  return apiFetch<PlanData>(`/api/me/plan${query}`)
+export function listPlans(): Promise<{ plans: PlanSummary[] }> {
+  return apiFetch<{ plans: PlanSummary[] }>('/api/me/plans')
 }
 
-export function savePlan(term: string, items: readonly PlanInputItem[]): Promise<PlanData> {
-  return apiFetch<PlanData>('/api/me/plan', {
-    method: 'PUT',
-    body: JSON.stringify({
-      term,
-      items: items.map((item) => ({
-        courseCode: item.courseCode,
-        sectionId: item.sectionId ?? '',
-        offeringId: item.offeringId ?? '',
-      })),
-    }),
+export function getPlan(planId: string): Promise<{ plan: PlanDetail }> {
+  return apiFetch<{ plan: PlanDetail }>(`/api/me/plans/${encodeURIComponent(planId)}`)
+}
+
+export function createPlan(input: { name: string; ruleId?: string; items?: PlanItemInput[] }): Promise<{ plan: PlanDetail }> {
+  return apiFetch<{ plan: PlanDetail }>('/api/me/plans', {
+    method: 'POST',
+    body: JSON.stringify(input),
   })
 }
 
-export function loadPlanExport(term?: string): Promise<PlanExportData> {
-  const query = term ? `?term=${encodeURIComponent(term)}` : ''
-  return apiFetch<PlanExportData>(`/api/me/plan/export${query}`)
+export function updatePlan(
+  planId: string,
+  input: { name?: string; ruleId?: string; items?: PlanItemInput[] },
+): Promise<{ plan: PlanDetail }> {
+  return apiFetch<{ plan: PlanDetail }>(`/api/me/plans/${encodeURIComponent(planId)}`, {
+    method: 'PUT',
+    body: JSON.stringify(input),
+  })
 }
+
+export function deletePlan(planId: string): Promise<{ deleted: boolean; id: string }> {
+  return apiFetch<{ deleted: boolean; id: string }>(`/api/me/plans/${encodeURIComponent(planId)}`, {
+    method: 'DELETE',
+  })
+}
+
+export function validatePlanItems(
+  planId: string,
+  items?: PlanItemInput[],
+): Promise<PlanValidationResult> {
+  return apiFetch<PlanValidationResult>(`/api/me/plans/${encodeURIComponent(planId)}/validate`, {
+    method: 'POST',
+    body: JSON.stringify(items ? { items } : {}),
+  })
+}
+
+export function comparePlans(left: string, right: string): Promise<CompareResult> {
+  const params = new URLSearchParams({ left, right })
+  return apiFetch<CompareResult>(`/api/me/plans/compare?${params.toString()}`)
+}
+
+export type { PlanItemInput, RuleDefinition }

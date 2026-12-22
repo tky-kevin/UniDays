@@ -1,22 +1,13 @@
 import { useEffect, useState } from 'react'
-
-interface DemoIdentity {
-  sub: string
-  email: string
-  role: 'student' | 'sysadmin'
-}
-
-interface DemoResponse {
-  enabled: boolean
-  current: string
-  identities: DemoIdentity[]
-}
-
-const LABELS: Record<string, string> = {
-  'dev-student': '學生（113 資工）',
-  'dev-admin': '系所管理員（cse）',
-  'dev-sysadmin': '系統管理員',
-}
+import { DEMO_IDENTITY_LABELS, type DemoResponse } from './demoIdentities'
+import { Label } from '@/components/ui/label'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 
 /**
  * 只在非 production 顯示；切換後直接換頁，避免停留在沒有權限的頁面。
@@ -66,15 +57,27 @@ export function DemoIdentitySwitch() {
       : [{ sub: data.current, email: '', role: 'student' as const }, ...data.identities]
 
   return (
-    <label className="demo-switch">
-      <span>Demo 身分</span>
-      <select value={data.current} disabled={busy} onChange={(event) => void change(event.target.value)}>
-        {options.map((identity) => (
-          <option key={identity.sub} value={identity.sub}>
-            {LABELS[identity.sub] ?? identity.sub}
-          </option>
-        ))}
-      </select>
-    </label>
+    <div className="flex items-center gap-2">
+      <Label htmlFor="demo-identity" className="hidden text-caption text-muted-foreground sm:inline">
+        Demo 身分
+      </Label>
+      <Select value={data.current} disabled={busy} onValueChange={(value) => void change(value)}>
+        <SelectTrigger
+          id="demo-identity"
+          size="sm"
+          aria-label="Demo 身分"
+          className="min-w-28 text-caption"
+        >
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {options.map((identity) => (
+            <SelectItem key={identity.sub} value={identity.sub}>
+              {DEMO_IDENTITY_LABELS[identity.sub] ?? identity.sub}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
   )
 }

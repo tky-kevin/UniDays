@@ -3,6 +3,19 @@ import type { FormEvent } from 'react'
 import { ProgressApiError } from '../data/mockProgress'
 import { updateProfile } from '../api/profile'
 import type { Program } from '../api/profile'
+import { Alert } from './Alert'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { Caption, H2, Muted, Small } from '@/components/ui/typography'
 
 // 入學年度是民國年三位數（100–130，例如 113）；超出範圍或不是整數就不送出。
 const ENTRY_YEAR_PATTERN = /^\d{3}$/
@@ -61,95 +74,94 @@ export function ProfileForm({ initial, onSaved }: ProfileFormProps) {
   }
 
   return (
-    <section className="state-panel profile-form" aria-labelledby="profile-form-title">
-      <h2 id="profile-form-title">補齊系所與入學年度</h2>
-      <p>
-        你的帳號還沒有完整的系所與入學年度，系統決定不出要套用哪一份畢業規則。補齊後會自動重新載入進度；
-        沒有對應的規則版本時不會改套其他年度。
-      </p>
+    <Card aria-labelledby="profile-form-title">
+      <CardHeader>
+        <H2 id="profile-form-title">補齊系所與入學年度</H2>
+        <Muted>
+          你的帳號還沒有完整的系所與入學年度，系統決定不出要套用哪一份畢業規則。補齊後會自動重新載入進度；
+          沒有對應的規則版本時不會改套其他年度。
+        </Muted>
+      </CardHeader>
 
-      <form className="profile-form-fields" onSubmit={submit} noValidate>
-        <div className="form-field">
-          <label htmlFor="profile-dept">系所代碼</label>
-          <input
-            id="profile-dept"
-            name="deptId"
-            type="text"
-            autoComplete="off"
-            value={deptId}
-            aria-invalid={deptError !== null}
-            aria-describedby={deptError ? 'profile-dept-error' : undefined}
-            onChange={(event) => {
-              setDeptId(event.target.value)
-              if (deptError) setDeptError(null)
-            }}
-          />
-          {deptError ? (
-            <p className="field-error" id="profile-dept-error" role="alert">
-              {deptError}
-            </p>
-          ) : null}
-        </div>
-
-        <div className="form-field">
-          <label htmlFor="profile-entry-year">入學年度（民國年）</label>
-          <input
-            id="profile-entry-year"
-            name="entryYear"
-            type="text"
-            inputMode="numeric"
-            placeholder="113"
-            maxLength={3}
-            value={entryYear}
-            aria-invalid={entryYearError !== null}
-            aria-describedby={entryYearError ? 'profile-entry-year-error' : 'profile-entry-year-hint'}
-            onChange={(event) => {
-              setEntryYear(event.target.value)
-              if (entryYearError) setEntryYearError(null)
-            }}
-          />
-          {entryYearError ? (
-            <p className="field-error" id="profile-entry-year-error" role="alert">
-              {entryYearError}
-            </p>
-          ) : (
-            <p className="field-hint" id="profile-entry-year-hint">
-              三位數民國年，例如 113。
-            </p>
-          )}
-        </div>
-
-        <div className="form-field">
-          <label htmlFor="profile-program">學制</label>
-          <select
-            id="profile-program"
-            name="program"
-            value={program}
-            onChange={(event) => setProgram(event.target.value as Program)}
-          >
-            <option value="day">日間部</option>
-            <option value="night">夜間部</option>
-          </select>
-        </div>
-
-        {submitError ? (
-          <div className="alert alert-danger" role="alert">
-            <div>
-              <strong>{submitError.code}</strong>
-              <div className="alert-body">{submitError.message}</div>
-            </div>
+      <CardContent>
+        <form className="grid gap-3" onSubmit={submit} noValidate>
+          <div className="grid gap-1.5">
+            <Label htmlFor="profile-dept">系所代碼</Label>
+            <Input
+              id="profile-dept"
+              name="deptId"
+              type="text"
+              autoComplete="off"
+              value={deptId}
+              aria-invalid={deptError !== null}
+              aria-describedby={deptError ? 'profile-dept-error' : undefined}
+              onChange={(event) => {
+                setDeptId(event.target.value)
+                if (deptError) setDeptError(null)
+              }}
+            />
+            {deptError ? (
+              <Caption className="text-destructive" id="profile-dept-error" role="alert">
+                {deptError}
+              </Caption>
+            ) : null}
           </div>
-        ) : null}
 
-        <div className="profile-form-actions">
-          <button type="submit" className="button-primary" disabled={pending}>
-            {pending ? '儲存中…' : '儲存'}
-          </button>
-          <span className="field-hint" role="status">
-            {saved ? '已儲存，正在重新載入進度…' : ''}
-          </span>
-        </div>
-      </form>
-    </section>
+          <div className="grid gap-1.5">
+            <Label htmlFor="profile-entry-year">入學年度（民國年）</Label>
+            <Input
+              id="profile-entry-year"
+              name="entryYear"
+              type="text"
+              inputMode="numeric"
+              placeholder="113"
+              maxLength={3}
+              value={entryYear}
+              aria-invalid={entryYearError !== null}
+              aria-describedby={entryYearError ? 'profile-entry-year-error' : 'profile-entry-year-hint'}
+              onChange={(event) => {
+                setEntryYear(event.target.value)
+                if (entryYearError) setEntryYearError(null)
+              }}
+            />
+            {entryYearError ? (
+              <Caption className="text-destructive" id="profile-entry-year-error" role="alert">
+                {entryYearError}
+              </Caption>
+            ) : (
+              <Caption id="profile-entry-year-hint">三位數民國年，例如 113。</Caption>
+            )}
+          </div>
+
+          <div className="grid gap-1.5">
+            <Label htmlFor="profile-program">學制</Label>
+            <Select value={program} onValueChange={(value) => setProgram(value as Program)}>
+              <SelectTrigger id="profile-program" name="program" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="day">日間部</SelectItem>
+                <SelectItem value="night">夜間部</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          {submitError ? (
+            <Alert tone="danger" title={submitError.code}>
+              {submitError.message}
+            </Alert>
+          ) : null}
+
+          <div className="flex flex-wrap items-center gap-3">
+            <Button type="submit" disabled={pending}>
+              {pending ? '儲存中…' : '儲存'}
+            </Button>
+            <Small className="text-muted-foreground" role="status">
+              {saved ? '已儲存，正在重新載入進度…' : ''}
+            </Small>
+          </div>
+        </form>
+      </CardContent>
+    </Card>
   )
 }

@@ -1,158 +1,153 @@
-# NTOUER Academic Planner — Iteration 2
+# UniDays — 通用畢業檢核與修課規劃平台
 
-[![CI](https://github.com/tky-kevin/ntouer-academic-planner/actions/workflows/ci.yml/badge.svg)](https://github.com/tky-kevin/ntouer-academic-planner/actions/workflows/ci.yml)
+UniDays（NTOUER Academic Planner）是一個可服務**任意學校、系所與入學年度**的畢業檢核平台。平台管理員維護官方規則；學生可套用官方／公開規則（系統自動建立個人副本）、自建與分享規則、匯入或手動建立修課紀錄、分類課程、查看三種視角的畢業進度，並建立多份修課規劃與比較缺口。
 
-海大智慧修課與畢業規劃系統。I2 交付：
+> **定位**：自主規劃參考工具，不是學校正式畢業審核。規則檢核只依賴「**修課紀錄 ＋ 規則 ＋ 學生分類指定**」；課程主檔只用於課程搜尋與規劃驗證（開課、先修、衝堂）。
 
-1. **學生端畢業進度頁**（`/`）：已完成／含修課中兩個情境、總學分、條件群組與缺口優先、條件卡三態、未解衝突、條件明細（採計／缺少／上限／條文依據）、**手動設定無法自動判定的條件**，以及四種狀態（Loading／Empty／Error／無權限）。全部打真 API。
-2. **學生端修課紀錄頁**（`/records`）：列出 AIS 快照與個人新增紀錄，可搜尋、篩選、**待確認分類**、**CSV 匯入**、修正學分／分類／狀態／課名、排除、恢復原始值、新增與刪除個人紀錄。
-3. **學生端修課規劃頁**（`/plan`）：選未來學期、搜尋課程主檔、加入／移除課程、儲存、以 `scenario=planned` 重算 what-if、顯示缺口收斂與先修／開課／衝堂風險；結果明確標示參考用。
-4. **AIS 教務資料同步**：驗證碼兩段式（顯示驗證碼圖 → 輸入四碼 → 寫入快照）；帳密只存在伺服器記憶體，不落庫、不進日誌、不回前端。見 [api-spec.md §7.6](docs/design/api-spec.md)。
-5. **課程主檔 ingestion**：`npm run catalog:ingest` 匯入目標系所／學期的課程與開課紀錄；`npm run catalog:details` 補先修原文、時段、領域。只做 bounded catalog，不宣稱全校完整。
-6. **管理端**：`/admin`（待處理 dashboard、規則版本清單、建立草稿）、`/admin/validate`（**form-first 編輯器＋JSON fallback**、結構驗證、測試、送審）、`/admin/review`（人類可讀差異、影響摘要、發布前檢查清單、核准／退回／發布、稽核紀錄）。三頁都打真 API；學生端與管理端共用同一個 SPA。
-7. **後端**：`node:http`＋`pg`（沒有 ORM）、統一回應 envelope、`/healthz`、`GET /api/me/progress`、`GET/POST/PATCH/DELETE /api/me/records`、`GET /api/courses`、`GET /api/courses/{courseCode}`、`GET/PUT /api/me/plan`、`PUT/DELETE /api/me/condition-overrides/{id}`、`GET /api/admin/rules`、`GET /api/rules/{versionId}`、Google OIDC 工作階段、AIS 同步、規則發布流程。
+## 主要功能
 
-需求與設計的入口是 [docs/README.md](docs/README.md)；API 契約是 [api-spec.md](docs/design/api-spec.md)＋[openapi.yaml](docs/design/openapi.yaml)。
+- **帳號與權限**：Google OIDC（授權碼 + PKCE）／本機 Demo 身分、HttpOnly 可撤銷 session、學生／平台管理員（admin）／最高管理員（sysadmin）。
+- **單一規則引擎**：`evaluate(rule, records, ctx) -> CheckResult`（`src/rules/engine.ts`），純函式；單一 `RuleDefinition` JSON（基本欄位＋`advanced`）由 `src/rules/schema.ts` 白名單驗證。
+  - 分類優先序：`exclude` → 學生 `assignments` → `classify`（依 priority）→ `typeMap` → 待分類。
+  - 支援分類上限與 `overflowTo`、tag 上限、子分類 min/max/tags、requirements 與課號 `aliases`、tagRules、checklist derive、三種情境（已完成／包含修課中／包含規劃中）、規劃項目貢獻與 diff。
+  - 同一份規則引擎與及格判定 `isPassed()` 同時供 GPA、進度、規劃與測試使用。
+- **進度頁**：四段進度條（已得／修課中／規劃中／尚缺）、分類目標 inline 編輯、子分類上下限（例如跨域永續至少 2、其他領域無最低上限 4）、指定課程缺少清單、checklist 覆蓋／恢復自動、課程列分類下拉與「領域／標籤」手動指定 Popover。
+- **修課紀錄與通用匯入**：CRUD、搜尋／篩選／排序、CSV／JSON／貼上／欄位對應、AI 轉換成績單、缺學分必填補、預覽（新增／更新／重複／無效）、批次提交與整批撤銷。
+- **AI 課程分類**：依目前選用規則動態產生提示詞（主分類、typeMap、全部子分類與可用標籤、完整 classify 線索、待分類課程欄位）；貼回 `ntouer.classify/v1` JSON 驗證後預覽並寫入分類指定。
+- **規劃頁**：多份規劃、手動或課程主檔加入課程、項目快照（規劃不寫入 records）、規劃驗證器（學期學分、開課學期、先修、衝堂）、試算與貢獻明細、兩方案並排比較。
+- **成績頁**：整體／主修加權平均、平均績點、取得學分、每學期趨勢；`passingScore` 唯一由目前規則決定（無規則用系統預設 60）；計分規定只做等第／績點對照並可自訂。
+- **規則編輯與管理端**：共用 `RuleEditorForm`（進階設定預設收起並顯示項目數）、個人規則／公開分享、官方規則草稿→發布（發布後唯讀）、建立副本、刪除、規則測試案例、帳號角色管理。
+- **其他**：規則選擇卡、全域搜尋（Ctrl/⌘K）、深淺色主題、帳戶設定與頭像裁切、海大 AIS 同步 adapter（選用；未配置不影響其他功能）、課程主檔查詢與 bounded catalog ingestion。
 
-I1 的 demo 畫面保存在 git tag **`i1-demo`**（`git show i1-demo:src/App.tsx`）。
+## 核心架構
+
+- **規則 JSON**：`db/seed/rules/113-cse.json`（113 資工）、`115-mmd.json`（115 商船）為官方規則範例；`src/rules/types.ts` 定義完整契約。規則 schema 與系所無關，可套用任意系所（測試見 `src/rules/genericRule.test.ts`）。
+- **個人副本**：選用官方／公開規則時以 `(owner_id, base_rule_id)` 唯一鍵建立並沿用 `usr-*` 私人副本，複製 checklist 狀態；不影響官方規則，可還原。
+- **無版本鏈**：已發布規則不可修改（PUT 回 409 `RULE_VERSION_IMMUTABLE`）；修改流程為「建立副本 → 修改草稿 → 發布新規則 → 手動刪除舊規則」。
+- **資料模型**：`rules`、`records`、`assignments`、`checklist_states`、`plans`、`plan_items`、`import_batches`、`import_items`、`users`、`sessions`、`user_rule_selections`、`user_preferences`、`user_avatars`、`courses`、`course_offerings`、`course_prerequisites` 等（migration `0040` 重整）。
+- 完整文件：
+  - [文件索引](docs/README.md)
+  - [使用者需求文件（URD）](docs/requirements/urd.md)
+  - [軟體需求文件（SRD）](docs/requirements/srs.md)
+  - [軟體設計文件（SDD）](docs/design/sdd.md)
+  - [測試文件（TD）](docs/design/test-plan.md)
+  - [權威規則引擎與資料模型決策](docs/design/unified-rule-engine.md)
 
 ## 安裝與執行
 
-需要 Node.js 22.12 以上（建議 Node 24 LTS）、npm、Docker。
-
-### 方式 A：一鍵起整套（同源，推薦）
-
-```powershell
-Copy-Item .env.example .env.local   # 至少填 SESSION_SECRET、Google OIDC；要同步再填 AIS_ACCOUNT/AIS_PASSWORD
-docker compose up -d --build        # db: 127.0.0.1:5433、app: 127.0.0.1:3000
-curl.exe -s http://127.0.0.1:3000/healthz
-```
-
-- entrypoint 會自動等資料庫 → 套用遷移 →（`SEED_ON_START=1`，compose 預設）種子資料 → 啟動 API。
-- API 同時服務 `dist/`，所以 Google OIDC 的 `http://localhost:3000/auth/callback` 與 cookie 都在同一個 origin。
-- `docker compose down` 保留資料 volume；`down -v` 才是重置。
-- 映像以非 root `node` 執行、不掛原始碼；`SEED_ON_START` 預設 `0`（正式環境不要自動寫種子）。
-
-### 方式 B：本機開發（兩個終端機）
+需要 Node.js 22.12 以上（建議 24 LTS）、npm、Docker／PostgreSQL。
 
 ```powershell
 npm ci
-docker compose up -d db
+Copy-Item .env.example .env.local   # 至少填 DATABASE_URL、SESSION_SECRET；Google OIDC 選填
 npm run db:migrate
 npm run db:seed
-Copy-Item .env.example .env.local   # 填值
-
-npm run start:api    # API http://localhost:3000（同源時也服務 dist/）
-npm run dev          # Vite http://localhost:5173，/api 與 /auth 會 proxy 到 3000
+npm run dev:api                     # API http://localhost:3000
+npm run dev                         # Vite http://localhost:5173（proxy /api 與 /auth）
 ```
 
-`GET /healthz` 應回 `{"data":{"db":"ok"},"meta":{…}}`；資料庫停止時回 503 `INTERNAL`。
+或一鍵 Docker（同源服務 `dist/` 與 API）：
 
-### 環境變數
+```powershell
+docker compose up -d --build
+curl.exe -s http://127.0.0.1:3000/healthz
+```
 
-完整清單與註解在 [.env.example](.env.example)。最常動的幾個：
+### 環境變數重點
 
 | 變數 | 用途 |
 | --- | --- |
-| `DATABASE_URL` | 本機預設 `postgres://planner:planner@localhost:5433/planner` |
-| `SESSION_SECRET` | 必填；session cookie 與 OIDC state cookie 的簽章金鑰 |
-| `GOOGLE_CLIENT_ID`／`GOOGLE_CLIENT_SECRET`／`GOOGLE_REDIRECT_URI` | Google OIDC；redirect URI 需與 Console 完全一致 |
-| `AIS_ACCOUNT`／`AIS_PASSWORD` | AIS 帳密；只在伺服器上，不進資料庫／日誌／前端 |
-| `AIS_GRADE_PASSING_SCORE` | 數字成績及格門檻；留空則數字成績一律 `unknown`（不假設） |
-| `AIS_TIMETABLE_YEAR`／`AIS_TIMETABLE_TERM` | 選填；設定後同步會含「本學期修課中」 |
-| `DEV_USER_SUB` | 沒有 session 且 `NODE_ENV != production` 時的本機替身身分 |
+| `DATABASE_URL` | PostgreSQL 連線字串 |
+| `SESSION_SECRET` | 必填；session cookie 簽章 |
+| `GOOGLE_CLIENT_ID`／`GOOGLE_CLIENT_SECRET`／`GOOGLE_REDIRECT_URI` | Google OIDC（正式環境）；本機可用 Demo 身分 |
+| `AIS_ACCOUNT`／`AIS_PASSWORD`／`AIS_TIMETABLE_YEAR`／`AIS_TIMETABLE_TERM` | 選填；海大 AIS 同步（未設定時其他功能正常） |
+| `AIS_OCR_URL`／`AIS_OCR_TOKEN` | 選填；AIS 驗證碼 OCR，失敗退回人工 |
+| `DEV_USER_SUB` | 非 production 的預設 Demo 身分 |
+| `AIS_PROTOCOL_DIR` | 選填；執行 `catalog:ingest`／`catalog:details` 時指向 `ntou-ais-protocol` |
 
-### 登入與開發身分
+`AIS_GRADE_PASSING_SCORE` 已移除：數字成績一律依目前規則 `passingScore` 即時判定。
 
-- **Demo 身分切換**：非 production 時，頁首（學生端）與管理端工具列有「Demo 身分」下拉；可直接切換 `dev-student`／`dev-admin`，不用改 `DEV_USER_SUB` 或重啟 API。切換寫入 `planner_demo_identity` cookie，production 完全忽略。
-- **瀏覽器登入**：`http://localhost:3000/auth/google/start` → Google → `/auth/callback` → 設 `planner_session`（HttpOnly、SameSite=Lax；資料庫只存 SHA-256）。
-- **本機替身**：還沒設定 Google 時，`GET /api/me/progress` 會用 `DEV_USER_SUB`（預設 `dev-student`，113 資工、52 筆紀錄）。`production` 一律忽略這個值。
-- **修課中狀態**：AIS 成績 `outcome=unpublished` 會存成 `inProgress`，不是 `unknown`；`scenario=inProgress` 會計入。
-- **課號顯示**：`sourceCourseCode` 保留 AIS 原始課號；種子資料沒有課號時顯示「未提供課號」。
-- **補學籍**：真實帳號第一次登入時沒有系所／入學年度，進度頁會顯示表單（`PATCH /api/me/profile`）。AIS 成績頁若帶系所名稱會自動對應；入學年度**不推論**，一律由學生填。
+### Demo 身分與課程主檔
 
-### 真實 AIS 同步怎麼運作
-
-1. 進度頁按「同步教務資料」→ `POST /api/me/sync/ais`，伺服器用 `AIS_ACCOUNT`／`AIS_PASSWORD` 登入到「需要驗證碼」為止，回傳驗證碼圖片（5 分鐘內有效）。
-2. 輸入四碼 → `POST /api/me/sync/ais/{syncId}`；伺服器讀歷年成績（設定時加讀當學期課表）、正規化、分類、寫入 `student_records`。
-3. 回應包含 `counts`、`unmatched`（**分類未確認**的課程）、`profile.missing`、`warnings`；失敗時**不動前次成功快照**。
-
-**驗證碼一定要人工輸入**（AIS 沒有提供免驗證碼的登入）。若設了 `AIS_OCR_URL` 會先試 OCR，失敗自動退回人工。
-
-### 課程主檔 ingestion
-
-課程主檔只做**目標系所／目標學期**的 bounded catalog，不宣稱全校完整。需要 `ntou-ais-protocol` 資料夾：
-
-```bash
-# 115-1 資工、商船的課程與開課紀錄
-AIS_PROTOCOL_DIR=C:/Users/tkyke/Desktop/ntou-ais-protocol npm run catalog:ingest -- --term 115-1 --dept 資訊工程 --dept 商船
-
-# 補課程明細：先修原文、上課時間、領域、教師、教室
-AIS_PROTOCOL_DIR=C:/Users/tkyke/Desktop/ntou-ais-protocol npm run catalog:details -- --term 115-1 --dept 資訊工程 --dept 商船
-```
-
-- 先修保留原文；只有 parser 明確給課號才會是 `parsed`，否則 `text-only`，規劃頁顯示「先修未驗證」。
-- 抓取失敗 fail closed，缺欄位保持 `null`；`course_catalog_sync_state` 記錄覆蓋率與警告。
-- 歷史開課不代表未來會開；規劃頁的風險 badge 會分開顯示 `offered`／`historical`／`unknown`。
-
-### demo 資料
-
-- `dev-student`：113 資工，135 學分，`overall = unconfirmed`（X01 未解衝突）。
-- `dev-admin`：cse 系所管理員（`google_sub='dev-admin'`）；要做管理端 demo，把 `.env.local` 的 `DEV_USER_SUB` 設成 `dev-admin` 再重啟 API。
-- `cse-113-day@1`：seed 預設種成 draft；本機要看進度頁需先發布（CI 的 `test:db` 會自己轉 published）。
-- 規則包樣本：`docs/design/examples/113-cse.json`、`115-mmd.json`。
-
-## 驗證指令
+- 非 production 頁首可切換 `dev-student`／`dev-admin`／`dev-sysadmin`；`db:seed` 建立兩份官方規則（`cse-113-day`、`mmd-115-day`）與 `dev-student` 示範紀錄。
+- 課程主檔初始為空（bounded catalog）；可用以下指令從海大公開目錄匯入指定學期／系所（`--all` 為該學期全部系所）：
 
 ```powershell
-npm test                                  # 單元／元件測試（42 檔 383 測試）
-npm run test:db                           # 需要 PostgreSQL 的整合測試（7 檔 25 測試）
-npm run build                             # tsc -b ＋ Vite 單一 SPA 建置 ＋ client boundary 檢查
-node docs/design/spike/run-cases.mjs      # spike 27 項（歷史證據，CI docs job 也會跑）
-node scripts/verify-rule-coverage.mjs     # 46 條覆蓋清單 → clauseId 對照（#18）
-node scripts/check-doc-links.mjs          # 文件相對連結
-npm run db:reclassify                     # 分類表修正後，重新分類已同步的 AIS 紀錄（不需重登 AIS）
+$env:AIS_PROTOCOL_DIR = "C:/Users/tkyke/Desktop/ntou-ais-protocol"
+npm run catalog:ingest -- --term 115-2 --all
+npm run catalog:details -- --term 115-2 --all --jobs 4
+```
+
+> 匯入資料不保證為全校完整歷年目錄；未匯入的課程仍可手動加入規劃。
+
+## 主要 API
+
+- 規則：`GET /api/rules?view=official|mine|public|search`、`GET/POST/PUT/DELETE /api/rules/:ruleId`、`POST /api/rules/:ruleId/restore`
+- 選用規則：`GET/PUT /api/me/rule-selection`（選用官方／公開規則時自動建立並沿用個人副本）
+- 進度：`GET /api/me/progress?scenario=completed|inProgress|planned&planId=`
+- 紀錄／分類／門檻：`GET/POST/PATCH/DELETE /api/me/records`、`GET/PUT/DELETE /api/me/assignments`、`POST /api/me/assignments/bulk`、`PUT/DELETE /api/me/checklist-states/:ruleId/:itemId`
+- 匯入：`GET /api/me/imports`、`POST /api/me/imports/preview`、`POST /api/me/imports`、`DELETE /api/me/imports/:batchId`
+- 規劃：`GET/POST /api/me/plans`、`GET/PUT/DELETE /api/me/plans/:planId`、`POST /api/me/plans/:planId/validate`、`GET /api/me/plans/compare?left=&right=`
+- 成績：`GET /api/me/gpa`（已移除 `passScore` 參數，使用目前選定規則 `passingScore`）
+- 課程主檔：`GET /api/courses`、`GET /api/courses/:courseCode`
+- 帳戶／偏好：`GET/PATCH /api/me/profile`、`GET/PUT/DELETE /api/me/avatar`、`GET/PATCH /api/me/preferences`、`GET /api/departments`
+- 管理端：`GET/POST /api/admin/manage/rules`、`GET/PUT/DELETE /api/admin/manage/rules/:ruleId`、`POST .../copy`、`POST .../publish`、`POST .../test`、`GET/PATCH /api/admin/manage/users`
+- 認證／同步：`GET /auth/google/start`、`GET /auth/callback`、`GET/DELETE /auth/session`、`POST /api/me/sync/ais`、`POST/DELETE /api/me/sync/ais/:syncId`、`GET /api/importers`
+- 詳細契約：[openapi.yaml](docs/design/openapi.yaml)、[api-spec.md](docs/design/api-spec.md)
+
+## 驗證與測試
+
+```powershell
+# 環境：Node 22+、已設定 DATABASE_URL 且套用 migration
+npm run db:migrate
+npm run db:seed
+npx tsc -p tsconfig.app.json --noEmit
+npx tsc -p tsconfig.server.json --noEmit
+npm test                    # 44 檔、228 測試（單元／元件／後端單元）
+npm run test:db             # 3 檔、15 測試（真實 PostgreSQL 整合）
+npm run test:migrations     # migration Up/Down 鏈（38 個 migration）
+npm run verify:perf         # 純引擎效能基準（NFR-02）
+npm run build               # tsc -b + Vite build + client boundary 檢查
+npm run check:docs          # 相對連結檢查
+node scripts/verify-rule-coverage.mjs
 npx --yes @redocly/cli@latest lint docs/design/openapi.yaml
 ```
 
-> Windows 上在 agent shell 跑 `npm run build` 若出現 esbuild 刪不掉暫存檔（`Access is denied`），把 `TEMP`／`TMP` 指到工作區即可；CI（ubuntu）正常。
+目前結果（2026/12/22）：所有指令通過；`npm test` 228/228、`test:db` 15/15、`verify:perf` 200 筆×300 次 P95 11.39 ms（門檻 100 ms）。詳細測試範圍、案例、缺陷與 NFR 結果見 [TD](docs/design/test-plan.md) 與 [Iteration 3 證據](docs/requirements/validation/iteration-3-evidence.md)。
 
-CI 有三個 job：`web`（build ＋ 單元測試）、`docs`（spike、覆蓋對照、連結、OpenAPI lint）、`api`（Postgres service ＋ migrate ＋ seed ＋ `test:db`）。
+## 品質提升措施
 
-## 程式碼地圖
+- **自動化測試分層**：Vitest L0 純函式、L1 React 元件、L2 真實 PostgreSQL API 整合、migration Up/Down 鏈；另有 AIS protocol fixture 測試與文件連結／覆蓋對照檢查。
+- **型別與建置防線**：前後端 strict TypeScript；`npm run build` 會執行 `tsc -b`、Vite production build 與 `verify-client-boundary.mjs`（阻止 AIS 憑證／protocol／cookie／raw fixture 進入瀏覽器 bundle）。
+- **CI/CD**：GitHub Actions `.github/workflows/ci.yml` 三個 job：`web`（型別、build、test、perf）、`docs`（spike、doc links、覆蓋對照、OpenAPI lint）、`api`（Postgres service、migrate、seed、test:db、test:migrations）；`main` 分支保護要求 CI 綠與 PR review。另有 `keepalive.yml` 定期戳 Render `/healthz`。
+- **安全性**：OIDC PKCE/state/nonce 驗證、HttpOnly/SameSite session cookie、DB 只存 token hash、寫入 API 同源檢查（CSRF）、角色授權、頭像 magic bytes／尺寸驗證、輸入 schema 與長度限制、密碼不落庫不進日誌。
+- **資料可靠性**：PostgreSQL 約束（FK/UNIQUE/CHECK）、已發布規則唯讀、個人副本唯一鍵、匯入批次可撤銷、migration 可重跑測試。
+- **通用性與可維護性**：規則引擎不含系所硬編碼；以虛構系所規則與 115 商船 seed 驗證；共用 schema 與白話規則 renderer；文件與程式碼以相對連結與 CI 保持同步。
+- **UX／無障礙／響應式**：語意 CSS tokens、深淺主題、鍵盤操作、focus trap、`aria-live`、跳至主要內容、行動版 390×844 無橫向溢位、`prefers-reduced-motion`。
+- **效能**：純函式引擎＋單一分配演算法；`verify:perf` 可重現 NFR-02 量測；查詢以索引與 bounded pagination 控制。
+- **可追溯性**：需求（URD/SRD）→設計（SDD）→測試（TD）→Issue／PR 追溯；113 資工規則來源有 manifest SHA-256 與覆蓋對照 46/46。
 
-| 路徑 | 內容 |
-| --- | --- |
-| `server/index.ts` | 進入點：環境、`pg` pool、路由組裝、graceful shutdown |
-| `server/app.ts` | 路由表、`X-Request-Id`、404／500 envelope、靜態檔回應 |
-| `server/static.ts` | 服務 `dist/`（單一 SPA；舊管理端 `.html` 網址 302 轉址） |
-| `server/routes/` | `rules.ts`、`progress.ts`、`student.ts`、`demo.ts`、`auth.ts`、`sync.ts`、`admin.ts` |
-| `server/auth/` | OIDC（PKCE、ID token 驗證）、session、`identity.ts`（session → dev 替身） |
-| `server/authz/` | 權限矩陣（8×3＝24 格）與中介層 |
-| `server/ais/` | AIS adapter（上游 protocol 快照）、`classify.ts`、`sync.ts`、`persist.ts` |
-| `server/admin/` | 發布流程的驗證、diff、store |
-| `src/engine/ruleEngine.ts` | 規則引擎（六型節點、池與上限、三態、trace） |
-| `src/api/` | 前端 fetch 層（envelope 解析、progress／sync／profile／records／rules／admin） |
-| `src/pages/`、`src/components/` | 學生進度頁、修課紀錄頁、同步對話框、學籍表單、管理端三頁、共用 shell |
-| `db/migrations/` | 21 個遷移；`db/seed/` 種子與 dev-student fixture |
-| `data/rules/` | 113 資工覆蓋清單、覆蓋對照、課程分類、官方來源快照 |
-| `docs/design/` | 系統設計、API、DB、UI/UX、規則模型、ADR、spike |
+## AI 協作方式
 
-## 已知邊界（不假裝完成）
+1. **規格與限制先行**：以 SRD/SDD/TD 與 schema 作為 AI 的共同契約；規則只允許白名單比對（禁止 regex／程式碼），AI 產出一律先驗證。
+2. **迭代 loop**：需求／文件 → 產生草案或實作 → 自動測試與型別檢查 → 人工／AI 聯合檢視 diff → 修正 → 更新文件與驗證證據；每輪以可執行指令（build/test/db/perf）驗收，不以口頭宣稱完成。
+3. **分工與工具使用**：AI 協助程式碼重構、測試補齊、文件校對與 bug 排查（例如以真實 63 筆修課紀錄核對規則、找出 B9 分類過寬、微積分 alias、`28-` 前綴、M57 系內選修與 AI 提示詞截斷等問題）；所有修改由負責領域的組員以 Conventional Commit 提交，並由組長審閱 PR。
+4. **AI 功能邊界**：產品內 AI 採 BYO-AI（使用者自備助理）；提示詞動態帶入目前規則，但伺服器不存 AI key、不自動相信 AI 輸出；三份提示詞（產生規則、轉換成績單、分類課程）產出皆須驗證、預覽與人工確認，並標示「AI 產生，未經官方驗證」。
+5. **驗證與回饋**：以測試結果、瀏覽器操作、真實資料檢核與教師回饋回頭修正；每次重要修正補迴歸測試並記錄於 TD 缺陷表。
 
-- **學生端只提供兩個情境**：已完成／含修課中；「規劃中」需要學期計畫資料，列 I3。切換只影響假設，不會改寫原始紀錄。
-- **手動設定只開放非學分條件**：英文門檻、操行、體育、游泳、進階英文資格等 `status` 條件可由學生設定；學分與指定課程條件必須用修課紀錄修正，避免把總學分直接設成達標。
-- **個人修正不改寫 AIS 快照**：修正存在 `student_overrides`，可恢復原始值；個人新增紀錄存在 `student_records`（`manual:` 前綴）。
-- **管理端編輯器是 form-first＋JSON fallback**：表單可編輯 total／pool／credits／courseSet／status／and／or、pools／caps、sources／clauses；未顯示的進階欄位可切到 JSON。版本時間軸的視覺化仍列 I3。
-- **課程主檔是 bounded catalog**：只含已匯入的目標系所／學期；沒有收錄的課不會在搜尋或規劃頁憑空出現。目前 115-1 資工／商船已匯入，其他系所顯示「尚未支援」。
-- **規劃是單一學期 what-if**：加入計畫後用同一套引擎重算，但不保證開課、選課資格、衝堂或畢業審核；多計畫比較與完整排課最佳化列 I3。
-- **先修是原文優先**：AIS 大綱的先修欄位是自由文字；只有 parser 明確解析出課號才顯示「已知先修」，否則標「先修未驗證」。
-- **管理端 demo 需要管理員身分**：本機把 `DEV_USER_SUB` 設成 `dev-admin`（cse 系所管理員）再重啟；正式環境用真的 Google 帳號 ＋ `department_admins` 設定。
-- **`dev-student` 是種子資料**：`db/seed/dev-student-records.json` 的 52 筆是示範資料；若用 `dev-student` 同步 AIS，成功後會刪除 `dev-*` 種子紀錄，避免和 AIS 同名課程重複計分。要回到示範資料請再跑 `npm run db:seed`。
-- **AIS 同步是「一個部署、一份 AIS 憑證」**：多使用者上線前要改成每人各自憑證（見 [system-design.md §14.4](docs/design/system-design.md)）。
-- **系內／外系選修**：AIS 只給「必修／選修／通識」，沒有開課系所欄位；分類表用 **AIS 課號前綴**（`B57`＝資工系、`B92`＝體育）補足，並在 `data/rules/113-cse-classification.json` 逐條寫明依據。課號非 B57 的選修（例如 `M57` 的資料探勘）一律保持 `unknown`。
-- **微積分上／下**：AIS 課名只寫「微積分」，但 113-1／113-2 的真實課號分別是 `B5711M97`／`B5721M97`；分類表以完整課號對應 `微積分(上)`／`(下)`，兩學期都計入 R03，R04 也能判定。未命中這兩個課號的「微積分」仍只計入 R03，不猜上／下。
-- **核心選修 12 學分**：14 門核心課名已寫入分類表並標 `core`；AIS 若給的課名不在清單內仍保持 `unknown`，不猜。
-- **R15～R19 的狀態條件**（英文門檻、操行、體育四學期、游泳、進階英文資格）：AIS 成績頁沒有這些欄位 → 預設 `unknown`，學生可在進度頁手動設定。
-- **Google 登入需要真人走一次**；CI 只覆蓋純函式、路由與 session 資料表。
-- 完整歷年課程查詢、多計畫比較、完整衝堂與排課最佳化、AI PDF 整合、AI 個人化建議屬 I3。
+## 系統展示後的改善項目
+
+- **規則模型重構**：改為單一 `RuleDefinition` JSON 與單一引擎；移除舊規則包版本鏈、審批與系所管理員流程，改為已發布唯讀＋副本修改。
+- **個人副本與分享**：選用官方／公開規則自動建立個人副本並可還原；學生可自建、修改、公開分享規則。
+- **規劃功能強化**：多份規劃、兩方案並排比較、`itemContribution` 說明、規劃驗證器（學期學分、開課、先修、衝堂）、自課程主檔帶入開課快照。
+- **匯入與 AI 流程**：通用 CSV／貼上／欄位對應、缺學分必填補、批次 undo、三份提示詞與 AI 分類預覽；分類提示詞從只列主分類修正為完整規則上下文。
+- **真實資料修正**：微積分課號 alias、`28-` 課名序號前綴、exempt/failed 證據判定、B9 前綴過寬、M57 碩士班課程、社會企業通識手動領域標籤、子分類上下限文案、必修缺少課程清單。
+- **UI/UX 修正**：進度三視角與四段條、領域標籤 Popover、進階設定 Accordion 展開、toast 位置、固定殼層與行動導覽動畫、focus ring 與彈窗溢出、字體 tokens。
+- **工程品質**：新增頁面與元件測試（Grades／Records／Progress／RuleEditorForm／Account／GlobalSearch 等）、純函式與 migration 測試、效能基準腳本、CI 補齊 typecheck／test:migrations／verify:perf、OpenAPI 與文件更新、貢獻流程規範。
+
+## 其他補充資訊與已知限制
+
+- **開發流程**：見 [CONTRIBUTING.md](CONTRIBUTING.md)（分支策略、commit 格式與作者分派、Issue／PR／GitHub Projects、DoD、CI 與合併規範）。團隊看板：[GitHub Projects](https://github.com/users/tky-kevin/projects/2)。
+- **部署**：Docker 同源部署（`Dockerfile`、`compose.yaml`）；`GET /healthz` 檢查 DB 連線；Render 等 PaaS 可用 `RENDER_URL` 設定保活。正式部署網址由團隊於繳交頁提供。
+- **已知限制**：100 並發負載測試／跨瀏覽器人工驗收／真實 Google OAuth 與 AIS 登入需在部署環境人工 smoke test；AI 分類結果與規則的持久化綁定（`assignments` 未帶 rule_id）列為後續加強；課程主檔為 bounded catalog，未匯入課程需手動輸入；機構規則未建模部分以 checklist 人工設定呈現。
+- **相關連結**：GitHub `https://github.com/tky-kevin/ntouer-academic-planner`；Miro 故事地圖 `https://miro.com/app/board/uXjVEazHH8w=/`；文件索引 [docs/README.md](docs/README.md)。

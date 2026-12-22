@@ -14,14 +14,24 @@ function jsonResponse(body: unknown, status = 200): Response {
   } as unknown as Response
 }
 
-function startBody(ttlMs = 120_000) {
+function profileBody(studentIdMasked: string | null) {
+  return {
+    data: { deptId: 'cse', entryYear: 113, program: 'day', studentIdMasked },
+    meta: META,
+  }
+}
+
+const UNBOUND = profileBody(null)
+const BOUND = profileBody('B12****34')
+
+function startBody(ttlMs = 120_000, source: 'bound' | 'request' = 'request') {
   return {
     data: {
       syncId: 'sync-1',
       captchaImage: 'data:image/png;base64,AAA',
       expiresAt: new Date(Date.now() + ttlMs).toISOString(),
       accountMasked: 'B12****34',
-      source: 'env',
+      source,
     },
     meta: META,
   }
@@ -43,22 +53,38 @@ function stubFetch(...responses: Response[]) {
   return fetchMock
 }
 
+function bodyAt(fetchMock: ReturnType<typeof stubFetch>, index: number): unknown {
+  const [, init] = fetchMock.mock.calls[index] as [string, RequestInit]
+  return JSON.parse(String(init.body))
+}
+
 afterEach(() => {
   vi.unstubAllGlobals()
   vi.useRealTimers()
 })
 
 describe('SyncDialog（AIS 同步）', () => {
-  it('開始同步 → 輸入驗證碼 → 顯示同步結果，並通知父層重新載入', async () => {
+  it('首次同步：輸入學號＋密碼 → 驗證碼 → 結果，成功後通知父層重新載入', async () => {
     const user = userEvent.setup()
     const onClose = vi.fn()
     const onSynced = vi.fn()
-    const fetchMock = stubFetch(jsonResponse(startBody(), 202), jsonResponse({ data: RESULT, meta: META }))
+    const fetchMock = stubFetch(
+      jsonResponse(UNBOUND),
+      jsonResponse(startBody(), 202),
+      jsonResponse({ data: RESULT, meta: META }),
+    )
 
     render(<SyncDialog onClose={onClose} onSynced={onSynced} />)
     expect(screen.getByRole('dialog')).toHaveAttribute('aria-modal', 'true')
 
+    const accountInput = await screen.findByLabelText('學號')
+    await user.type(accountInput, 'b12345678')
+    await user.type(screen.getByLabelText('AIS 密碼'), 'secret')
     await user.click(screen.getByRole('button', { name: '開始同步' }))
+
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/me/profile')
+    expect(fetchMock.mock.calls[1]?.[0]).toBe('/api/me/sync/ais')
+    expect(bodyAt(fetchMock, 1)).toEqual({ account: 'B12345678', password: 'secret' })
 
     const image = await screen.findByAltText('AIS 驗證碼')
     expect(image).toHaveAttribute('src', 'data:image/png;base64,AAA')
@@ -75,20 +101,68 @@ describe('SyncDialog（AIS 同步）', () => {
     expect(screen.getByText(/1 筆課程學分數與課綱不一致/)).toBeVisible()
     expect(onSynced).toHaveBeenCalledTimes(1)
 
-    expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/me/sync/ais')
-    const [path, init] = fetchMock.mock.calls[1] as [string, RequestInit]
-    expect(path).toBe('/api/me/sync/ais/sync-1')
-    expect(JSON.parse(String(init.body))).toEqual({ captcha: 'a1b2' })
+    expect(fetchMock.mock.calls[2]?.[0]).toBe('/api/me/sync/ais/sync-1')
+    expect(bodyAt(fetchMock, 2)).toEqual({ captcha: 'a1b2' })
 
     await user.click(screen.getByRole('button', { name: '完成' }))
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
-  it('驗證碼格式不對在欄位旁提示，不送出請求', async () => {
+  it('已綁定學號：只顯示遮蔽學號與密碼欄位，開始同步不重送學號', async () => {
     const user = userEvent.setup()
-    const fetchMock = stubFetch(jsonResponse(startBody(), 202))
+    const fetchMock = stubFetch(jsonResponse(BOUND), jsonResponse(startBody(120_000, 'bound'), 202))
 
     render(<SyncDialog onClose={vi.fn()} />)
+
+    expect(await screen.findByText('B12****34')).toBeVisible()
+    expect(screen.getByText(/已綁定學號/)).toBeVisible()
+    expect(screen.queryByLabelText('學號')).not.toBeInTheDocument()
+
+    await user.type(screen.getByLabelText('AIS 密碼'), 'secret')
+    await user.click(screen.getByRole('button', { name: '開始同步' }))
+
+    expect(await screen.findByAltText('AIS 驗證碼')).toBeVisible()
+    expect(bodyAt(fetchMock, 1)).toEqual({ password: 'secret' })
+  })
+
+  it('已綁定學號仍可輸入新學號更換，送出時一定帶學號', async () => {
+    const user = userEvent.setup()
+    const fetchMock = stubFetch(jsonResponse(BOUND), jsonResponse(startBody(), 202))
+
+    render(<SyncDialog onClose={vi.fn()} />)
+    await screen.findByText('B12****34')
+
+    await user.click(screen.getByRole('button', { name: '更換學號' }))
+    const input = screen.getByLabelText('學號')
+    expect(input).toHaveValue('')
+    await user.type(input, 'b99999999')
+    await user.type(screen.getByLabelText('AIS 密碼'), 'secret')
+    await user.click(screen.getByRole('button', { name: '開始同步' }))
+
+    await screen.findByAltText('AIS 驗證碼')
+    expect(bodyAt(fetchMock, 1)).toEqual({ account: 'B99999999', password: 'secret' })
+  })
+
+  it('未填學號或密碼時在欄位旁提示，不送出同步請求', async () => {
+    const user = userEvent.setup()
+    const fetchMock = stubFetch(jsonResponse(UNBOUND))
+
+    render(<SyncDialog onClose={vi.fn()} />)
+    await screen.findByLabelText('學號')
+    await user.click(screen.getByRole('button', { name: '開始同步' }))
+
+    expect(await screen.findByText('請輸入 4–32 碼英數字的學號。')).toBeVisible()
+    expect(screen.getByText('請輸入 AIS 密碼。')).toBeVisible()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('驗證碼格式不對在欄位旁提示，不送出請求', async () => {
+    const user = userEvent.setup()
+    const fetchMock = stubFetch(jsonResponse(BOUND), jsonResponse(startBody(120_000, 'bound'), 202))
+
+    render(<SyncDialog onClose={vi.fn()} />)
+    await screen.findByText('B12****34')
+    await user.type(screen.getByLabelText('AIS 密碼'), 'secret')
     await user.click(screen.getByRole('button', { name: '開始同步' }))
     await screen.findByLabelText('驗證碼')
 
@@ -97,13 +171,14 @@ describe('SyncDialog（AIS 同步）', () => {
 
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent('四碼英數字')
-    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 
-  it('502 顯示 error.code、message 與「前次快照仍可用」，並可重試', async () => {
+  it('502 顯示 error.code、message 與「前次快照仍可用」，並可重試或返回修改', async () => {
     const user = userEvent.setup()
     stubFetch(
-      jsonResponse(startBody(), 202),
+      jsonResponse(BOUND),
+      jsonResponse(startBody(120_000, 'bound'), 202),
       jsonResponse(
         { error: { code: 'AIS_LOGIN_REJECTED', message: 'AIS 帳號或密碼不正確。', retryable: true }, meta: META },
         502,
@@ -111,6 +186,8 @@ describe('SyncDialog（AIS 同步）', () => {
     )
 
     render(<SyncDialog onClose={vi.fn()} />)
+    await screen.findByText('B12****34')
+    await user.type(screen.getByLabelText('AIS 密碼'), 'wrong')
     await user.click(screen.getByRole('button', { name: '開始同步' }))
     await screen.findByLabelText('驗證碼')
 
@@ -121,13 +198,21 @@ describe('SyncDialog（AIS 同步）', () => {
     expect(screen.getByText('AIS 帳號或密碼不正確。')).toBeVisible()
     expect(screen.getByText(/前次快照仍可用/)).toBeVisible()
     expect(screen.getByRole('button', { name: '再試一次' })).toBeVisible()
+
+    await user.click(screen.getByRole('button', { name: '返回修改' }))
+    expect(screen.getByLabelText('AIS 密碼')).toHaveValue('wrong')
+    expect(screen.queryByText('AIS_LOGIN_REJECTED')).not.toBeInTheDocument()
   })
 
   it('倒數到 expiresAt 就切到 SYNC_EXPIRED 並停止輸入', async () => {
     vi.useFakeTimers()
-    stubFetch(jsonResponse(startBody(2000), 202))
+    stubFetch(jsonResponse(BOUND), jsonResponse(startBody(2000, 'bound'), 202))
 
     render(<SyncDialog onClose={vi.fn()} />)
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0)
+    })
+    fireEvent.change(screen.getByLabelText('AIS 密碼'), { target: { value: 'secret' } })
     fireEvent.click(screen.getByRole('button', { name: '開始同步' }))
     await act(async () => {
       await vi.advanceTimersByTimeAsync(0)
@@ -152,34 +237,37 @@ describe('SyncDialog（AIS 同步）', () => {
   it('captcha 階段按 Esc 關閉時呼叫 DELETE 取消同步', async () => {
     const user = userEvent.setup()
     const onClose = vi.fn()
-    const fetchMock = stubFetch(jsonResponse(startBody(), 202), {
+    const fetchMock = stubFetch(jsonResponse(BOUND), jsonResponse(startBody(120_000, 'bound'), 202), {
       ok: true,
       status: 204,
       text: async () => '',
     } as unknown as Response)
 
     render(<SyncDialog onClose={onClose} />)
+    await screen.findByText('B12****34')
+    await user.type(screen.getByLabelText('AIS 密碼'), 'secret')
     await user.click(screen.getByRole('button', { name: '開始同步' }))
     await screen.findByLabelText('驗證碼')
 
     await user.keyboard('{Escape}')
 
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
-    expect(fetchMock).toHaveBeenCalledTimes(2)
-    const [path, init] = fetchMock.mock.calls[1] as [string, RequestInit]
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+    const [path, init] = fetchMock.mock.calls[2] as [string, RequestInit]
     expect(path).toBe('/api/me/sync/ais/sync-1')
     expect(init.method).toBe('DELETE')
   })
 
-  it('開始同步失敗時顯示錯誤碼與訊息', async () => {
+  it('開始同步失敗時顯示錯誤碼與訊息，非可重試錯誤不給重試', async () => {
     const user = userEvent.setup()
-    stubFetch(
+    const fetchMock = stubFetch(
+      jsonResponse(BOUND),
       jsonResponse(
         {
           error: {
             code: 'REQUEST_INVALID',
-            message: '未設定 AIS 帳密。',
-            details: [{ field: 'AIS_ACCOUNT', reason: 'not-configured' }],
+            message: '尚未綁定學號，請先輸入學號。',
+            details: [{ field: 'account', reason: 'required' }],
             retryable: false,
           },
           meta: META,
@@ -189,10 +277,29 @@ describe('SyncDialog（AIS 同步）', () => {
     )
 
     render(<SyncDialog onClose={vi.fn()} />)
+    await screen.findByText('B12****34')
+    await user.type(screen.getByLabelText('AIS 密碼'), 'secret')
     await user.click(screen.getByRole('button', { name: '開始同步' }))
 
     expect(await screen.findByText('REQUEST_INVALID')).toBeVisible()
-    expect(screen.getByText('未設定 AIS 帳密。')).toBeVisible()
+    expect(screen.getByText('尚未綁定學號，請先輸入學號。')).toBeVisible()
     expect(screen.queryByRole('button', { name: '再試一次' })).not.toBeInTheDocument()
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('查詢綁定狀態失敗時仍可手動輸入學號同步', async () => {
+    const user = userEvent.setup()
+    stubFetch(
+      jsonResponse({ error: { code: 'INTERNAL', message: 'db down', retryable: true }, meta: META }, 500),
+      jsonResponse(startBody(), 202),
+    )
+
+    render(<SyncDialog onClose={vi.fn()} />)
+    expect(await screen.findByText('無法取得已綁定學號，請直接輸入學號。')).toBeVisible()
+    await user.type(screen.getByLabelText('學號'), 'B12345678')
+    await user.type(screen.getByLabelText('AIS 密碼'), 'secret')
+    await user.click(screen.getByRole('button', { name: '開始同步' }))
+
+    expect(await screen.findByAltText('AIS 驗證碼')).toBeVisible()
   })
 })

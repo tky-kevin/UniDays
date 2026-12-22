@@ -1,17 +1,15 @@
 // AIS 同步編排：驗證碼兩段式（start → 使用者輸入 → complete）。
 // 安全邊界（NFR-04／api-spec §4）：
-//   - 帳密只存在這支服務的記憶體 state，登入成功或失敗後立刻丟棄；
-//   - 不寫入資料庫、不寫入日誌、不回傳給前端（只回遮蔽後的帳號）；
+//   - 密碼只存在這支服務的記憶體 state，登入成功或失敗後立刻丟棄，永不落庫；
+//   - 學號在同步成功後綁到 users.ais_account（Google 身分底下），之後只需輸入密碼與驗證碼；
+//   - 學號與密碼不寫入日誌、不回傳給前端（只回遮蔽後的學號）；
 //   - 前端只拿到一次性的 syncId 與驗證碼圖片。
 import { randomBytes } from 'node:crypto'
 import type { QueryFn } from '../app.js'
 import type { AisConfigValues } from '../env.js'
 import type { CaptchaSolver } from './upstream/application/ports/gateway-session.js'
-import { parseAisCourseRequirement } from './upstream/protocol/ais/course-requirement.js'
 import { PlannerAisClient } from './client.js'
 import { PlannerAisError, safeAisError } from './errors.js'
-import { classifyCourse, normalizeCourseName } from './classify.js'
-import type { ClassifyInput, ClassificationTable } from './classify.js'
 import type { AcademicRecord, GradeSnapshot, TimetableSnapshot } from './types.js'
 import { persistSync, recordSyncFailure } from './persist.js'
 
@@ -26,15 +24,15 @@ export type SyncRecordStatus = 'passed' | 'failed' | 'inProgress' | 'transfer' |
 
 export interface SyncRecord {
   recordKey: string
-  courseCode: string
-  courseName: string
+  code: string | null
+  name: string
   credits: number
-  /** 規則包的 category：CE／REQ／ELE；無法判定時 `unknown`（不得猜）。 */
-  category: string
   status: SyncRecordStatus
   term: string | null
-  tags: string[]
-  owner: 'own' | 'other'
+  score: number | null
+  grade: string | null
+  type: string | null
+  outcome: string | null
   raw: unknown
 }
 
@@ -50,6 +48,15 @@ export interface UnmatchedCourse {
   courseCode: string
   courseName: string
   reason: string
+}
+
+// 分類已改由規則引擎依規則即時判定；unmatched 永遠為空，保留欄位給舊 UI 顯示。
+export interface SyncServiceOptions {
+  config: AisConfigValues
+  query: QueryFn
+  /** 測試注入用；預設建立真的 PlannerAisClient。 */
+  clientFactory?: (solver: CaptchaSolver) => AisSessionClient
+  now?: () => number
 }
 
 export interface SyncOutcome {
@@ -69,9 +76,12 @@ export interface SyncOutcome {
 
 export interface StartSyncInput {
   userId: string
-  /** 未提供時用 `.env.local` 的 AIS_ACCOUNT／AIS_PASSWORD。 */
-  account?: string
-  password?: string
+  /** AIS 學號；由路由從 users.ais_account 或這次請求帶入。 */
+  account: string
+  /** 這次同步用的 AIS 密碼；只存在記憶體，登入後立刻丟棄。 */
+  password: string
+  /** `bound`＝用已綁定學號；`request`＝這次輸入（首次綁定或更換學號）。 */
+  source?: 'bound' | 'request'
 }
 
 export interface StartSyncResult {
@@ -80,7 +90,7 @@ export interface StartSyncResult {
   captchaImage: string
   expiresAt: string
   accountMasked: string
-  source: 'env' | 'request'
+  source: 'bound' | 'request'
 }
 
 export interface CompleteSyncResult {
@@ -93,6 +103,8 @@ export type CancelResult = 'cancelled' | 'not-found'
 interface PendingSync {
   syncId: string
   userId: string
+  /** 本次登入使用的學號（正規化大寫）；同步成功後寫入 users.ais_account。 */
+  account: string
   createdAt: number
   /** 驗證碼輸入期限。 */
   captchaDeadline: number
@@ -189,15 +201,6 @@ export class SyncError extends Error {
   }
 }
 
-export interface SyncServiceOptions {
-  config: AisConfigValues
-  query: QueryFn
-  classification: ClassificationTable
-  /** 測試注入用；預設建立真的 PlannerAisClient。 */
-  clientFactory?: (solver: CaptchaSolver) => AisSessionClient
-  now?: () => number
-}
-
 export class AisSyncService {
   private readonly pendingById = new Map<string, PendingSync>()
   private readonly pendingByUser = new Map<string, string>()
@@ -209,16 +212,12 @@ export class AisSyncService {
 
   private newClient(solver: CaptchaSolver): AisSessionClient {
     if (this.options.clientFactory) return this.options.clientFactory(solver)
-    const { gradePassingScore, ocrUrl, ocrToken } = this.options.config
+    const { ocrUrl, ocrToken } = this.options.config
     return new PlannerAisClient({
       captchaSolver: ocrUrl ? ocrThenManual(ocrUrl, ocrToken, solver) : solver,
       gradePolicy: {
-        version: 'ntou-planner-env',
-        source:
-          gradePassingScore === null
-            ? '未設定 AIS_GRADE_PASSING_SCORE：不假設及格分數'
-            : '操作者設定 AIS_GRADE_PASSING_SCORE；來源見 .env.example',
-        ...(gradePassingScore === null ? {} : { numericPassingScore: gradePassingScore }),
+        version: 'ntou-planner',
+        source: '數字成績只保留原始分數與 outcome；及格由套用規則的 passingScore 即時判定',
       },
     })
   }
@@ -239,13 +238,14 @@ export class AisSyncService {
       if (pending) this.discard(pending)
     }
 
-    const account = (input.account ?? this.options.config.account ?? '').trim()
-    const password = input.password ?? this.options.config.password ?? ''
+    // AIS 登入端會把學號 trim + 轉大寫；這裡先正規化，綁定與登入用同一個值。
+    const account = input.account.trim().toUpperCase()
+    const password = input.password
     if (!account || !password) {
       throw new SyncError(
         'AIS_CREDENTIALS_NOT_CONFIGURED',
         400,
-        '尚未設定 AIS 帳密：請在 .env.local 填 AIS_ACCOUNT／AIS_PASSWORD，或在同步對話框臨時輸入。',
+        '尚未綁定學號或未輸入 AIS 密碼。',
       )
     }
 
@@ -256,6 +256,7 @@ export class AisSyncService {
     const pending: PendingSync = {
       syncId,
       userId: input.userId,
+      account,
       createdAt: start,
       captchaDeadline: start + this.options.config.captchaTtlSeconds * 1000,
       syncDeadline: start + this.options.config.captchaTtlSeconds * 1000 + this.options.config.syncTimeoutMs,
@@ -292,7 +293,7 @@ export class AisSyncService {
       captchaImage: `data:image/png;base64,${Buffer.from(image).toString('base64')}`,
       expiresAt: new Date(pending.captchaDeadline).toISOString(),
       accountMasked: maskAccount(account),
-      source: input.account ? 'request' : 'env',
+      source: input.source ?? 'request',
     }
   }
 
@@ -343,6 +344,19 @@ export class AisSyncService {
         departmentName: gradeSnapshot.studentContext?.department ?? null,
         syncedAt: outcome.dataSyncedAt,
       })
+      // 同步成功才綁定學號：避免打錯或亂填的學號在登入驗證前就佔住帳號。
+      // 綁定失敗（例如 DB 暫時錯誤）不讓已寫入的修課紀錄變成「同步失敗」，只加 warning。
+      try {
+        await this.options.query(
+          `update users
+              set ais_account = $2
+            where user_id = $1::uuid
+              and ais_account is distinct from $2`,
+          [userId, pending.account],
+        )
+      } catch {
+        outcome.warnings.push('學號綁定未更新（資料庫暫時錯誤），下次同步請再輸入學號。')
+      }
       this.discard(pending)
       return { outcome, persisted }
     } catch (error) {
@@ -390,45 +404,24 @@ export class AisSyncService {
     if (this.pendingByUser.get(pending.userId) === pending.syncId) this.pendingByUser.delete(pending.userId)
   }
 
-  /** 把 AIS 快照轉成 student_records 需要的形狀（純函式，方便測試）。 */
+  /** 把 AIS 快照轉成 records 需要的形狀（純函式，方便測試）。 */
   buildOutcome(snapshot: GradeSnapshot, timetable: TimetableSnapshot | null, warnings: string[]): SyncOutcome {
     const records: SyncRecord[] = []
-    const unmatched: UnmatchedCourse[] = []
     const seenCourses = new Set<string>()
 
     for (const record of snapshot.records) {
-      const requirementKind = record.sourceRequirement
-        ? safeRequirementKind(record.sourceRequirement)
-        : 'unknown'
-      const classified = classifyCourse(this.options.classification, {
-        courseName: record.name,
-        courseCode: record.courseCode,
-        aisRequirementKind: requirementKind,
-      } as ClassifyInput)
-
-      if (classified.decision === 'excluded') {
-        warnings.push(`略過不計學分的課程：${record.name}（${classified.reason ?? '排除規則'}）`)
-        continue
-      }
       if (record.outcome === 'withdrawn') continue
-      if (classified.decision === 'unknown') {
-        unmatched.push({
-          courseCode: record.courseCode,
-          courseName: record.name,
-          reason: classified.reason ?? '課名不在官方分類清單內',
-        })
-      }
-
       records.push({
         recordKey: `ais:grade:${record.sourceRecordId}`,
-        courseCode: classified.courseCode,
-        courseName: record.name,
+        code: record.courseCode || null,
+        name: record.name || record.courseCode,
         credits: record.credits,
-        category: classified.category,
         status: toSyncStatus(record),
         term: toTermLabel(record.termId),
-        tags: classified.tags,
-        owner: 'own',
+        score: record.numericScore,
+        grade: null,
+        type: record.sourceRequirement || null,
+        outcome: record.outcome,
         raw: {
           source: 'grades',
           sourceRecordId: record.sourceRecordId,
@@ -442,38 +435,28 @@ export class AisSyncService {
           numericScore: record.numericScore,
           selection: record.sourceRequirement,
           reviewReasons: record.reviewReasons,
-          classifiedBy: classified.ruleId,
-          classificationSource: classified.sourceId,
-          classificationLocator: classified.locator,
         },
       })
-      seenCourses.add(classified.courseCode)
+      seenCourses.add(record.courseCode)
     }
 
     if (timetable) {
       const names = new Map(timetable.courses.map((course) => [course.courseCode, course.name]))
       for (const offering of timetable.offerings) {
         const name = names.get(offering.courseCode) ?? offering.courseCode
-        const classified = classifyCourse(this.options.classification, {
-          courseName: name,
-          courseCode: offering.courseCode,
-        })
-        if (classified.decision === 'excluded') continue
         // 同一個課號在成績裡已有紀錄時，成績紀錄優先（可能已及格）；修課中只在沒有成績時補上。
-        if (seenCourses.has(classified.courseCode)) continue
-        if (classified.decision === 'unknown') {
-          unmatched.push({ courseCode: offering.courseCode, courseName: name, reason: classified.reason ?? '未分類' })
-        }
+        if (seenCourses.has(offering.courseCode)) continue
         records.push({
           recordKey: `ais:term:${timetable.termId}:${offering.courseCode}:${offering.section}`,
-          courseCode: classified.courseCode,
-          courseName: name,
+          code: offering.courseCode || null,
+          name,
           credits: offering.credits,
-          category: classified.category,
           status: 'inProgress',
           term: toTermLabel(timetable.termId),
-          tags: classified.tags,
-          owner: 'own',
+          score: null,
+          grade: null,
+          type: offering.sourceRequirement || null,
+          outcome: 'unpublished',
           raw: {
             source: 'timetable',
             termId: timetable.termId,
@@ -483,17 +466,16 @@ export class AisSyncService {
             section: offering.section,
             department: offering.department,
             instructors: offering.instructors,
-            classifiedBy: classified.ruleId,
           },
         })
-        seenCourses.add(classified.courseCode)
+        seenCourses.add(offering.courseCode)
       }
     }
 
     return {
       records,
       counts: countsOf(records),
-      unmatched,
+      unmatched: [],
       warnings,
       dataSyncedAt: new Date(this.now()).toISOString(),
       profile: {
@@ -506,27 +488,13 @@ export class AisSyncService {
   }
 }
 
-function safeRequirementKind(label: string): ClassifyInput['aisRequirementKind'] {
-  try {
-    return parseAisCourseRequirement(label).kind
-  } catch {
-    return 'unknown'
-  }
-}
-
 function toSyncStatus(record: AcademicRecord): SyncRecordStatus {
   // 成績已列出但尚未公布（例如本學期）＝修課中，不是未知。
   if (record.outcome === 'unpublished') return 'inProgress'
-  switch (record.status) {
-    case 'passed':
-      return 'passed'
-    case 'failed':
-      return 'failed'
-    case 'unknown':
-      return record.outcome === 'exempt' ? 'unknown' : 'unknown'
-    default:
-      return 'unknown'
-  }
+  if (record.outcome === 'passed' || record.status === 'passed') return 'passed'
+  if (record.outcome === 'failed' || record.status === 'failed') return 'failed'
+  // 數字成績（outcome=numeric）與 exempt 都不在此烘焙及格結果；由 isPassed 依規則判定。
+  return 'unknown'
 }
 
 async function withTimeout<T>(promise: Promise<T>, ms: number, onTimeout: () => never): Promise<T> {
@@ -568,7 +536,7 @@ export function aisErrorMessage(error: PlannerAisError): string {
     SESSION_REQUIRED: 'AIS 工作階段遺失，請重新同步。',
     AIS_TIMEOUT: 'AIS 回應逾時，請稍後重試。',
     AIS_UNAVAILABLE: '目前連不上 AIS，請稍後重試。',
-    AIS_CREDENTIALS_NOT_CONFIGURED: '尚未設定 AIS 帳密。',
+    AIS_CREDENTIALS_NOT_CONFIGURED: '尚未綁定學號或未輸入 AIS 密碼。',
     AIS_TIMETABLE_TERM_NOT_OFFERED: 'AIS 沒有這個學期的課表。',
   }
   return messages[error.code] ?? `AIS 同步失敗（${error.code}），請稍後重試。`
@@ -601,4 +569,4 @@ function ocrThenManual(url: string, token: string | null, manual: CaptchaSolver)
   }
 }
 
-export { maskAccount, normalizeCourseName }
+export { maskAccount }

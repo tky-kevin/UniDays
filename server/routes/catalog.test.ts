@@ -73,6 +73,79 @@ describe('GET /api/courses', () => {
 })
 
 describe('GET /api/courses/{courseCode}', () => {
+  it('回傳課程詳細、開課清單、先修與 offeringCount', async () => {
+    const query: QueryFn = async (text) => {
+      if (text.includes('from courses c where c.course_code = $1')) {
+        return {
+          rows: [
+            {
+              ...courseRow('A1'),
+              description: '課程說明',
+              objective_zh: '目標',
+              objective_en: null,
+              prerequisites_text_zh: '無',
+              prerequisites_text_en: null,
+              core_competencies: null,
+              sustainable_goals: ['4'],
+              feature_domains: [],
+              source_pkno: 'PK1',
+              last_seen_term: '115-2',
+              offering_count: 2,
+              latest_term: '115-2',
+              offered_terms: ['115-2', '115-1'],
+            },
+          ],
+        }
+      }
+      if (text.includes('from course_offerings')) {
+        return {
+          rows: [
+            {
+              offering_id: 'o1',
+              course_code: 'A1',
+              term: '115-2',
+              section: '1A',
+              department: '資訊工程學系',
+              instructors: ['王小明'],
+              requirement_kind: 'required',
+              credits: '3.0',
+              hours: '3.0',
+              enrollment_limit_min: null,
+              enrollment_limit_max: 60,
+              enrollment: 42,
+              meeting_slots: [],
+              classroom: null,
+              distance_learning: false,
+              schedule_status: 'normal',
+            },
+          ],
+        }
+      }
+      return {
+        rows: [
+          {
+            course_code: 'A1',
+            prerequisite_text_zh: '無',
+            prerequisite_text_en: null,
+            prerequisite_codes: [],
+            confidence: 'text-only',
+            source: 'AIS',
+          },
+        ],
+      }
+    }
+    const base = await start(query)
+    const response = await fetch(`${base}/api/courses/A1`)
+    const body = (await response.json()) as {
+      data: { course: { offeringCount: number; latestTerm: string }; offerings: unknown[]; prerequisites: { textZh: string } }
+    }
+    expect(response.status).toBe(200)
+    expect(body.data.course.offeringCount).toBe(2)
+    expect(body.data.course.latestTerm).toBe('115-2')
+    expect(body.data.offerings).toHaveLength(1)
+    expect(body.data.prerequisites.textZh).toBe('無')
+  })
+
   it('找不到課程時回 404 COURSE_NOT_FOUND', async () => {
     const query: QueryFn = async () => ({ rows: [] })
     const base = await start(query)
