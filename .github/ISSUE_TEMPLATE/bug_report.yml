@@ -6,16 +6,16 @@ body:
   - type: markdown
     attributes:
       value: |
-        **回報前先看**：`docs/design/test-plan.md` §6 的嚴重度定義。
-        S1（算錯學分、把未知顯示為達標、發布了不該發布的版本）請直接在標題加 `S1`，並優先修。
+        **回報前先看**：`docs/design/test-plan.md` §1.2 與 §5.2 的嚴重度定義。
+        S1／High（算錯學分、把未知顯示為達標、發布錯誤規則）請在標題加 `[S1]` 並優先修。
 
   - type: textarea
     id: what-happened
     attributes:
       label: 實際發生什麼
-      description: 看到什麼、在哪一頁、用哪個規則版本。
+      description: 看到什麼、在哪一頁、使用哪份規則、哪個瀏覽器／版本。
       placeholder: |
-        例：在進度頁把情境切到「修課中」，總學分顯示 135，但規則版本是 cse-113-day@3。
+        例：進度頁把「社會企業經營與行銷〈全球〉」列在博雅但沒有領域標籤，無法計入社會脈動。
     validations:
       required: true
 
@@ -23,8 +23,8 @@ body:
     id: expected
     attributes:
       label: 預期結果
-      description: 依哪一條需求或驗收案例？請引用編號。
-      placeholder: 例：依 TC-09，三情境的總學分應分別為 6／9／12。
+      description: 依哪一條需求或驗收案例？請引用編號（FR／TC／NFR）。
+      placeholder: 例：依 SRD FR-07，學生可手動指定子分類標籤，重新整理後仍保留。
     validations:
       required: true
 
@@ -32,11 +32,11 @@ body:
     id: steps
     attributes:
       label: 重現步驟
-      description: 讓別人可以照著重跑。有帳號狀態（登入／未登入）請一併寫。
+      description: 讓別人可以照著重跑；有帳號狀態（登入／未登入／Demo 身分）請一併寫。
       value: |
-        1. 
-        2. 
-        3. 
+        1.
+        2.
+        3.
     validations:
       required: true
 
@@ -44,11 +44,10 @@ body:
     id: severity
     attributes:
       label: 嚴重度
-      description: 定義見 docs/design/test-plan.md §6。
       options:
-        - "S1：算錯學分／未知顯示為達標／發布錯誤版本"
-        - "S2：權限或稽核紀錄不正確"
-        - "S3：文案、版面、非關鍵提示"
+        - "High（S1）：算錯學分／未知顯示為達標／發布錯誤規則"
+        - "Medium（S2）：功能失效或權限、資料儲存不正確"
+        - "Low（S3）：文案、版面、非關鍵提示"
     validations:
       required: true
 
@@ -58,10 +57,10 @@ body:
       label: 主要區域
       options:
         - area:frontend（學生端／管理端畫面）
-        - area:backend（API、權限、排程）
+        - area:backend（API、認證、權限）
         - area:db（schema、遷移、seed）
         - area:infra（CI、部署、監控）
-        - area:rules（規則包、驗證器、引擎）
+        - area:rules（規則、驗證器、引擎）
     validations:
       required: true
 
@@ -69,7 +68,7 @@ body:
     id: environment
     attributes:
       label: 環境
-      description: 瀏覽器與版本、Node 版本、是否為 CI 建置。
+      description: 瀏覽器與版本、Node 版本、資料庫、是否為 CI 建置。
       placeholder: 例：Chrome 142 / Windows 11 / Node 24.11.1 / 本機 npm run dev
     validations:
       required: true

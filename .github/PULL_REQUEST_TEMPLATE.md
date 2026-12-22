@@ -1,11 +1,12 @@
 <!--
-  一個 PR 一件事。CI 的 web、docs 兩個 job 必須綠（main 的分支保護會擋）。
+  一個 PR 一件事。main 分支保護要求 web / docs / api 三個 CI job 全綠才可合併。
+  流程：組員在 feature branch 提交（依領域 author）→ 組長開 PR → 審閱與 CI 通過 → 組長合併回 main。
   純文件 PR 也請照這份填，驗證方式寫「實際跑過的指令」。
 -->
 
 ## 對應 Issue
 
-<!-- 必填。子 Issue 用 Closes #n；父 Issue（史詩）用 Refs AP-I2-0x。 -->
+<!-- 必填。子 Issue 用 Closes #n（merge 後自動關閉）；parent epic 用 Refs #n。 -->
 
 Closes #
 
@@ -19,29 +20,33 @@ Closes #
 
 <!-- 勾選實際動到的層，方便決定誰要 review。 -->
 
-- [ ] 學生端畫面（`src/components/`、`src/App.tsx`）
-- [ ] 管理端畫面
+- [ ] 學生端畫面（`src/pages/`、`src/components/`、`src/App.tsx`）
+- [ ] 管理端畫面（`src/pages/Admin*`）
 - [ ] API／權限（`server/`）
 - [ ] 資料庫 schema／遷移（`db/`）
-- [ ] 規則包／引擎（`docs/design/`、引擎套件）
-- [ ] CI／工具（`.github/`、`scripts/`）
-- [ ] 只動文件
+- [ ] 規則引擎／規則（`src/rules/`、`db/seed/rules/`、`data/rules/`）
+- [ ] 匯入／AI 提示詞（`src/import/`、`src/components/ClassifyDialog.tsx`）
+- [ ] CI／工具／部署（`.github/`、`scripts/`、`Dockerfile`、`compose.yaml`）
+- [ ] 只動文件（`docs/`、`README.md`）
 
 ## 驗證方式
 
 <!-- 必填。貼上實際跑過的指令與結果，不接受「應該可以」。 -->
 
-- [ ] `npm run build`
-- [ ] `npm test`
-- [ ] `npm run check:docs`（相對連結 0 壞）
-- [ ] `node docs/design/spike/run-cases.mjs`（27 項全數通過）
+- [ ] `npm run build`（含 tsc -b、client boundary）
+- [ ] `npm test`（單元／元件／後端單元）
+- [ ] `npm run test:db`（真實 PostgreSQL 整合）
+- [ ] `npm run test:migrations`
+- [ ] `npm run verify:perf`（純引擎 NFR-02）
+- [ ] `npm run check:docs`
 - [ ] 手動／畫面驗證：<!-- 操作步驟與觀察結果 -->
 
-## 對應 TC
+## 對應需求／TC
 
-<!-- 沿用 SRS 的編號。沒有對應案例請說明原因（例：純文件變更）。 -->
+<!-- 沿用 SRD / SDD / TD 編號，例如 FR-04、TC-02、NFR-02。純文件變更請說明原因。 -->
 
-TC-
+- FR-
+- TC-
 
 ## UI 變更
 
@@ -49,9 +54,9 @@ TC-
 
 無
 
-## 是否更新設計文件
+## 是否更新文件
 
 <!-- 行為、資料格式、API 或介面規則有變動就必須同步更新，並寫出檔案與章節。 -->
 
-- [ ] 已更新：`docs/design/` <!-- 檔案與章節，例：system-design.md §5.4 -->
+- [ ] 已更新：`docs/requirements/srs.md`／`docs/design/sdd.md`／`docs/design/test-plan.md`／`README.md`
 - [ ] 不需要更新，理由：

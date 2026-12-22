@@ -1,52 +1,64 @@
 name: 功能任務（子 Issue）
-description: 一個可獨立完成、估時 0.5～1.5 天的工作項。父 Issue 為 SRS 的 AP-I2-0x。
-title: "[AP-I2-xx] "
+description: 一個可獨立完成、可在 0.5～1.5 天內交付並驗證的工作項；父 Issue 為 epic。
+title: "[AP-I3-xx] "
 labels: ["feat"]
 body:
   - type: markdown
     attributes:
       value: |
         **開單前確認**
-        - 一個 Issue 只做一件事；前後端不要綁在同一張（§7）。
-        - 估時 0.5～1.5 天。`Estimate` 以半天為單位；超過 3（＝1.5 天）請拆。
-        - 父 Issue 是 SRS 的 `AP-I2-01`～`AP-I2-07`（史詩，不估時）；子 Issue 以 sub-issue 掛載，API 不支援時改用父 Issue 的 checklist。
-        - 沒有對應 `TC-xx` 的任務，請先確認它是否真的需要存在。
+        - 一個 Issue 只做一件事；可獨立交付與驗證。
+        - 估時 0.5～1.5 天（`Estimate` 以半天為單位）；超過 3 請拆分。
+        - 先對照 `docs/requirements/srs.md`（FR／NFR）與 `docs/design/test-plan.md`（TC）。
+        - 完成定義（DoD）：程式碼＋測試＋文件更新＋CI 全綠＋PR 經組長審閱合併。
 
   - type: textarea
     id: goal
     attributes:
       label: 任務目標
-      description: 一句話說明「做完之後，誰可以做什麼」。不要寫成「實作某個檔案」。
-      placeholder: 例：系所管理員可以在無管理員的系所發布規則，且版本標示為未經系所審核。
+      description: 一句話說明「做完之後，誰可以做什麼」。
+      placeholder: 例：學生可在進度頁把課名未標領域的通識課手動標為社會脈動，重新整理後仍保留。
     validations:
       required: true
 
   - type: dropdown
     id: parent
     attributes:
-      label: 父 Issue（史詩）
+      label: 父 Issue（Epic）
       options:
-        - AP-I2-01 規則格式與驗證器
-        - AP-I2-02 規則引擎正式化
-        - AP-I2-03 資料庫與 API
-        - AP-I2-04 發布流程與權限
-        - AP-I2-05 測試與 CI
-        - AP-I2-06 介面整合
-        - AP-I2-07 AI 草稿與規則包轉換
-    validations:
-      required: true
+        - AP-I3-01 需求與文件
+        - AP-I3-02 規則引擎與規則資料
+        - AP-I3-03 後端 API 與資料庫
+        - AP-I3-04 前端與設計系統
+        - AP-I3-05 匯入與 AI 協作
+        - AP-I3-06 測試、CI 與部署
+      validations:
+        required: true
 
   - type: dropdown
     id: area
     attributes:
       label: 主要區域
-      description: 對應 `area:*` label（建立後由維護者補上；triage 時一併設定 Projects 的 Area 欄位）。
+      description: 對應 `area:*` label；建立後 triage 時一併設定 GitHub Projects 的 Area / Status。
       options:
         - area:frontend（學生端／管理端畫面）
-        - area:backend（API、權限、排程）
+        - area:backend（API、認證、權限）
         - area:db（schema、遷移、seed）
         - area:infra（CI、部署、監控）
-        - area:rules（規則包、驗證器、引擎）
+        - area:rules（規則、驗證器、引擎）
+    validations:
+      required: true
+
+  - type: dropdown
+    id: owner
+    attributes:
+      label: 負責領域／建議負責人
+      options:
+        - tky-kevin（架構、整合、文件）
+        - Yili-code（規則、測試）
+        - Fritzcoding（後端、DB、catalog）
+        - MickXie（前端元件、管理頁、設計系統）
+        - OscarAFK-code（學生端頁面與學生 API）
     validations:
       required: true
 
@@ -54,11 +66,11 @@ body:
     id: design-refs
     attributes:
       label: 設計文件連結（含章節）
-      description: 至少一個。要指到「節」而不是整份文件，否則等於沒指。
+      description: 至少一個，指到「節」而不是整份文件。
       placeholder: |
-        - docs/design/database-design.md §3.6 rule_versions
-        - docs/design/api-spec.md §4 錯誤碼 RULE_VERSION_IMMUTABLE
-        - docs/design/system-design.md §7.1 發布狀態機
+        - docs/requirements/srs.md §6 FR-07
+        - docs/design/sdd.md §5.2 RuleDefinition JSON
+        - docs/design/test-plan.md §3 TC-22
     validations:
       required: true
 
@@ -66,7 +78,7 @@ body:
     id: details
     attributes:
       label: 實作細節
-      description: 做法、要動的檔案、要注意的坑。不需要寫到程式碼層級，但要讓接手的人不用重讀整份規格。
+      description: 做法、預計動的檔案、注意事項、風險。
     validations:
       required: true
 
@@ -74,8 +86,8 @@ body:
     id: blocked-by
     attributes:
       label: Blocked by
-      description: 被哪個 Issue 或外部條件擋住。沒有就寫「無」。
-      placeholder: 例：#12（先有 sessions 表）；或「無」
+      description: 被哪個 Issue 或外部條件擋住；沒有請寫「無」。
+      placeholder: 例：#12；或「無」
     validations:
       required: true
 
@@ -83,10 +95,10 @@ body:
     id: acceptance
     attributes:
       label: AC checklist（可執行、可驗證）
-      description: 每一條都要能被別人重跑或重看。不要寫「功能正常」。
+      description: 每條都要能被別人重跑或重看。不要寫「功能正常」。
       value: |
-        - [ ] 
-        - [ ] 
+        - [ ]
+        - [ ]
     validations:
       required: true
 
@@ -94,8 +106,8 @@ body:
     id: tc
     attributes:
       label: 對應 TC
-      description: 沿用 SRS 的編號，多個以逗號分隔。沒有對應案例請說明原因。
-      placeholder: 例：TC-18、TC-27
+      description: 沿用 `docs/design/test-plan.md` 的編號，多個以逗號分隔。
+      placeholder: 例：TC-02、TC-22
     validations:
       required: true
 
@@ -116,7 +128,8 @@ body:
     attributes:
       label: Iteration
       options:
-        - I2
-        - I3
+        - I2（歷史）
+        - I3（最終）
+        - Backlog
     validations:
       required: true
