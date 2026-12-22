@@ -1,10 +1,10 @@
 name: Render keep-alive
 
-# 免費保活：GitHub Actions 每 5 分鐘戳 Render 的 /healthz，避免免費服務 15 分鐘無流量休眠。
+# 免費保活：GitHub Actions 每 12 分鐘戳 Render 的 /healthz，避免免費服務 15 分鐘無流量休眠。
 # 部署完成後在 repo Settings → Variables 設定 RENDER_URL（或 gh variable set RENDER_URL --body "https://xxx.onrender.com"）。
 on:
   schedule:
-    - cron: "*/5 * * * *"
+    - cron: "2,14,26,38,50 * * * *"
   workflow_dispatch:
 
 permissions: {}
