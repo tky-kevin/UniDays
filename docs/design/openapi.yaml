@@ -8,7 +8,7 @@ info:
     詳細說明見 `docs/design/api-spec.md` 與 `docs/design/sdd.md`。
   contact:
     name: NTOUER Academic Planner 團隊
-    url: https://github.com/tky-kevin/ntouer-academic-planner
+    url: https://github.com/tky-kevin/UniDays
   license:
     name: 課程專案（未授權對外散布）
     identifier: LicenseRef-Proprietary

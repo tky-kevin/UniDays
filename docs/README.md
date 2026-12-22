@@ -52,7 +52,7 @@
 
 ## 線上資源
 
-- [GitHub 專案儲存庫](https://github.com/tky-kevin/ntouer-academic-planner)
+- [GitHub 專案儲存庫](https://github.com/tky-kevin/UniDays)
 - [GitHub Projects 看板](https://github.com/users/tky-kevin/projects/2)
 - [Miro 使用者故事地圖](https://miro.com/app/board/uXjVEazHH8w=/)
 - [HackMD 系統需求（團隊線上版，實際內容以 repo 為準）](https://hackmd.io/@ntou-software-engineering/r1ax8s9jfe)

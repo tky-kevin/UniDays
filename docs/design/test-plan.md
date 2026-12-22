@@ -170,7 +170,7 @@
 | Iteration 2 | 2026/11/16–11/18 | AIS adapter、規則包與管理流程、課程主檔、CSV、UI 修正 |
 | Iteration 3 | 2026/12/19–12/22 | 統一規則引擎重構、個人副本、規劃比較、AI 匯入與分類、GPA 合併、通用性、最終測試與文件更新 |
 
-> 專案工作與 PR 以 GitHub Projects／Issues／PR 追蹤（[看板](https://github.com/users/tky-kevin/projects/2)、[PR 列表](https://github.com/tky-kevin/ntouer-academic-planner/pulls)）。
+> 專案工作與 PR 以 GitHub Projects／Issues／PR 追蹤（[看板](https://github.com/users/tky-kevin/projects/2)、[PR 列表](https://github.com/tky-kevin/UniDays/pulls)）。
 
 ---
 

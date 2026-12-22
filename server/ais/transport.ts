@@ -63,7 +63,7 @@ export class FetchAisTransport implements AisTransport {
         const headers = new Headers(request.headers)
         headers.delete('cookie')
         headers.delete('authorization')
-        headers.set('user-agent', 'NTOUER-Academic-Planner/0.1')
+        headers.set('user-agent', 'UniDays/0.1')
         const cookies = await this.jar.getCookieString(url.href)
         if (cookies) headers.set('cookie', cookies)
         const response = await this.fetcher(url, { method, headers, ...(method === 'POST' && body !== undefined ? { body } : {}), redirect: 'manual', signal: controller.signal, cache: 'no-store' })

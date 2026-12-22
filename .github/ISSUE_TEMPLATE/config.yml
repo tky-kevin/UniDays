@@ -2,14 +2,14 @@ blank_issues_enabled: false
 
 contact_links:
   - name: 需求與文件總覽（先看這裡）
-    url: https://github.com/tky-kevin/ntouer-academic-planner/blob/main/docs/README.md
+    url: https://github.com/tky-kevin/UniDays/blob/main/docs/README.md
     about: SRD、URD、SDD、TD 與驗證證據的入口。開 Issue 前先確認要改的是哪一層。
   - name: 設計文件（SDD）
-    url: https://github.com/tky-kevin/ntouer-academic-planner/blob/main/docs/design/sdd.md
+    url: https://github.com/tky-kevin/UniDays/blob/main/docs/design/sdd.md
     about: 架構、API、資料設計與設計議題。
   - name: 測試文件與 TC 對照（TD）
-    url: https://github.com/tky-kevin/ntouer-academic-planner/blob/main/docs/design/test-plan.md
+    url: https://github.com/tky-kevin/UniDays/blob/main/docs/design/test-plan.md
     about: 測試層級、TC 編號、已知限制與需求追溯表。
   - name: 開發流程與提交規範
-    url: https://github.com/tky-kevin/ntouer-academic-planner/blob/main/CONTRIBUTING.md
+    url: https://github.com/tky-kevin/UniDays/blob/main/CONTRIBUTING.md
     about: 分支策略、commit 格式、Issue／PR／GitHub Projects 流程與團隊作者規則。

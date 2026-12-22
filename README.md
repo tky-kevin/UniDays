@@ -148,6 +148,6 @@ npx --yes @redocly/cli@latest lint docs/design/openapi.yaml
 ## 其他補充資訊與已知限制
 
 - **開發流程**：見 [CONTRIBUTING.md](CONTRIBUTING.md)（分支策略、commit 格式與作者分派、Issue／PR／GitHub Projects、DoD、CI 與合併規範）。團隊看板：[GitHub Projects](https://github.com/users/tky-kevin/projects/2)。
-- **部署**：正式展示站已部署於 Render：**https://ntouer-academic-planner.onrender.com**（Web Service `srv-dcl8lp6k1f9s73fk6q80`，PostgreSQL 16 免費資料庫 `unidays-db`，Singapore region）。`Dockerfile` 同源部署 API 與前端；`GET /healthz` 檢查 DB 連線；Keepalive workflow 以 repo variable `RENDER_URL` 每 5 分鐘保活。課程主檔（115-2 全校 1953 門課／2293 筆開課／1840 筆先修）與本機開發資料（規則、使用者、Demo 身分、修課紀錄、分類指定）已匯入線上資料庫。展示環境使用 `NODE_ENV=development` 以啟用 Demo 身分切換（預設 `dev-student`）；正式上線可改回 `NODE_ENV=production` 並在 Google OAuth 設定回呼 URL。
+- **部署**：正式展示站已部署於 Render：**https://unidays-4ves.onrender.com**（Web Service `srv-dcl8ra40916s73d89fmg`，PostgreSQL 16 免費資料庫 `unidays-db`，Singapore region）。`Dockerfile` 同源部署 API 與前端；`GET /healthz` 檢查 DB 連線；Keepalive workflow 以 repo variable `RENDER_URL` 每 5 分鐘保活。課程主檔（115-2 全校 1953 門課／2293 筆開課／1840 筆先修）與本機開發資料（規則、使用者、Demo 身分、修課紀錄、分類指定）已匯入線上資料庫。展示環境使用 `NODE_ENV=development` 以啟用 Demo 身分切換（預設 `dev-student`）；正式上線可改回 `NODE_ENV=production` 並在 Google OAuth 設定回呼 URL。
 - **已知限制**：100 並發負載測試／跨瀏覽器人工驗收／真實 Google OAuth 與 AIS 登入需在部署環境人工 smoke test；AI 分類結果與規則的持久化綁定（`assignments` 未帶 rule_id）列為後續加強；課程主檔為 bounded catalog，未匯入課程需手動輸入；機構規則未建模部分以 checklist 人工設定呈現。
-- **相關連結**：GitHub `https://github.com/tky-kevin/ntouer-academic-planner`；Miro 故事地圖 `https://miro.com/app/board/uXjVEazHH8w=/`；文件索引 [docs/README.md](docs/README.md)。
+- **相關連結**：GitHub `https://github.com/tky-kevin/UniDays`；Miro 故事地圖 `https://miro.com/app/board/uXjVEazHH8w=/`；文件索引 [docs/README.md](docs/README.md)。
