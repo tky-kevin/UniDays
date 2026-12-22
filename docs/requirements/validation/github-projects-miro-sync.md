@@ -1,10 +1,10 @@
-# Trello 與 Miro 同步紀錄
+# GitHub Projects 與 Miro 同步紀錄
 
 日期：2026/10/21（Asia/Taipei）。依據：使用者需求 v1.1、系統需求 v0.7，以及本次對話已重跑的 I1 驗證證據。使用者授權：不正確處直接修改。
 
-## Trello
+## GitHub Projects
 
-看板：https://trello.com/b/pfsqtqY6/ntouer-academic-planner
+看板：https://github.com/users/tky-kevin/projects/2
 
 - 更新 21 張既有卡片的需求基準、交付範圍、驗收與證據。
 - AP-I1-01 至 04 加入對應故事／需求／測試與固定 commit 程式碼連結。
@@ -20,8 +20,8 @@
 
 新增卡片：
 
-- AP-I1-05：https://trello.com/c/8l4BZMSP
-- AP-I1-06：https://trello.com/c/Vk9zG766
+- AP-I1-05：https://github.com/users/tky-kevin/projects/2
+- AP-I1-06：https://github.com/users/tky-kevin/projects/2
 
 ## Miro
 
@@ -42,6 +42,6 @@
 
 ## 原始證據
 
-同步當時的 Trello／Miro 匯出檔（`trello-*.json`、`miro-*.json`）與網頁截圖（`miro-*.png`）已於 2026/11/15 整理時刪除，本紀錄文字保留同步過程與結果。看板現況請直接查閱上方 Trello 與 Miro 連結。
+同步當時的 GitHub Projects／Miro 匯出檔（`GitHub Projects-*.json`、`miro-*.json`）與網頁截圖（`miro-*.png`）已於 2026/11/15 整理時刪除，本紀錄文字保留同步過程與結果。看板現況請直接查閱上方 GitHub Projects 與 Miro 連結。
 
-先前《文件檢查與實作驗證》中的 Trello 空描述與總卡未完成，為本次同步前的歷史查核結果；目前狀態依本紀錄及最終讀回檔為準。
+先前《文件檢查與實作驗證》中的 GitHub Projects 空描述與總卡未完成，為本次同步前的歷史查核結果；目前狀態依本紀錄及最終讀回檔為準。

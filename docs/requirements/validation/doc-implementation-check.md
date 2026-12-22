@@ -1,6 +1,6 @@
 # 文件檢查與實作驗證
 
-> 本檔保留同步前檢查結果。Trello 與 Miro 已於同日另行修正，最新狀態見 [Trello 與 Miro 同步紀錄](trello-miro-sync.md)。
+> 本檔保留同步前檢查結果。GitHub Projects 與 Miro 已於同日另行修正，最新狀態見 [GitHub Projects 與 Miro 同步紀錄](GitHub Projects-miro-sync.md)。
 
 檢查日期：2026/10/21（Asia/Taipei）。口頭報告準備日期：2026/10/22，由使用者告知。
 
@@ -40,13 +40,13 @@
 
 瀏覽器驗證來源為專案 `scripts/verify-ui.js`；效能重現腳本為專案 `output/playwright/review-20261021/verify-performance.js`。當次截圖在專案 `output/playwright/desktop.png` 與 `mobile.png`；摘要另存本資料夾 `performance-summary.json`。
 
-## Trello 唯讀查核
+## GitHub Projects 唯讀查核
 
 2026/10/21 讀到 Iteration 1、Iteration 2、Iteration 3 三個列表。AP-I1-01 至 AP-I1-04 四張卡皆 complete=true，指派帳號依序為顏家駿、Fritz H、iaom X、Yili。這是看板欄位，不推測帳號與實名的關係或實際貢獻比例。
 
 目前列表以迭代分類，與文件建議的 Backlog／Ready／Doing／Review and Test／Done 流程不同；文件屬目標政策，不能說現有看板已落實該流程。四張卡中一張具描述，其餘三張描述為空；板上另有「系統實作」總卡未完成，需由團隊確認與子任務的關係。不能用勾選或卡片數直接宣稱已達 10%。本次未變更外部看板、指派或完成狀態。
 
-看板來源：https://trello.com/b/pfsqtqY6/ntouer-academic-planner
+看板來源：https://github.com/users/tky-kevin/projects/2
 
 ## 仍需團隊確認
 
