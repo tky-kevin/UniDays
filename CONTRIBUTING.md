@@ -78,7 +78,7 @@ git commit -m "test(rules): 補齊規則邊界案例"
 Remove-Item Env:GIT_AUTHOR_NAME, Env:GIT_AUTHOR_EMAIL, Env:GIT_COMMITTER_NAME, Env:GIT_COMMITTER_EMAIL
 ```
 
-- 文件／需求／SDD／TD／README 類 commit → `tky-kevin`。
+- 文件／需求／SDD／STD／README 類 commit → `tky-kevin`。
 - 規則引擎／seed 規則測試／測試文件中的測試案例 → `Yili-code`（與 `tky-kevin` 協調）。
 - 後端、DB migration、catalog、CI API job → `Fritzcoding`。
 - 前端元件、設計系統、管理頁 → `MickXie`。
@@ -93,7 +93,7 @@ Remove-Item Env:GIT_AUTHOR_NAME, Env:GIT_AUTHOR_EMAIL, Env:GIT_COMMITTER_NAME, E
    - 變更摘要與影響範圍
    - 實際執行的驗證指令與結果
    - 對應 FR／TC／NFR
-   - 是否更新 SRD／SDD／TD／README
+   - 是否更新 SRD／SDD／STD／README
 3. GitHub Actions CI 必須全綠：
    - `web`：前端／後端型別檢查、`npm run build`（client boundary）、`npm test`、`npm run verify:perf`
    - `docs`：規則 spike、`npm run check:docs`、規則覆蓋對照、OpenAPI lint

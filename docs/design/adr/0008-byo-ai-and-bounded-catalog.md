@@ -1,7 +1,7 @@
 # ADR-0008：BYO-AI 匯入、專屬 AIS Adapter 與 Bounded 課程主檔
 
 - 狀態：Accepted（2026/12/22）
-- 關聯：[SDD](../sdd.md) §8 議題 3–4、[SRD](../../requirements/srs.md) FR-12／FR-13／FR-18
+- 關聯：[SDD](../sdd.md) §8 議題 3–4、[SRD](../../requirements/srd.md) FR-12／FR-13／FR-18
 
 ## 背景
 

@@ -4,7 +4,7 @@
 - **狀態**：最終版（已驗收）
 - **範圍文件**：[Iteration 3 範圍](iteration-3-scope.md)
 - **驗證證據**：[Iteration 3 驗證證據](validation/iteration-3-evidence.md)
-- **需求／設計／測試**：[SRD](srs.md)／[SDD](../design/sdd.md)／[TD](../design/test-plan.md)
+- **需求／設計／測試**：[SRD](srd.md)／[SDD](../design/sdd.md)／[STD](../design/test-plan.md)
 
 | ID | 驗收標準 | 實作與驗證 | 狀態 |
 | --- | --- | --- | --- |
@@ -23,6 +23,6 @@
 | AC-13 | 帳號與權限：Google OIDC + PKCE/session cookie、Demo 身分僅非 production、admin/sysadmin 管理規則與角色、帳戶設定與頭像、偏好（主題／計分規定）。 | `server/routes/auth.ts`、`account.ts`、`preferences.ts`、`demo.ts`、`account.test.ts`、`auth.db.test.ts`、`preferences.test.ts`、元件測試 | ✅ |
 | AC-14 | 海大 AIS 同步選用且不影響其他功能；密碼不落庫／日誌／前端，client boundary 檢查通過。 | `server/ais/*`、`SyncDialog`、`verify-client-boundary.mjs`、`SyncDialog.test.tsx`、`build` | ✅ |
 | AC-15 | 課程主檔查詢 API 與 bounded ingestion 腳本可用；缺資料不宣稱完整，規劃仍可手動輸入。 | `catalog.ts`、`catalog.test.ts`、`scripts/catalog/*` | ✅（bounded） |
-| AC-16 | 文件與流程：URD／SRD／SDD／TD／README 對齊最終實作、版本紀錄完整、連結 0 壞；OpenAPI valid；GitHub Projects／Issue／PR／CI／commit 規範文件化；CI 綠才能合併 main。 | 本文件群、`check:docs`、OpenAPI lint、`.github/workflows/ci.yml`、`CONTRIBUTING.md` | ✅ |
+| AC-16 | 文件與流程：SRD／SDD／STD／README 對齊最終實作、版本紀錄完整、連結 0 壞；OpenAPI valid；GitHub Projects／Issue／PR／CI／commit 規範文件化；CI 綠才能合併 main。 | 本文件群、`check:docs`、OpenAPI lint、`.github/workflows/ci.yml`、`CONTRIBUTING.md` | ✅ |
 | AC-17 | 測試完整性：單元／元件／DB 整合／遷移測試與 NFR 效能基準全數通過；100 並發本機負載與覆蓋率已量測；缺陷紀錄與追溯矩陣完整。 | `npm test`（48 檔 245）、`test:db`（3 檔 16）、`test:migrations`、`verify:perf`、`verify:load`、`test:coverage`、`docs/design/test-plan.md` | ✅ |
-| AC-18 | 已知限制透明：Render 免費方案在 100 並發下 P95 3.17 秒（本機 0.73 秒通過）、免費方案休眠／keepalive best effort、真實外部登入人工 smoke、跨瀏覽器完整驗收、AI 指定持久化規則綁定；於 SDD／TD／README 明列並追蹤 D-15。 | [TD §5.4](../design/test-plan.md)、[SDD 議題 5／7](../design/sdd.md)、D-15 | ✅（已記錄） |
+| AC-18 | 已知限制透明：Render 免費方案在 100 並發下 P95 3.17 秒（本機 0.73 秒通過）、免費方案休眠／keepalive best effort、真實外部登入人工 smoke、跨瀏覽器完整驗收、AI 指定持久化規則綁定；於 SDD／STD／README 明列並追蹤 D-15。 | [STD §5.4](../design/test-plan.md)、[SDD 議題 5／7](../design/sdd.md)、D-15 | ✅（已記錄） |
