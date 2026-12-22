@@ -20,8 +20,7 @@ WORKDIR /app
 
 # 為什麼 runtime 保留 tsx（devDependency）而不是編譯 server：
 #   1. server/ 的 tsconfig（tsconfig.server.json）是 noEmit，`npm run build` 不會產出 JS；
-#   2. server 會 import src/engine（例：routes/progress.ts → ../../src/engine/ruleEngine.js），
-#      而 src/engine 內部是無副檔名的 ESM 匯入（'./checkCredits'），Node ESM 解析不到；
+#   2. server 與 scripts 會 import src/rules、src/grades 等共用純函式；
 #   3. 用 tsx 跑 server/index.ts，容器執行的就是 `npm run start:api` 那一條路徑，不會有
 #      「編譯產物與原始碼不一致」的第二套行為。
 # 版本不另外寫死：直接讀 package.json 的 devDependencies.tsx，跟鎖檔保持一致。
@@ -37,12 +36,10 @@ RUN TSX_VERSION="$(node -p "require('./package.json').devDependencies.tsx")" \
 
 COPY --from=build /app/dist ./dist
 COPY server ./server
-COPY src/engine ./src/engine
-# 執行期會讀規則資料：server/ais/classify.ts → data/rules/113-cse-classification.json。
-COPY data ./data
+# server 與 seed 共用 src/rules、src/grades、src/import 等模組。
+COPY src ./src
 COPY db ./db
 COPY scripts ./scripts
-COPY docs/design/examples ./docs/design/examples
 
 # 檔案以 LF 撰寫；Windows 上 git 可能不保留 +x，這裡明確補上。
 RUN chmod +x scripts/docker-entrypoint.sh
