@@ -1662,7 +1662,7 @@ components:
       type: object
       required: [schema, kind, items]
       properties:
-        schema: { type: string, const: 'ntouer.import/v1' }
+        schema: { type: string, const: 'unidays.import/v1' }
         kind: { type: string, enum: [records, plan] }
         term: { type: [string, 'null'] }
         items: { type: array, maxItems: 500, items: { $ref: '#/components/schemas/ImportItem' } }

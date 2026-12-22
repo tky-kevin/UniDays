@@ -6,19 +6,19 @@ export interface ImportPromptContext {
   term?: string | null
 }
 
-const RECORDS_EXAMPLE = `{"schema":"ntouer.import/v1","kind":"records","school":null,"term":"115-1",
+const RECORDS_EXAMPLE = `{"schema":"unidays.import/v1","kind":"records","school":null,"term":"115-1",
  "items":[{"courseCode":null,"courseName":"微積分","credits":3,"score":85,"grade":null,
             "outcome":"numeric","type":"必修","status":"passed","sectionId":null,
             "instructors":["許玉平"],"slots":[{"weekday":2,"periodCode":"11","room":null}]}],
  "warnings":[]}`
 
-const PLAN_EXAMPLE = `{"schema":"ntouer.import/v1","kind":"plan","school":null,"term":"115-1",
+const PLAN_EXAMPLE = `{"schema":"unidays.import/v1","kind":"plan","school":null,"term":"115-1",
  "items":[{"courseCode":"B5701","courseName":"資料結構","credits":3,"score":null,"grade":null,
             "outcome":null,"type":"必修","status":"planned","sectionId":null,
             "instructors":[],"slots":[]}],
  "warnings":[]}`
 
-/** 成績單／課表轉換提示詞：讓任一 AI 助理輸出可被 ntouer.import/v1 驗證的 JSON。 */
+/** 成績單／課表轉換提示詞：讓任一 AI 助理輸出可被 unidays.import/v1 驗證的 JSON。 */
 export function buildImportPrompt(context: ImportPromptContext): string {
   const what = context.kind === 'plan' ? '課表（預計要修的課）' : '成績單（已修過的課與成績）'
   return [

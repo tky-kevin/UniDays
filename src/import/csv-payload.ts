@@ -1,4 +1,4 @@
-// 固定欄位 CSV → ntouer.import/v1：匯入面板同時接受 JSON 與 CSV。
+// 固定欄位 CSV → unidays.import/v1：匯入面板同時接受 JSON 與 CSV。
 // 只有第一行看起來像 courseCode 標頭時才當 CSV，避免把一般文字誤判。
 import { parseRecordsCsv } from '../utils/csv'
 import type { ImportPayload, ImportStatus } from './schema'
@@ -31,7 +31,7 @@ export function csvTextToPayload(text: string, term: string | null): CsvPayloadR
   if (parsed.rows.length === 0) return { payload: null, problems: ['CSV 沒有資料列'] }
   return {
     payload: {
-      schema: 'ntouer.import/v1',
+      schema: 'unidays.import/v1',
       kind: 'records',
       school: null,
       term,

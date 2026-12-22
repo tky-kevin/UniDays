@@ -7,7 +7,7 @@ describe('AI 匯入提示詞', () => {
     expect(prompt).toContain('學校：國立臺灣海洋大學')
     expect(prompt).toContain('學期：115-1')
     expect(prompt).toContain('不確定就先問我')
-    expect(prompt).toContain('ntouer.import/v1')
+    expect(prompt).toContain('unidays.import/v1')
   })
 
   it('課表與成績單用不同說法，未指定時不捏造', () => {

@@ -3,7 +3,7 @@ import { MAX_IMPORT_ITEMS, extractJsonText, parseImportPayload } from './schema'
 
 function payload(overrides: Record<string, unknown> = {}): string {
   return JSON.stringify({
-    schema: 'ntouer.import/v1',
+    schema: 'unidays.import/v1',
     kind: 'records',
     school: null,
     term: '115-1',
@@ -25,7 +25,7 @@ function payload(overrides: Record<string, unknown> = {}): string {
   })
 }
 
-describe('ntouer.import/v1 驗證', () => {
+describe('unidays.import/v1 驗證', () => {
   it('接受合法 payload 並正規化欄位', () => {
     const result = parseImportPayload(payload())
     expect(result.ok).toBe(true)
@@ -37,7 +37,7 @@ describe('ntouer.import/v1 驗證', () => {
 
   it('從 AI 回覆中取最後一個 JSON code block', () => {
     const text = ['說明', '```json', '{"old":true}', '```', '再來', '```json', payload(), '```', '摘要'].join('\n')
-    expect(extractJsonText(text)).toContain('ntouer.import/v1')
+    expect(extractJsonText(text)).toContain('unidays.import/v1')
     const result = parseImportPayload(text)
     expect(result.ok).toBe(true)
   })
@@ -50,7 +50,7 @@ describe('ntouer.import/v1 驗證', () => {
   })
 
   it('schema 版本不對就拒絕', () => {
-    const result = parseImportPayload(payload({ schema: 'ntouer.import/v0' }))
+    const result = parseImportPayload(payload({ schema: 'unidays.import/v0' }))
     expect(result.ok).toBe(false)
     if (result.ok) return
     expect(result.problems[0]?.field).toBe('schema')
@@ -103,7 +103,7 @@ describe('ntouer.import/v1 驗證', () => {
   })
 })
 
-describe('ntouer.import/v1 學期驗證', () => {
+describe('unidays.import/v1 學期驗證', () => {
   it('接受上／下／暑／寒學期代碼', () => {
     for (const term of ['115-1', '115-2', '115-3', '115-4']) {
       expect(parseImportPayload(payload({ term })).ok, term).toBe(true)

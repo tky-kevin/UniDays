@@ -1,4 +1,4 @@
-# NTOUER Academic Planner
+# UniDays
 
 <!-- impeccable:product-schema 1 -->
 
@@ -29,7 +29,7 @@ web
 
 ## Brand Commitments
 
-產品名稱為 NTOUER Academic Planner；持續顯示「開發測試規則，僅檢核部分條件」。
+產品名稱為 UniDays；持續顯示「開發測試規則，僅檢核部分條件」。
 
 ## Evidence on Hand
 

@@ -1,7 +1,7 @@
-// ntouer.import/v1：AI 助理整理後貼回的結構化匯入資料。
+// unidays.import/v1：AI 助理整理後貼回的結構化匯入資料。
 // 只驗證、不猜：缺欄位保留 null，錯誤一律帶筆數與欄位。
 import { isValidTerm } from '../terms/term'
-export const IMPORT_SCHEMA = 'ntouer.import/v1'
+export const IMPORT_SCHEMA = 'unidays.import/v1'
 export const MAX_IMPORT_ITEMS = 500
 
 export type ImportKind = 'records' | 'plan'

@@ -33,7 +33,7 @@
 本測試驗證 Iteration 3 最終版（本 repo 之統一規則引擎與 Web 應用），包含：
 
 - 規則引擎 `evaluate()`、schema 驗證、中文敘述、測試案例 runner、規劃驗證器（`src/rules/`）
-- 通用匯入 `ntouer.import/v1`、CSV／欄位對應、AI 提示詞與 `ntouer.classify/v1` 驗證（`src/import/`）
+- 通用匯入 `unidays.import/v1`、CSV／欄位對應、AI 提示詞與 `unidays.classify/v1` 驗證（`src/import/`）
 - GPA 與計分規定（`src/grades/`）
 - 前端頁面與互動：進度、成績、規劃、修課紀錄、匯入對話框、AI 分類對話框、規則編輯、管理端規則與帳號、帳戶／偏好（`src/pages/`, `src/components/`）
 - 後端 REST API、認證／session／同源檢查、資料庫存取與遷移（`server/`, `db/`）

@@ -36,9 +36,9 @@ I1 初次驗證日期：2026/10/13（Asia/Taipei）。規則版本：test-v0.1�
 
 ```powershell
 New-Item -ItemType Directory -Force -Path output/playwright
-npx --yes --package @playwright/cli playwright-cli -s=ntouer-i1 open http://127.0.0.1:5173/
-npx --yes --package @playwright/cli playwright-cli -s=ntouer-i1 run-code --filename=scripts/verify-ui.js
-npx --yes --package @playwright/cli playwright-cli -s=ntouer-i1 close
+npx --yes --package @playwright/cli playwright-cli -s=unidays-i1 open http://127.0.0.1:5173/
+npx --yes --package @playwright/cli playwright-cli -s=unidays-i1 run-code --filename=scripts/verify-ui.js
+npx --yes --package @playwright/cli playwright-cli -s=unidays-i1 close
 ```
 
 Playwright CLI 是額外的驗證工具，不是 Demo 執行的必要相依套件；瀏覽器未安裝時可依 CLI 的 install-browser 指令安裝。

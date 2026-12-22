@@ -45,7 +45,7 @@
 - 摘要（總筆數、顯示筆數、目前及格分數與規則來源）；搜尋（課名／課號／學期／類型／等第）、狀態篩選、排序表；操作按鈕：同步 AIS 成績、匯入檔案、AI 分類課程、新增紀錄。
 - 新增／編輯對話框：課名、課號、學分（必填）、學期（`115-1` 格式）、分數（0–100）、等第、類型、原始狀態、outcome；前端驗證與後端雙重驗證；刪除按鈕（含確認流程）。
 - 匯入對話框（`ImportDialog`）：來源選項、貼上／上傳 `.csv/.json/.txt`、欄位對應、預覽（add/update/duplicate/invalid）、缺學分補填、提交、歷史批次與撤銷。
-- AI 分類對話框（`ClassifyDialog`）：複製含目前規則上下文的分類提示詞、貼回 `ntouer.classify/v1` JSON、驗證錯誤列表、預覽（可調 categoryId）、套用。
+- AI 分類對話框（`ClassifyDialog`）：複製含目前規則上下文的分類提示詞、貼回 `unidays.classify/v1` JSON、驗證錯誤列表、預覽（可調 categoryId）、套用。
 - AIS 同步對話框（`SyncDialog`）：學號／密碼（遮罩、不落庫）、驗證碼圖與送出、狀態／錯誤訊息、取消。
 
 ### 2.5 規則編輯 `/rules/new`、`/rules/:ruleId`（`RuleEditorPage`／`RuleEditorForm`）

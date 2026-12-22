@@ -1,4 +1,4 @@
-// AI 分類課程對話框：複製提示詞 → 貼回 ntouer.classify/v1 → 驗證預覽 → 寫入 assignments。
+// AI 分類課程對話框：複製提示詞 → 貼回 unidays.classify/v1 → 驗證預覽 → 寫入 assignments。
 import { useEffect, useMemo, useState } from 'react'
 import { Check, Copy, Sparkles } from 'lucide-react'
 import { toast } from 'sonner'
@@ -193,7 +193,7 @@ export function ClassifyDialog({
                   value={response}
                   onChange={(event) => setResponse(event.target.value)}
                   className="min-h-32 font-mono text-caption"
-                  placeholder='{"schema":"ntouer.classify/v1","items":[...]}'
+                  placeholder='{"schema":"unidays.classify/v1","items":[...]}'
                 />
               </div>
               {problems.length > 0 ? (
