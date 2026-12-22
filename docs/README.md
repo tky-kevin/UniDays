@@ -7,10 +7,9 @@
 
 | 文件 | 內容 |
 | --- | --- |
-| [使用者需求文件（URD）](requirements/urd.md) | 文件接受準則、使用者角色、需求與品質期待、使用情境（v2.1） |
-| [軟體需求文件（SRD）](requirements/srs.md) | 系統概述、操作概念、故事地圖、UI 分析、功能需求 FR-01～FR-22、非功能需求 NFR-01～NFR-09、追溯（v2.1） |
-| [軟體設計文件（SDD）](design/sdd.md) | C4 模型、實際部署拓撲、介面與 API 範例、流程／狀態圖、UI、資料設計、類別圖、實作方案、設計議題（v2.1） |
-| [測試文件（TD）](design/test-plan.md) | 測試環境、測試設計方法、測試案例 TC-01～TC-36、結果、缺陷紀錄、NFR 驗證、需求追溯矩陣（v2.1） |
+| [軟體需求文件（SRD，已合併 URD）](requirements/srd.md) | 專案資訊、系統概述、操作概念、使用者角色與 US 需求、故事地圖、UI 分析、FR-01～FR-22、NFR-01～NFR-09、US→FR 對照與追溯（v2.2） |
+| [軟體設計文件（SDD）](design/sdd.md) | C4 模型、實際部署拓撲、介面與 API 範例、流程／狀態圖、UI、資料設計、類別圖、實作方案、設計議題（v2.2） |
+| [測試文件（STD，舊稱 TD）](design/test-plan.md) | 測試環境、測試設計方法、測試案例 TC-01～TC-37、逐案結果與 RATE、缺陷紀錄、NFR 驗證、需求追溯矩陣（v2.2） |
 | [Iteration 3 範圍](requirements/iteration-3-scope.md) | 最終範圍、降級／移除與驗收結果 |
 | [Iteration 3 驗收標準](requirements/iteration-3-acceptance.md) | AC-01～AC-18 與對應測試 |
 | [Iteration 3 驗證證據](requirements/validation/iteration-3-evidence.md) | 實際執行結果、缺陷修正、真實紀錄核對、catalog 補記 |

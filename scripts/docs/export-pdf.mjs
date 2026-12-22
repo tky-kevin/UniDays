@@ -1,5 +1,5 @@
 // 產出正式文件 PDF：Markdown（含 Mermaid 圖）→ 自訂列印樣式 HTML → Chrome PDF。
-// 用法：node scripts/docs/export-pdf.mjs [--out <資料夾>] [--only SRD,SDD,TD,URD,README]
+// 用法：node scripts/docs/export-pdf.mjs [--out <資料夾>] [--only SRD,SDD,STD,README]（STD 相容舊名 TD）
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -13,14 +13,8 @@ const REPO_TREE = 'https://github.com/tky-kevin/UniDays/tree/main/'
 
 const documents = [
   {
-    id: 'URD',
-    source: 'docs/requirements/urd.md',
-    filename: 'UniDays_URD_使用者需求文件.pdf',
-    footer: 'UniDays 使用者需求文件（URD）',
-  },
-  {
     id: 'SRD',
-    source: 'docs/requirements/srs.md',
+    source: 'docs/requirements/srd.md',
     filename: 'UniDays_SRD_軟體需求文件.pdf',
     footer: 'UniDays 軟體需求文件（SRD）',
   },
@@ -31,10 +25,11 @@ const documents = [
     footer: 'UniDays 軟體設計文件（SDD）',
   },
   {
-    id: 'TD',
+    id: 'STD',
+    aliases: ['TD'],
     source: 'docs/design/test-plan.md',
-    filename: 'UniDays_TD_測試文件.pdf',
-    footer: 'UniDays 測試文件（TD／STD）',
+    filename: 'UniDays_STD_測試文件.pdf',
+    footer: 'UniDays 測試文件（STD）',
   },
   {
     id: 'README',
@@ -52,8 +47,9 @@ function arg(name, fallback) {
 const downloads = path.join(os.homedir(), 'Downloads')
 const outDir = path.resolve(arg('out', downloads))
 const only = arg('only', '')
-const selected = only
-  ? documents.filter((doc) => only.split(',').map((value) => value.trim().toUpperCase()).includes(doc.id))
+const onlyIds = only.split(',').map((value) => value.trim().toUpperCase()).filter(Boolean)
+const selected = onlyIds.length
+  ? documents.filter((doc) => [doc.id, ...(doc.aliases ?? [])].some((id) => onlyIds.includes(id)))
   : documents
 mkdirSync(outDir, { recursive: true })
 

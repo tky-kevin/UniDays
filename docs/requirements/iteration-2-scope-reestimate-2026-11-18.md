@@ -20,19 +20,21 @@
 
 ## 2. 與現行 SRS／URD 的差異
 
+> 歷史註記：本檔為 2026/11/18 的 I2 重估紀錄；當時的使用者需求編號已於需求文件 v2.2 廢除，下表以現行 US 編號標示，FR 編號仍為當時版本。
+
 現行文件把課程查詢、學期計畫、規劃中情境、結構化規則表單列在 I3；本次重估把它們的**最小子集**移入 I2。這是刻意的範圍變更，文件必須同步，不能只改程式。
 
 | 項目 | 現行文件 | 重估後 I2 | 後續 |
 | --- | --- | --- | --- |
-| 課程查詢 AP-UR-07／FR-07 | I3 完整歷年查詢 | I2 目標系所目錄搜尋（課號／課名／系所／學分／領域） | I3 完整歷年、跨系所、開課頻率 |
-| 學期計畫 AP-UR-09／FR-08 | I3 | I2 單一計畫、加入／移除／儲存、what-if | I3 多計畫、多學期比較、最佳化 |
+| 課程查詢 US-08、US-11／FR-07 | I3 完整歷年查詢 | I2 目標系所目錄搜尋（課號／課名／系所／學分／領域） | I3 完整歷年、跨系所、開課頻率 |
+| 學期計畫 US-08／FR-08 | I3 | I2 單一計畫、加入／移除／儲存、what-if | I3 多計畫、多學期比較、最佳化 |
 | 規劃中情境 FR-04 | I3 | I2 以已儲存計畫重算 `planned` | I3 完整三情境與規劃建議 |
-| 缺額候選 AP-UR-08／FR-09 | I3 | I2 從缺額預填課程搜尋條件（nice-to-have 可砍） | I3 候選排序與推薦 |
+| 缺額候選 US-05、US-08／FR-09 | I3 | I2 從缺額預填課程搜尋條件（nice-to-have 可砍） | I3 候選排序與推薦 |
 | 衝堂 FR-10 | I3 | I2 只在有班別時間時標示風險；缺資料顯示「未驗證」 | I3 完整衝堂與週次判斷 |
 | 結構化規則編輯器 FR-11／UI-06 | I3 | I2 表單為主、JSON fallback | I3 進階 selector、規則設計器 |
 | 課程主檔 | 外部既有資料庫 | I2 建 DB＋bounded ingestion／seed，分類與規劃共用 | I3 全校完整目錄與自動更新 |
 | 第三個系所樣本 | I2 三個樣本 | I2 must 兩個（113 資工、115 商船），第三個 nice-to-have | I3 更多系所 |
-| AI PDF 規則草稿 AP-UR-18 | I3 | 不變，I3 | I3 |
+| AI PDF 規則草稿 US-12、US-14 | I3 | 不變，I3 | I3 |
 | 全校完整規則／官方認證 | 範圍外 | 不變，範圍外 | 不做或另案 |
 
 **文件要改的地方**：SRS §2.4、§9.1、§9.2.1、FR-04／07／08／09／10／11 的階段標記、AP-I2 任務表、NFR-07／10 的 I2 驗收、TC-09／16／17；URD §3 的 Iteration 2 段落與 §7 範圍界線；system-design、api-spec、openapi、database-design、ui-ux-spec、test-plan、README、validation evidence。
@@ -295,8 +297,7 @@ course_catalog_sync_state
 
 | 文件 | 要改的內容 |
 | --- | --- |
-| `docs/requirements/urd.md` | I2 學生範圍加入目錄搜尋、單一計畫、what-if；I3 保留完整查詢／最佳化 |
-| `docs/requirements/srs.md` | §2.4、§9.1、§9.2.1、FR-04／07／08／09／10／11、NFR-07／10、TC-09／16／17；新增 AP-I2-09～12 |
+| `docs/requirements/srd.md`（原 URD／SRS 已合併） | §2.4、§4.3、§9.1、§9.2.1、FR-04／07／08／09／10／11、NFR-07／10、TC-09／16／17；新增 AP-I2-09～12 |
 | `docs/design/system-design.md` | catalog／plan 元件、資料流、what-if、editor 架構 |
 | `docs/design/api-spec.md`／`openapi.yaml` | `GET /api/courses`、`GET /api/courses/{code}`、plan endpoints、what-if |
 | `docs/design/database-design.md` | courses／offerings／prerequisites／aliases／sync state、plan API 對應 |

@@ -42,7 +42,8 @@ python build_assets.py
 
 ## 相關文件
 
-- [使用者需求文件 v1.3](../urd.md)
-- [系統需求文件 v0.9](../srs.md)
-- [系統設計文件](../../design/system-design.md)
-- [專案入口](../../README.md)
+- [軟體需求文件（SRD，含 US 使用者需求與品質期待）](../srd.md)
+- [軟體設計文件（SDD）](../../design/sdd.md)
+- [專案入口](../../../README.md)
+
+> 本目錄線稿為 Iteration 1／2 歷史文件，圖中的 `AP-UI`／`AP-US`／`AP-FR`／`AP-TC` 為舊編號；現行需求編號為 US／FR／TC（見 SRD 與 STD）。

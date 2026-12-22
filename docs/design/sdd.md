@@ -1,10 +1,14 @@
+---
+title: 軟體設計文件(SDD)
+---
+
 # UniDays 軟體設計文件（SDD）
 
 - **專案名稱**：UniDays — 通用畢業檢核與修課規劃平台
-- **文件版本**：2.1（Iteration 3 最終版）
-- **撰寫日期**：2026/12/22
+- **文件版本**：2.2（Iteration 3 最終版）
+- **撰寫日期**：2026/12/23
 - **發展者**：tky-kevin、Fritzcoding、MickXie、OscarAFK-code、Yili-code
-- **對應需求**：[軟體需求文件（SRD）](../requirements/srs.md)、[使用者需求文件（URD）](../requirements/urd.md)
+- **對應需求**：[軟體需求文件（SRD，已合併使用者需求）](../requirements/srd.md)
 
 ## 版次變更記錄
 
@@ -13,17 +17,18 @@
 | 0.1–1.1 | 初版、C4 圖、規則包模型、API／DB 設計、Iteration 2 規劃 | 2026/11/10–11/18 |
 | 2.0 | 對齊最終實作：統一單一規則引擎、單一 RuleDefinition JSON、`rules/records/assignments/checklist_states/plans/plan_items` 資料模型、個人副本與公開分享、BYO-AI 提示詞與分類、規劃比較與驗證、GPA passingScore 合併、移除版本鏈／系所管理員／舊規則包；補齊類別圖、狀態圖、介面範例與設計議題 | 2026/12/22 |
 | 2.1 | 最終一致性校對：補上實際部署配置與持久化說明、修正範例（`advancedCount: 77`、匯入提交回應、錯誤碼 400／422、body 上限、sessions 主鍵）、補分類圖與元件職責、新增設計議題 7（測試與部署效能邊界），同步 SRD／TD v2.1 | 2026/12/22 |
+| 2.2 | 格式對齊範例：補 YAML front matter；C4 Context 移除 PostgreSQL、C4 Container 精簡為瀏覽器 SPA／Node.js API Server／PostgreSQL 三個主要執行單位；C4 Context／Container／Component 與部署圖統一圖例與配色樣式；C4 Component 收斂為 7 個職責元件；介面表欄位改回範例命名；第 4 章補主要畫面截圖；第 5 章新增 5.2 檔案結構並順移小節；第 7 章條列改對齊範例五項；第 8 章議題 2、3、4、6、7 補「背景(Context)」；同步 STD 名稱與 v2.2 | 2026/12/23 |
 
 ## 目錄
 
-1. [系統模型與架構](#ch1)
-2. [介面需求與設計](#ch2)
-3. [流程設計](#ch3)
-4. [使用者畫面設計](#ch4)
-5. [資料設計](#ch5)
-6. [類別圖設計](#ch6)
-7. [實作方案](#ch7)
-8. [設計議題](#ch8)
+1. [系統模型與架構 (System Model / System Architecture)](#ch1)
+2. [介面需求與設計 (Interface Requirement and Design)](#ch2)
+3. [流程設計 (Process Design)](#ch3)
+4. [使用者畫面設計 (User Interface Design)](#ch4)
+5. [資料設計 (Data Design)](#ch5)
+6. [類別圖設計 (Class Diagram)](#ch6)
+7. [實作方案 (Implementation Languages and Platforms)](#ch7)
+8. [設計議題 (Design Issue)](#ch8)
 
 ---
 
@@ -41,95 +46,127 @@
 
 ```mermaid
 flowchart LR
-  student["學生"] -->|HTTPS| sys["UniDays 平台"]
-  admin["平台管理員 / 最高管理員"] -->|HTTPS| sys
-  sys -->|OIDC 授權碼 + PKCE| google["Google Identity"]
-  sys -->|選用：AIS 成績／課表同步| ais["海大 AIS"]
-  sys -->|公開課程目錄 ingestion| catalog["課程目錄來源"]
-  user["使用者自備 AI 助理"] -.->|複製提示詞 / 貼回 JSON| student
-  sys --> db[("PostgreSQL")]
+  student["學生<br/>[人物]"]
+  admin["平台管理員／最高管理員<br/>[人物]"]
+  sys["UniDays 平台<br/>[系統]"]
+  google["Google Identity<br/>[外部系統]"]
+  ais["海大 AIS<br/>[外部系統]"]
+  catalog["公開課程目錄來源<br/>[外部系統]"]
+  userai["使用者自備 AI 助理<br/>[外部系統]"]
+
+  student -->|HTTPS| sys
+  admin -->|HTTPS| sys
+  sys -->|OIDC 授權碼 + PKCE| google
+  sys -->|選用：AIS 成績／課表同步| ais
+  sys -->|公開課程目錄 ingestion| catalog
+  student -.->|複製提示詞／貼回 JSON| userai
+
+  classDef person fill:#dbe7f5,stroke:#4a79b8,color:#10233e,font-weight:bold
+  classDef system fill:#4f86d9,stroke:#1f4f91,color:#ffffff,font-weight:bold
+  classDef external fill:#8c8c8c,stroke:#555555,color:#ffffff
+  class student,admin person
+  class sys system
+  class google,ais,catalog,userai external
 ```
+
+> 圖例：[人物] 外部使用者、[系統] UniDays 平台、[外部系統] 外部服務。
 
 ### 1.3 C4 Container
 
-```mermaid
-flowchart TB
-  subgraph Browser["瀏覽器（前端 SPA）"]
-    ui["React 19 + Vite + Tailwind SPA<br/>pages / components / design-system"]
-    apiclient["src/api/* API client<br/>envelope / 錯誤處理"]
-    pure["共用純函式<br/>src/rules, src/import, src/grades, src/terms"]
-    ui --> apiclient
-    ui --> pure
-  end
-
-  subgraph Server["Node.js API Server（單一 process）"]
-    router["server/app.ts<br/>HTTP router / envelope / CORS-origin"]
-    auth["auth: OIDC / session cookie / demo"]
-    routes["routes/*<br/>rules, rule-selection, progress, records, plan, gpa, imports, catalog, admin-manage, account, preferences, sync"]
-    domain["server/rules<br/>repository / data / payload hash"]
-    aisadapter["server/ais adapter（選用）"]
-    static["static.ts（serve dist/）"]
-    router --> auth
-    router --> routes
-    routes --> domain
-    routes --> aisadapter
-    router --> static
-    routes --> engine["src/rules/engine.ts evaluate()"]
-    routes --> planval["src/rules/planValidator.ts"]
-  end
-
-  subgraph Data["PostgreSQL 16"]
-    rulesdb[("rules / user_rule_selections")]
-    userdb[("users / sessions / preferences / avatars")]
-    studydb[("records / assignments / checklist_states / plans / plan_items")]
-    catalogdb[("courses / course_offerings / course_prerequisites / sync_state")]
-    importdb[("import_batches / import_items")]
-  end
-
-  apiclient -->|REST JSON + HttpOnly cookie| router
-  domain --> rulesdb
-  routes --> userdb
-  routes --> studydb
-  routes --> importdb
-  routes --> catalogdb
-  aisadapter -->|HTTPS| ais["海大 AIS"]
-  server -->|Google OIDC| google["Google Identity"]
-  ingestion["scripts/catalog/*.mjs<br/>bounded catalog ingestion"] --> catalogdb
-```
-
-### 1.4 C4 Component（API 內部）
+Container 層級只保留三個主要執行單位：瀏覽器 SPA、Node.js API Server、PostgreSQL 16；外部系統為 Google Identity、海大 AIS、公開課程目錄來源與使用者自備 AI 助理。課程主檔由維護者手動執行 `scripts/catalog/*` ingestion 匯入 PostgreSQL，屬維運工具而非線上 runtime 容器。API 內部的 router、路由、repository、規則引擎等模組見 §1.4 Component；資料表分組見 §5 資料設計。
 
 ```mermaid
 flowchart LR
-  subgraph API["server/"]
-    app["app.ts<br/>createApp / route matching / error envelope"]
-    helpers["routes/helpers.ts<br/>makeAuth / okReply / errorReply / readObjectBody"]
-    rules["routes/rules.ts<br/>個人規則 CRUD / restore"]
-    selection["routes/rule-selection.ts<br/>選用與個人副本"]
-    progress["routes/progress.ts<br/>evaluate + renderRuleZh"]
-    records["routes/records.ts<br/>records / assignments / checklist-states"]
-    plan["routes/plan.ts<br/>plans / compare / validate"]
-    imports["routes/imports.ts<br/>preview / commit / undo"]
-    catalog["routes/catalog.ts<br/>課程主檔查詢"]
-    gpa["routes/gpa.ts<br/>passingScore + computeGpa"]
-    admin["routes/admin-manage.ts<br/>規則草稿／發布／測試 + 角色"]
-    account["routes/account.ts / preferences.ts / auth.ts / sync.ts / importers.ts / demo.ts"]
-    repo["rules/repository.ts<br/>RuleRow / DTO / hashPayload / ensurePersonalCopy"]
-    data["rules/data.ts<br/>row mapping / DB helpers"]
+  users["使用者<br/>學生／平台管理員／最高管理員<br/>[人物]"]
+
+  subgraph UniDays["UniDays 平台 [系統邊界]"]
+    direction LR
+    spa["瀏覽器 SPA<br/>[容器]<br/>React 19 + TypeScript + Vite"]
+    api["Node.js API Server<br/>[容器]<br/>node:http + pg<br/>REST API、同源提供 SPA 靜態檔"]
+    db[("PostgreSQL 16<br/>[資料庫容器]<br/>規則、使用者、紀錄、規劃、課程主檔")]
+    spa -->|REST JSON / HttpOnly cookie| api
+    api -->|SQL| db
   end
-  app --> helpers
-  app --> rules & selection & progress & records & plan & imports & catalog & gpa & admin & account
-  rules & selection & progress & records & plan & admin --> repo
-  progress & records & plan & gpa & admin --> data
-  progress & gpa & plan --> engine["src/rules/engine.ts"]
-  progress --> render["src/rules/render.ts"]
-  plan --> pv["src/rules/planValidator.ts"]
-  records --> isPassed["src/rules/passing.ts"]
-  gpa --> isPassed
-  gpa --> grade["src/grades/gpa.ts"]
-  imports --> importschema["src/import/schema.ts + preview.ts"]
-  admin --> testcases["src/rules/testCases.ts"]
+
+  google["Google Identity<br/>[外部系統]"]
+  ais["海大 AIS<br/>[外部系統]"]
+  catalog["公開課程目錄來源<br/>[外部系統]"]
+  userai["使用者自備 AI 助理<br/>[外部系統]（BYO-AI）"]
+
+  users -->|HTTPS| spa
+  api -->|OIDC Authorization Code + PKCE| google
+  api -.->|選用：成績／課表同步| ais
+  catalog -.->|維運手動匯入課程主檔| db
+  spa -.->|複製提示詞／貼回 JSON| userai
+
+  classDef person fill:#dbe7f5,stroke:#4a79b8,color:#10233e,font-weight:bold
+  classDef container fill:#4f86d9,stroke:#1f4f91,color:#ffffff,font-weight:bold
+  classDef external fill:#8c8c8c,stroke:#555555,color:#ffffff
+  class users person
+  class spa,api,db container
+  class google,ais,catalog,userai external
+  style UniDays fill:#f8fbff,stroke:#333333,stroke-width:2px,stroke-dasharray: 6 6
 ```
+
+> 圖例：[人物] 使用者、[容器] 可部署執行單位、[資料庫容器] 資料儲存、[外部系統] 外部服務、虛線框為系統邊界。
+
+### 1.4 C4 Component（API 內部）
+
+以下為 API Server 容器內部的 7 個職責元件與其協作關係；節點上的檔案路徑僅標示對應程式位置，職責以元件名稱為主。圖例：[容器] 可部署單位、[元件] API 內部元件、[外部系統] 外部服務、虛線框為邊界。
+
+```mermaid
+flowchart TB
+  spa["瀏覽器 SPA<br/>[容器]<br/>React 19 + TypeScript + Vite"]
+  db[("PostgreSQL 16<br/>[資料庫容器]<br/>規則、使用者、紀錄、規劃、課程主檔")]
+  google["Google Identity<br/>[外部系統]"]
+  ais["海大 AIS<br/>[外部系統]"]
+  catalog["公開課程目錄來源<br/>[外部系統]"]
+
+  subgraph API["Node.js API Server [容器]"]
+    direction TB
+    http["HTTP 入口與驗證<br/>[元件]<br/>app.ts、http/*、auth/*<br/>routes/auth.ts、demo.ts、helpers.ts"]
+
+    subgraph MODULES["功能模組 [元件群組]"]
+      direction LR
+      account["帳號／權限<br/>[元件]<br/>routes/account.ts、preferences.ts<br/>admin-manage.ts（角色管理）"]
+      rules["規則與進度<br/>[元件]<br/>routes/rules.ts、rule-selection.ts、progress.ts<br/>admin-manage.ts（規則管理）"]
+      records["修課紀錄與匯入<br/>[元件]<br/>routes/records.ts、imports.ts、gpa.ts<br/>sync.ts、importers.ts、ais/*"]
+      plan["規劃與課程查詢<br/>[元件]<br/>routes/plan.ts、catalog.ts"]
+      engine["共用規則引擎<br/>[元件]<br/>前後端共用純函式<br/>src/rules/*、src/import/*、src/grades/*"]
+    end
+
+    data["資料存取<br/>[元件]<br/>rules/repository.ts、data.ts"]
+
+    http -->|通過驗證與授權| account
+    http --> rules
+    http --> records
+    http --> plan
+    account --> data
+    rules --> data
+    records --> data
+    plan --> data
+    rules --> engine
+    records --> engine
+    plan --> engine
+  end
+
+  spa -->|HTTPS / JSON| http
+  data -->|SQL| db
+  http -->|OIDC 授權碼 + PKCE| google
+  records -.->|選用：AIS 同步| ais
+  catalog -.->|維運手動匯入課程主檔| db
+
+  classDef container fill:#4f86d9,stroke:#1f4f91,color:#ffffff,font-weight:bold
+  classDef component fill:#a9c9f5,stroke:#4a79b8,color:#10233e
+  classDef external fill:#8c8c8c,stroke:#555555,color:#ffffff
+  class spa,db container
+  class http,account,rules,records,plan,data,engine component
+  class google,ais,catalog external
+  style API fill:#ffffff,stroke:#333333,stroke-width:2px,stroke-dasharray: 6 6
+  style MODULES fill:#f8fbff,stroke:#666666,stroke-width:1px,stroke-dasharray: 4 4
+```
+
+> `admin-manage.ts` 同時提供規則管理（歸「規則與進度」）與角色管理（歸「帳號／權限」）；`gpa.ts`、`sync.ts`、`importers.ts`、`ais/*` 歸「修課紀錄與匯入」。完整檔案路徑與職責對照見 §1.5。
 
 ### 1.5 模組職責
 
@@ -148,16 +185,42 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-  user["使用者瀏覽器"] -->|HTTPS| proxy["Render Web Service：unidays<br/>Node API + dist 靜態檔（同源）"]
-  proxy -->|internal connection string| pg[("Render PostgreSQL 16<br/>unidays-db")]
-  proxy -->|OIDC| google["Google Identity"]
-  proxy -.->|選用| ais["海大 AIS"]
-  gh["GitHub main 分支"] --> ci["GitHub Actions CI<br/>web / docs / api"]
+  user["使用者瀏覽器<br/>[人物]"]
+
+  subgraph RENDER["Render 正式環境 [部署邊界]"]
+    proxy["Render Web Service：unidays<br/>[容器：Node.js API + dist 靜態檔（同源）]"]
+    pg[("Render PostgreSQL 16：unidays-db<br/>[資料庫容器]")]
+    proxy -->|internal connection string| pg
+  end
+
+  google["Google Identity<br/>[外部系統]"]
+  ais["海大 AIS<br/>[外部系統]"]
+  gh["GitHub main 分支<br/>[外部系統：版控]"]
+  ci["GitHub Actions CI<br/>[外部系統：web／docs／api]"]
+  cron["GitHub Actions keepalive<br/>[外部系統：best effort 每 5 分鐘 /healthz]"]
+  ops["維護者 CLI<br/>[維運工具：catalog:ingest／details]"]
+
+  user -->|HTTPS| proxy
+  proxy -->|OIDC| google
+  proxy -.->|選用| ais
+  gh --> ci
   gh -->|push 自動部署| proxy
   ci -.->|品質閘門| gh
-  cron["GitHub Actions keepalive<br/>best effort 每 5 分鐘 /healthz"] -.-> proxy
-  ops["維護者 CLI<br/>catalog:ingest / details"] -->|AIS 公開目錄| pg
+  cron -.->|定期戳 /healthz| proxy
+  ops -->|AIS 公開目錄| pg
+
+  classDef person fill:#dbe7f5,stroke:#4a79b8,color:#10233e,font-weight:bold
+  classDef container fill:#4f86d9,stroke:#1f4f91,color:#ffffff,font-weight:bold
+  classDef external fill:#8c8c8c,stroke:#555555,color:#ffffff
+  classDef tool fill:#e8eef7,stroke:#9aa7b8,color:#10233e
+  class user person
+  class proxy,pg container
+  class google,ais,gh,ci,cron external
+  class ops tool
+  style RENDER fill:#f8fbff,stroke:#333333,stroke-width:2px,stroke-dasharray: 6 6
 ```
+
+> 圖例：[人物] 使用者、[容器]／[資料庫容器] 部署單位、[外部系統] 外部服務或平台、[維運工具] 手動工具、虛線框為部署邊界。
 
 | 元件 | 本機開發 | 正式展示（Render） | 持久化與備註 |
 | --- | --- | --- | --- |
@@ -186,7 +249,7 @@ flowchart LR
 
 ### 2.1 介面總表
 
-| 介面名稱 | 提供者 | 使用者 | 連結方式 | 輸入 | 輸出 | 說明 |
+| 介面名稱 | 介面提供者 | 介面使用者 | 連結方式 | 輸入資料 | 輸出資料 | 介面描述 |
 | --- | --- | --- | --- | --- | --- | --- |
 | 規則引擎 `evaluate` | `src/rules/engine.ts` | progress / plan / testCases / gpa 周邊 | TypeScript 函式呼叫 | `RuleDefinition`, `RecordInput[]`, `EvaluateContext` | `CheckResult` | 純函式，無 I/O |
 | 規則驗證 `validateRule` | `src/rules/schema.ts` | API、前端表單、AI 匯入、seed | TypeScript 函式呼叫 | `unknown` | `{ok, rule}` 或 `problems[]` | 前後端同一份 schema |
@@ -198,7 +261,7 @@ flowchart LR
 | 匯入 API | `server/routes/imports.ts` | ImportDialog | HTTP | `unidays.import/v1` | 預覽／批次／undo | 缺學分拒絕提交 |
 | 課程主檔 API | `server/routes/catalog.ts` | PlanPage, GlobalSearch | HTTP GET | `q/dept/term/requirement/area/cursor/limit` | 課程／開課／先修 | bounded catalog，缺資料回空 |
 | GPA API | `server/routes/gpa.ts` | GradesPage | HTTP GET | 無（用目前規則） | `GpaResponse` | 過去 `passScore` 參數已移除（400） |
-| 管理 API | `server/routes/admin-manage.ts` | Admin pages | HTTP | 套件規則／角色 | 規則清單／詳細／測試 | admin/sysadmin；規則發布後唯讀 |
+| 管理 API | `server/routes/admin-manage.ts` | Admin pages | HTTP | 規則 JSON／角色 | 規則清單／詳細／測試 | admin/sysadmin；規則發布後唯讀 |
 | 帳戶／偏好 API | `server/routes/account.ts`, `preferences.ts` | AccountMenu, Settings | HTTP/PATCH | 個資、頭像、偏好 | 設定 | 頭像 magic bytes 驗證 |
 | AIS 同步／匯入器 API | `server/routes/sync.ts`, `importers.ts` | SyncDialog | HTTP | 學號、密碼、驗證碼 | 同步結果／可用來源 | 密碼只在記憶體 |
 | 身分 API | `server/routes/auth.ts`, `demo.ts` | 前端啟動 | HTTP | Google callback／demo sub | session | cookie HttpOnly / SameSite |
@@ -575,6 +638,20 @@ stateDiagram-v2
 | `/admin/rules` | `AdminRuleEditorPage` | 共用 `RuleEditorForm`＋管理員發布、副本、測試案例編輯／執行（顯示測試案例通過／失敗與問題） |
 | `/admin/users` | `AdminUsersPage` | 僅 sysadmin；搜尋使用者、角色標籤、設為 admin／取消 admin |
 
+#### 主要畫面截圖（行動版 390×844，Iteration 3 最終版）
+
+以下為 2026/12/23 以 dev-student 種子資料擷取的目前介面截圖（桌面版採相同元件、tokens 與資訊架構；行動版無橫向溢位）：
+
+![畢業進度頁（行動版）](../requirements/validation/mobile/home.png)
+
+![成績分析頁（行動版）](../requirements/validation/mobile/grades.png)
+
+![課表規劃頁（行動版）](../requirements/validation/mobile/plan.png)
+
+![修課紀錄頁（行動版）](../requirements/validation/mobile/records.png)
+
+> 歷史線稿（Iteration 1／2 的 `AP-UI` 編號）保留於 [wireframes/](../requirements/wireframes/README.md) 作為對照；現行畫面規格以本節表格與截圖為準。
+
 ### 4.3 表單與回饋狀態
 
 - 每個非同步操作有 loading／disabled 狀態、成功 toast（`top-right` 定位不遮擋內容）、錯誤 alert／toast；表單錯誤顯示於欄位或表單上方並保留輸入。
@@ -631,7 +708,7 @@ erDiagram
 | `user_preferences` | `user_id PK/FK`, `preferences jsonb`, `updated_at` | 主題／計分規定等偏好 |
 | `user_avatars` | `user_id PK/FK`, `mime_type`, `bytes bytea`, `updated_at` | 裁切後頭像（≤256 KB） |
 | `student_sync_state` | `user_id PK/FK`, `last_success_at`, `last_attempt_at`, `last_result`, `last_error_code` | AIS 同步狀態 |
-| `courses` | `course_code PK`, `course_name_zh`, `course_name_en`, `credits`, `hours`, `department`, `department_id`, `requirement_kind`, `primary_area`, `secondary_area`, `curriculum_attribute`, `feature_domains text[]`, `description`, `prerequisites_text_zh/en`, ... | 課程主檔（bound achievement） |
+| `courses` | `course_code PK`, `course_name_zh`, `course_name_en`, `credits`, `hours`, `department`, `department_id`, `requirement_kind`, `primary_area`, `secondary_area`, `curriculum_attribute`, `feature_domains text[]`, `description`, `prerequisites_text_zh/en`, ... | 課程主檔（bounded catalog，非完整全校目錄） |
 | `course_offerings` | `offering_id PK`, `course_code`, `term`, `section`, `department`, `instructors text[]`, `requirement_kind`, `credits`, `hours`, `enrollment_*`, `meeting_slots jsonb`, `classroom`, `distance_learning`, `schedule_status`, `source_pkno`, `raw jsonb` | 開課班別與時段 |
 | `course_prerequisites` | `course_code PK`, `prerequisite_text_zh/en`, `prerequisite_codes text[]`, `confidence`, `source` | 先修資料 |
 | `course_catalog_sync_state` | `scope PK`, `last_success_at`, `last_result`, `coverage jsonb`, `warnings jsonb` | 目錄 ingestion 狀態 |
@@ -639,7 +716,39 @@ erDiagram
 
 > 舊版 I2 資料表（`student_records`、`student_overrides`、`student_condition_overrides`、`student_plans`、`department_admins`、`rule_bundles`、`rule_versions`、`rule_sources`、`rule_clauses`、`review_records`、`test_runs`、`requirement_models`、`course_classifications`、`record_course_links`、`course_aliases`、`subject_overrides`）均由 migration **0040** 移除或轉換。歷史 migrations 0001–0039 保留於 repo 以重現演進，但新安裝只需依序套用。
 
-### 5.2 RuleDefinition JSON 結構（與引擎共用 schema）
+### 5.2 檔案結構
+
+```text
+ntouer-academic-planner/
+├─ src/
+│  ├─ pages/            ProgressPage、GradesPage、PlanPage、RecordsPage、RuleEditorPage、AdminPages
+│  ├─ components/       RuleEditorForm、ImportDialog、ClassifyDialog、SyncDialog、AccountMenu、GlobalSearch、AdminAccessGate 等
+│  ├─ api/              API client、envelope 與型別
+│  ├─ rules/            types、schema、catalog、passing、engine、render、testCases、planValidator
+│  ├─ import/           schema、mapping、csv-payload、preview、aiPrompts、classify、options、prompt
+│  ├─ grades/           gpa、gradingSchemes
+│  ├─ design-system/    tokens.css 與共用 UI 樣式
+│  ├─ student/          StudentShell
+│  └─ terms/、utils/、courses/、lib/  學期、CSV、課程與共用工具
+├─ server/
+│  ├─ app.ts            HTTP router、envelope、同源檢查
+│  ├─ http/             request／envelope
+│  ├─ auth/             oidc、cookies、session、demo
+│  ├─ routes/           rules、rule-selection、progress、records、plan、gpa、imports、catalog、admin-manage、account、preferences、auth、sync、importers
+│  ├─ rules/            repository、data
+│  └─ ais/              adapter、fixtures、upstream protocol
+├─ db/
+│  ├─ migrations/       0001–0040 SQL migrations（最終 schema 由 0040 重整）
+│  └─ seed/             系所、dev 使用者、規則 seed（rules/113-cse.json、115-mmd.json）
+├─ scripts/             db／catalog ingestion／docs／verify-*.mjs
+├─ data/rules/          官方來源快照、coverage 與 sources manifest
+├─ docs/                requirements／design／validation／wireframes
+├─ public/              Vite 靜態資產
+├─ Dockerfile、compose.yaml
+└─ package.json
+```
+
+### 5.3 RuleDefinition JSON 結構（與引擎共用 schema）
 
 ```json
 {
@@ -693,7 +802,7 @@ erDiagram
 - `derive.rule.type`：`exists`、`semesterCount`、`count`、`tagCredits`、`credits`。
 - schema 驗證會檢查：唯一 id、參照存在（`to/parent/overflowTo`）、數字範圍（`minCredits`、`maxCredits >= minCredits`、credits 0–400）、清單長度與重複、省略未定義欄位。
 
-### 5.3 其他 JSON 契約
+### 5.4 其他 JSON 契約
 
 | 契約 | 位置／版本 | 用途 |
 | --- | --- | --- |
@@ -703,7 +812,7 @@ erDiagram
 | `GradingScheme` | `src/grades/gradingSchemes.ts` | `id/name/description/maxScore/bands[{min,max,letter,label,points}]`；不再含 `passScore` |
 | API envelope | `server/http/envelope.ts` | `{ data, meta }` / `{ error, meta }` |
 
-### 5.4 遷移與 Seed
+### 5.5 遷移與 Seed
 
 - 遷移：`db/migrations/0001`–`0040`（依序套用）；`npm run db:migrate`。
 - 種子：`db/seed/001–004`（系所、dev 使用者、admin、sysadmin）與 `db/seed/rules/113-cse.json`、`115-mmd.json`；`npm run db:seed` 建立 `cse-113-day`、`mmd-115-day` 官方規則與 `dev-student` 52 筆示範紀錄；seed 規則若已存在但內容不同會要求 `db:reset`。
@@ -923,12 +1032,10 @@ classDiagram
 ## <span id="ch7">7. 實作方案 (Implementation Languages and Platforms)</span>
 
 - **平台**：Web 應用（桌面／行動瀏覽器），前後端同源部署；Docker 容器可部署於 Render 等雲端 PaaS。
-- **前端**：React 19、TypeScript 7、Vite 7、Tailwind CSS 4、Radix UI（dialog/popover/select/checkbox/toggle-group/tooltip 等）、wouter、Recharts、sonner、lucide-react、Testing Library、Vitest、jsdom。
-- **後端**：Node.js 22.12+（建議 24 LTS）、TypeScript、`node:http`、`pg`（連線池 10）、自製 HttpOnly cookie / OIDC PKCE / rate-limited 驗證碼同步服務；無 ORM，直接 SQL。
-- **資料庫**：PostgreSQL 16；SQL migration 檔與小型 migration runner（`scripts/db/migrate.mjs`）；開發 seed。
-- **外部服務**：Google OIDC（production 需要 client id/secret）；海大 AIS（選用，`server/ais/upstream` protocol）；課程目錄 ingestion（需 `外部 AIS protocol client` 公開目錄 client）。
-- **測試與 CI**：Vitest 單元／元件／DB 整合（真實 Postgres）、`@vitest/coverage-v8` 覆蓋率、migration 腳本、`scripts/verify-load.mjs` 負載測試；GitHub Actions `web`（typecheck、build、npm test、verify:perf）、`docs`（spike、覆蓋對照、doc links、OpenAPI lint）、`api`（migrate + seed + test:db + test:migrations）；keepalive workflow（best effort）。
-- **部署**：`Dockerfile` 多階段建置（build frontend → Node runtime），`compose.yaml`（app + PostgreSQL）；Render Web Service `unidays` + PostgreSQL `unidays-db`（Singapore）；`GET /healthz` 健康檢查；`npm run build` 產生 `dist/` 並執行 client boundary 檢查（瀏覽器資產不得含 AIS 密碼／protocol／cookie／fixture）；頭像存於 PostgreSQL `user_avatars`，重新部署仍保留。
+- **前端技術與框架**：React 19、TypeScript 7、Vite 7、Tailwind CSS 4、Radix UI（dialog/popover/select/checkbox/toggle-group/tooltip 等）、wouter、Recharts、sonner、lucide-react、Testing Library、Vitest、jsdom。
+- **後端技術與框架**：Node.js 22.12+（建議 24 LTS）、TypeScript、`node:http`、`pg`（連線池 10）、自製 HttpOnly cookie / OIDC PKCE / rate-limited 驗證碼同步服務；無 ORM，直接 SQL。
+- **主要函式庫與服務**：PostgreSQL 16；SQL migration 檔與小型 migration runner（`scripts/db/migrate.mjs`）及開發 seed；Google OIDC（production 需要 client id/secret）；海大 AIS（選用，`server/ais/upstream` protocol）；課程目錄 ingestion（需外部 `AIS_PROTOCOL_DIR` 公開目錄 client）；`@vitest/coverage-v8` 覆蓋率、`scripts/verify-load.mjs` 負載測試、client boundary 檢查；GitHub Actions `web`（typecheck、build、npm test、verify:perf）、`docs`（spike、覆蓋對照、doc links、OpenAPI lint）、`api`（migrate + seed + test:db + test:migrations），以及 keepalive workflow（best effort）。
+- **部署方式**：`Dockerfile` 多階段建置（build frontend → Node runtime），`compose.yaml`（app + PostgreSQL）本機同源部署；Render Web Service `unidays` + PostgreSQL `unidays-db`（Singapore）；`GET /healthz` 健康檢查；`npm run build` 產生 `dist/` 並執行 client boundary 檢查（瀏覽器資產不得含 AIS 密碼／protocol／cookie／fixture）；頭像存於 PostgreSQL `user_avatars`，重新部署仍保留。
 
 ---
 
@@ -936,51 +1043,56 @@ classDiagram
 
 ### 議題 1：規則模型與版本管理
 
-- **議題**：畢業規則應使用完整樹狀節點＋發布版本鏈，或單一 JSON＋不可變發布？
-- **背景**：Iteration 2 有 `rule_bundles/rule_versions/rule_clauses` 與系所管理員審批；維護成本高、與多校通用目標衝突。
-- **考量方案**：(A) 保留版本鏈與審批；(B) 單一 `RuleDefinition` JSON + 發布唯讀 + 副本修改；(C) 允許直接修改已發布規則。
-- **決策與理由**：選 (B)。`evaluate()` 只需一份規則 JSON；可預測、易測試、AI 可產生；已發布規則唯讀避免歷史混亂。修改流程：建立副本 → 修改 → 發布新規則 → 手動刪除舊規則；無版本鏈。個人副本 `(owner_id, base_rule_id)` 唯一並保留 `base_rule_content_hash`。
-- **後果**：失去版本 diff／稽核時間軸（已移除舊管理頁與 API）；規則內容變更需新 id；學生以個人副本隔離官方修改。
+- **議題內容(Issue)**：畢業規則應使用完整樹狀節點＋發布版本鏈，或單一 JSON＋不可變發布？
+- **背景(Context)**：Iteration 2 有 `rule_bundles/rule_versions/rule_clauses` 與系所管理員審批；維護成本高、與多校通用目標衝突。
+- **考量方案(Alternatives)**：(A) 保留版本鏈與審批；(B) 單一 `RuleDefinition` JSON + 發布唯讀 + 副本修改；(C) 允許直接修改已發布規則。
+- **決策與理由(Decision and Rationale)**：選 (B)。`evaluate()` 只需一份規則 JSON；可預測、易測試、AI 可產生；已發布規則唯讀避免歷史混亂。修改流程：建立副本 → 修改 → 發布新規則 → 手動刪除舊規則；無版本鏈。個人副本 `(owner_id, base_rule_id)` 唯一並保留 `base_rule_content_hash`。
+- **後果(Consequences)**：失去版本 diff／稽核時間軸（已移除舊管理頁與 API）；規則內容變更需新 id；學生以個人副本隔離官方修改。
 
 ### 議題 2：及格線唯一來源
 
-- **議題**：`GradingScheme.passScore`、同步狀態、引擎、GPA 都可能各自判定及格，易不一致。
-- **考量方案**：(A) 各自保存 passScore／烘焙 status；(B) 規則 `passingScore` 為唯一來源，`isPassed(record, passingScore)` 共用。
-- **決策與理由**：選 (B)。移除 `GradingScheme.passScore`、AIS 同步不寫入分類、移除 `AIS_GRADE_PASSING_SCORE`；`/api/me/gpa` 移除 `passScore` 參數（傳入回 400），改用目前選定規則（無規則用預設 60）。bands 只做分數→等第／績點對照。
-- **後果**：修改個人規則 passingScore 後，records 狀態、進度與 GPA 會即時一致變化（DB 整合測試驗證）；舊 API／舊設定遷移需忽略舊 `passScore`（localStorage 遷移已處理）。
+- **議題內容(Issue)**：`GradingScheme.passScore`、同步狀態、引擎、GPA 都可能各自判定及格，易不一致。
+- **背景(Context)**：Iteration 2 以前計分規定、AIS 同步、引擎與 GPA 各自保存 passScore 或已烘焙的 status，同一筆成績在進度與 GPA 可能得到不同通過結果。
+- **考量方案(Alternatives)**：(A) 各自保存 passScore／烘焙 status；(B) 規則 `passingScore` 為唯一來源，`isPassed(record, passingScore)` 共用。
+- **決策與理由(Decision and Rationale)**：選 (B)。移除 `GradingScheme.passScore`、AIS 同步不寫入分類、移除 `AIS_GRADE_PASSING_SCORE`；`/api/me/gpa` 移除 `passScore` 參數（傳入回 400），改用目前選定規則（無規則用預設 60）。bands 只做分數→等第／績點對照。
+- **後果(Consequences)**：修改個人規則 passingScore 後，records 狀態、進度與 GPA 會即時一致變化（DB 整合測試驗證）；舊 API／舊設定遷移需忽略舊 `passScore`（localStorage 遷移已處理）。
 
 ### 議題 3：通用匯入與 BYO-AI
 
-- **議題**：是否由伺服器整合 AI API 或維持手動上傳？如何處理不同學校格式？
-- **考量方案**：(A) 伺服器串接 AI API key（成本、隱私、供應商鎖定）；(B) 僅 CSV 匯入；(C) BYO-AI 提示詞 + 貼回 JSON 驗證 + 通用 CSV／貼上。
-- **決策與理由**：選 (C)。零 API 成本、不傳學生資料到第三方、任何 AI 皆可用；系統負責 schema 驗證、預覽、去重、缺學分補填與撤銷。AI 產生一律標示「AI 產生，未經官方驗證」。
-- **後果**：使用者需自行複製提示詞；AI 輸出格式靠 schema 防呆；分類提示詞與目前規則動態綁定（含主分類／子分類／tags／完整 classify／待分類課程欄位）。目前 assignments 未持久化綁定規則版本，屬後續可加強項。
+- **議題內容(Issue)**：是否由伺服器整合 AI API 或維持手動上傳？如何處理不同學校格式？
+- **背景(Context)**：學生可能來自不同學校與系所，成績單格式不一；若由伺服器串接 AI 需管理 API key、增加成本與個資外傳風險，而純 CSV 無法涵蓋貼上文字或成績單影像。
+- **考量方案(Alternatives)**：(A) 伺服器串接 AI API key（成本、隱私、供應商鎖定）；(B) 僅 CSV 匯入；(C) BYO-AI 提示詞 + 貼回 JSON 驗證 + 通用 CSV／貼上。
+- **決策與理由(Decision and Rationale)**：選 (C)。零 API 成本、不傳學生資料到第三方、任何 AI 皆可用；系統負責 schema 驗證、預覽、去重、缺學分補填與撤銷。AI 產生一律標示「AI 產生，未經官方驗證」。
+- **後果(Consequences)**：使用者需自行複製提示詞；AI 輸出格式靠 schema 防呆；分類提示詞與目前規則動態綁定（含主分類／子分類／tags／完整 classify／待分類課程欄位）。目前 assignments 未持久化綁定規則版本，屬後續可加強項。
 
 ### 議題 4：課程主檔邊界與切分
 
-- **議題**：是否抓取全校完整課程目錄？畢業檢核是否依賴課程主檔？
-- **考量方案**：(A) 全量全校爬蟲；(B) 只抓指定學期／系所（bounded catalog）且主檔不驅動畢業檢核；(C) 不建主檔。
-- **決策與理由**：選 (B)。畢業檢核只需「紀錄＋規則＋個人指定」，避免主檔缺漏或不一致影響檢核；課程主檔只用於搜尋與規劃驗證（先修、開課、時段）。公開目錄 ingestion 以 `--term` 與 `--dept` 或 `--all` 控制，需外部 `ntou-ais-protocol`；明細可續跑，單一 session 併發上限 4 避免壓垮校務主機。
-- **後果**：未匯入課程搜尋不到，需手動輸入；規劃驗證在無主檔時只檢查學期學分並標示其他檢查未執行（`available=false`）。
+- **議題內容(Issue)**：是否抓取全校完整課程目錄？畢業檢核是否依賴課程主檔？
+- **背景(Context)**：全校歷年課程目錄龐大且校務主機查詢成本高；若畢業檢核依賴課程主檔，主檔缺漏或未同步將直接影響畢業判定正確性，也不利其他學校使用。
+- **考量方案(Alternatives)**：(A) 全量全校爬蟲；(B) 只抓指定學期／系所（bounded catalog）且主檔不驅動畢業檢核；(C) 不建主檔。
+- **決策與理由(Decision and Rationale)**：選 (B)。畢業檢核只需「紀錄＋規則＋個人指定」，避免主檔缺漏或不一致影響檢核；課程主檔只用於搜尋與規劃驗證（先修、開課、時段）。公開目錄 ingestion 以 `--term` 與 `--dept` 或 `--all` 控制，需外部 `ntou-ais-protocol`；明細可續跑，單一 session 併發上限 4 避免壓垮校務主機。
+- **後果(Consequences)**：未匯入課程搜尋不到，需手動輸入；規劃驗證在無主檔時只檢查學期學分並標示其他檢查未執行（`available=false`）。
 
 ### 議題 5：個人分類指定的作用域
 
-- **議題**：`assignments` 應綁定規則或跨規則共用？
-- **背景**：目前 schema 以 `(user_id, course_key)` 儲存，無 `rule_id`；官方切換規則後仍套用舊指定。
-- **考量方案**：(A) 綁定規則（每人每規則一份）；(B) 跨規則共用（目前實作）；(C) 切換規則時清除。
-- **決策與理由**：現階段選 (B)，因學生通常長期使用同一畢業規則，且個人修正（如課名未標領域）具有跨規則通用性；套用分類時伺服器以目前規則驗證 categoryId。此設計在切換到另一系所規則時可能留下不適用指定，列為已知限制。
-- **後果**：需要規則相關的 categoryId 衝突風險；未來可在 assignments 加 `rule_id` 或提供「重置分類指定」功能；AI 分類輸出亦未帶 ruleId/hash。
+- **議題內容(Issue)**：`assignments` 應綁定規則或跨規則共用？
+- **背景(Context)**：目前 schema 以 `(user_id, course_key)` 儲存，無 `rule_id`；官方切換規則後仍套用舊指定。
+- **考量方案(Alternatives)**：(A) 綁定規則（每人每規則一份）；(B) 跨規則共用（目前實作）；(C) 切換規則時清除。
+- **決策與理由(Decision and Rationale)**：現階段選 (B)，因學生通常長期使用同一畢業規則，且個人修正（如課名未標領域）具有跨規則通用性；套用分類時伺服器以目前規則驗證 categoryId。此設計在切換到另一系所規則時可能留下不適用指定，列為已知限制。
+- **後果(Consequences)**：需要規則相關的 categoryId 衝突風險；未來可在 assignments 加 `rule_id` 或提供「重置分類指定」功能；AI 分類輸出亦未帶 ruleId/hash。
 
 ### 議題 6：部署與 CI 邊界
 
-- **議題**：是否在 CI 串接外部服務（Google/AIS/Render）？
-- **考量方案**：(A) CI 使用 secrets 連外部服務；(B) CI 僅本機／Postgres service，外部整合以 fixtures 測試；(C) 無 CI。
-- **決策與理由**：選 (B) 加 keepalive workflow。CI 無 secrets、快速可重現；AIS parser 用 fixtures 與 scripted transport；Postgres 用 service container。正式部署由 Docker 同源提供；Render 保活以 GitHub Actions 每 5 分鐘 `/healthz` 做 best effort（scheduled workflow 可能延遲或略過，服務閒置仍可能休眠，首次請求需 cold start）。
-- **後果**：真實 Google/AIS 登入仍需人工 smoke test；CI 不能保證外部服務可用性，但可防迴歸。Render 免費方案規格低於 NFR-01 設計容量，100 並發實測 P95 3.17 秒（錯誤率 0%），本機同腳本 P95 0.73 秒通過；正式上線建議升級至 ≥1 vCPU 方案或水平擴展。
+- **議題內容(Issue)**：是否在 CI 串接外部服務（Google/AIS/Render）？
+- **背景(Context)**：CI 需在沒有 secrets、可重現的環境快速執行；正式環境依賴 Google OIDC、海大 AIS 與 Render，免費方案有閒置休眠與 CPU／記憶體限制，外部服務失敗不應被誤判為程式迴歸。
+- **考量方案(Alternatives)**：(A) CI 使用 secrets 連外部服務；(B) CI 僅本機／Postgres service，外部整合以 fixtures 測試；(C) 無 CI。
+- **決策與理由(Decision and Rationale)**：選 (B) 加 keepalive workflow。CI 無 secrets、快速可重現；AIS parser 用 fixtures 與 scripted transport；Postgres 用 service container。正式部署由 Docker 同源提供；Render 保活以 GitHub Actions 每 5 分鐘 `/healthz` 做 best effort（scheduled workflow 可能延遲或略過，服務閒置仍可能休眠，首次請求需 cold start）。
+- **後果(Consequences)**：真實 Google/AIS 登入仍需人工 smoke test；CI 不能保證外部服務可用性，但可防迴歸。Render 免費方案規格低於 NFR-01 設計容量，100 並發實測 P95 3.17 秒（錯誤率 0%），本機同腳本 P95 0.73 秒通過；正式上線建議升級至 ≥1 vCPU 方案或水平擴展。
 
 ### 議題 7：測試自動化邊界與部署效能驗證
 
-- **議題**：測試要涵蓋到什麼程度、是否將負載測試納入 CI？部署平台免費方案不足時如何處理？
-- **考量方案**：(A) 只做單元測試；(B) 分層自動測試（L0 純函式、L1 React 元件、L2 真實 Postgres API、遷移鏈）＋ CI 靜態檢查＋獨立負載腳本，外部服務以 fixture 與人工 smoke 補足；(C) 全部放進 CI 含負載與外部登入。
-- **決策與理由**：選 (B)。CI 保持無 secrets、快速、可重現；新增 PlanPage／ImportDialog／ClassifyDialog／AdminPages 測試補齊主要互動流程，覆蓋率以 `@vitest/coverage-v8` 量測（Statements 65.27%、Lines 68.11%）；`verify:load` 對執行中服務量測 NFR-01 並輸出 JSON 證據，本機與 Render 各跑一次，避免把環境效能問題誤判為應用程式錯誤。
-- **後果**：CI 不執行負載測試，需在部署前手動執行 `npm run verify:load`；Render 免費方案未達 1.5 秒 P95 目標，列為已知限制並在 TD 缺失報告追蹤（D-15）；未來可換較高規格方案或加入快取／請求合併。真實 Google OAuth 與 AIS 登入仍需人工驗收。
+- **議題內容(Issue)**：測試要涵蓋到什麼程度、是否將負載測試納入 CI？部署平台免費方案不足時如何處理？
+- **背景(Context)**：Iteration 3 新增多個互動頁面與 AI／匯入流程，既有測試未涵蓋主要互動；同時 Render 免費方案資源低於 NFR-01 設計容量，需區分應用層效能與部署環境限制，避免把環境問題誤判為程式缺陷。
+- **考量方案(Alternatives)**：(A) 只做單元測試；(B) 分層自動測試（L0 純函式、L1 React 元件、L2 真實 Postgres API、遷移鏈）＋ CI 靜態檢查＋獨立負載腳本，外部服務以 fixture 與人工 smoke 補足；(C) 全部放進 CI 含負載與外部登入。
+- **決策與理由(Decision and Rationale)**：選 (B)。CI 保持無 secrets、快速、可重現；新增 PlanPage／ImportDialog／ClassifyDialog／AdminPages 測試補齊主要互動流程，覆蓋率以 `@vitest/coverage-v8` 量測（Statements 65.27%、Lines 68.11%）；`verify:load` 對執行中服務量測 NFR-01 並輸出 JSON 證據，本機與 Render 各跑一次，避免把環境效能問題誤判為應用程式錯誤。
+- **後果(Consequences)**：CI 不執行負載測試，需在部署前手動執行 `npm run verify:load`；Render 免費方案未達 1.5 秒 P95 目標，列為已知限制並在 STD 缺失報告追蹤（D-15）；未來可換較高規格方案或加入快取／請求合併。真實 Google OAuth 與 AIS 登入仍需人工驗收。

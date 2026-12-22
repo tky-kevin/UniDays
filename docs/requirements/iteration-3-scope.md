@@ -2,7 +2,7 @@
 
 - **更新日期**：2026/12/23
 - **狀態**：最終版（已實作並完成最終測試）
-- **相關文件**：[URD](urd.md)、[SRD](srs.md)、[SDD](../design/sdd.md)、[TD](../design/test-plan.md)、[驗證證據](validation/iteration-3-evidence.md)
+- **相關文件**：[SRD](srd.md)、[SDD](../design/sdd.md)、[STD](../design/test-plan.md)、[驗證證據](validation/iteration-3-evidence.md)
 
 ## 1. 背景與產品定位
 
@@ -40,4 +40,4 @@ UniDays 從原本「海大資工畢業檢核」擴大為**可服務任意學校�
 - 靜態／建置：前後端 TypeScript、`npm run build`、client boundary、`check:docs`、OpenAPI lint、規則覆蓋 46/46 全數通過。
 - 效能：純引擎 200 筆×300 次 P95 23.35 ms（目標 <100 ms）；本機 100 並發×500 請求錯誤率 0%、P95 731.33 ms（通過）；Render 免費方案 0%、P95 3166.18 ms（未達 1.5 秒，列已知限制）。
 - 覆蓋率：Statements 65.27%／Branches 60.00%／Functions 57.01%／Lines 68.11%（`npm run test:coverage`）。
-- 詳細證據與已知限制見 [Iteration 3 驗證證據](validation/iteration-3-evidence.md) 與 [TD](../design/test-plan.md)。
+- 詳細證據與已知限制見 [Iteration 3 驗證證據](validation/iteration-3-evidence.md) 與 [STD](../design/test-plan.md)。

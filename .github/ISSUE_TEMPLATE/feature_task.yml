@@ -9,7 +9,7 @@ body:
         **開單前確認**
         - 一個 Issue 只做一件事；可獨立交付與驗證。
         - 估時 0.5～1.5 天（`Estimate` 以半天為單位）；超過 3 請拆分。
-        - 先對照 `docs/requirements/srs.md`（FR／NFR）與 `docs/design/test-plan.md`（TC）。
+        - 先對照 `docs/requirements/srd.md`（US／FR／NFR）與 `docs/design/test-plan.md`（TC）。
         - 完成定義（DoD）：程式碼＋測試＋文件更新＋CI 全綠＋PR 經組長審閱合併。
 
   - type: textarea
@@ -68,8 +68,8 @@ body:
       label: 設計文件連結（含章節）
       description: 至少一個，指到「節」而不是整份文件。
       placeholder: |
-        - docs/requirements/srs.md §6 FR-07
-        - docs/design/sdd.md §5.2 RuleDefinition JSON
+        - docs/requirements/srd.md §6 FR-07
+        - docs/design/sdd.md §5.3 RuleDefinition JSON
         - docs/design/test-plan.md §3 TC-22
     validations:
       required: true

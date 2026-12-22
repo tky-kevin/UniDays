@@ -103,4 +103,4 @@ Extends: system-design.md §3（容器到元件）、§12.2（風險）
 
 - 實際部署已完成：Render Web Service `unidays`（`srv-dcl8ra40916s73d89fmg`）＋Render PostgreSQL 16 `unidays-db`，網址 <https://unidays-4ves.onrender.com>；`NODE_ENV=development` 啟用 Demo 身分，Docker 同源提供前端與 API。頭像存於 PostgreSQL `user_avatars`，重新部署不遺失。
 - CI 已擴充為三個 required checks：`web`（typecheck、build、test、perf）、`docs`（spike、doc links、規則覆蓋、OpenAPI lint）、`api`（Postgres service、migrate、seed、test:db、test:migrations）；分支保護要求 1 review 與 CODEOWNERS。
-- Render 免費方案閒置會休眠，`keepalive.yml` 維持 best effort（scheduled workflow 可能延遲）；100 並發部署實測 P95 3.17 秒未達 NFR-01（本機 0.73 秒通過），詳見 SDD §1.6、設計議題 7 與 TD D-15。
+- Render 免費方案閒置會休眠，`keepalive.yml` 維持 best effort（scheduled workflow 可能延遲）；100 並發部署實測 P95 3.17 秒未達 NFR-01（本機 0.73 秒通過），詳見 SDD §1.6、設計議題 7 與 STD D-15。

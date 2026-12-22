@@ -107,4 +107,4 @@
 2. 先定義 `categories`，再用 `typeMap`／`classify`／`subCategories`；檢查所有參照存在。
 3. 上限用 `maxCredits`／`caps`，不要寫進 `minCredits`。
 4. 每個新規則至少 1 個測試案例（達標／缺口）並通過 `validateRule`；使用 `src/rules/genericRule.test.ts` 的虛構系所模式檢查通用性。
-5. 規則內容異動需同步更新 `docs/requirements/srs.md` 的規則來源、`docs/design/test-plan.md` 與 seed 測試。
+5. 規則內容異動需同步更新 `docs/requirements/srd.md` 的規則來源、`docs/design/test-plan.md` 與 seed 測試。

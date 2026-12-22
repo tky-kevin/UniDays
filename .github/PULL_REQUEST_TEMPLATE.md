@@ -43,7 +43,7 @@ Closes #
 
 ## 對應需求／TC
 
-<!-- 沿用 SRD / SDD / TD 編號，例如 FR-04、TC-02、NFR-02。純文件變更請說明原因。 -->
+<!-- 沿用 SRD / SDD / STD 編號，例如 US-04、FR-04、TC-02、NFR-02。純文件變更請說明原因。 -->
 
 - FR-
 - TC-
@@ -58,5 +58,5 @@ Closes #
 
 <!-- 行為、資料格式、API 或介面規則有變動就必須同步更新，並寫出檔案與章節。 -->
 
-- [ ] 已更新：`docs/requirements/srs.md`／`docs/design/sdd.md`／`docs/design/test-plan.md`／`README.md`
+- [ ] 已更新：`docs/requirements/srd.md`／`docs/design/sdd.md`／`docs/design/test-plan.md`／`README.md`
 - [ ] 不需要更新，理由：

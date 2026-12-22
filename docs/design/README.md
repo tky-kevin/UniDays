@@ -12,7 +12,7 @@
 | [database-design.md](database-design.md) | 最終資料庫 schema（20 張表）、ER、約束、索引、遷移與 seed |
 | [rule-model.md](rule-model.md) | `RuleDefinition` JSON 規則格式與白名單、通用系所支援 |
 | [ui-ux-spec-v2.md](ui-ux-spec-v2.md) | 最終 UI 頁面、元件、states、a11y、響應式與設計 tokens |
-| [test-plan.md](test-plan.md) | 測試文件（TD）：層級、環境、測試設計方法、TC-01～TC-36（含 100 並發負載與覆蓋率）、結果、缺陷 D-01～D-16、NFR、追溯矩陣 |
+| [test-plan.md](test-plan.md) | 測試文件（STD，舊稱 TD）：層級、環境、測試設計方法、TC-01～TC-37（含 100 並發負載與覆蓋率）、逐案結果與 RATE、缺陷 D-01～D-16、NFR、追溯矩陣 |
 | [typography.md](typography.md) | 字體層級系統 |
 | [design-system.html](design-system.html) | 設計系統可視參考 |
 | [spike/](spike/) | Iteration 1 引擎可行性 spike（27 案例）歷史驗證；正式測試已移植 Vitest |
@@ -34,7 +34,7 @@
 
 | 事實 | Owner |
 | --- | --- |
-| FR／NFR／TC／UR 編號與需求內容 | [docs/requirements/srs.md](../requirements/srs.md)、[urd.md](../requirements/urd.md) |
+| US／FR／NFR／TC 編號與需求內容 | [docs/requirements/srd.md](../requirements/srd.md)（US、FR、NFR 單一來源） |
 | 系統架構與介面／資料設計 | [sdd.md](sdd.md) |
 | API 請求／回應形狀與錯誤碼 | [api-spec.md](api-spec.md)＋[openapi.yaml](openapi.yaml) |
 | 資料表欄位與約束 | [database-design.md](database-design.md)＋`db/migrations/` |

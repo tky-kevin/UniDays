@@ -3,7 +3,7 @@
 - **日期**：2026/12/23
 - **範圍文件**：[Iteration 3 範圍](../iteration-3-scope.md)
 - **驗收標準**：[Iteration 3 驗收標準](../iteration-3-acceptance.md)
-- **完整測試文件**：[TD](../../design/test-plan.md)
+- **完整測試文件**：[STD](../../design/test-plan.md)
 
 ## 1. 最終自動化結果
 
@@ -62,7 +62,7 @@ npx --yes @redocly/cli@latest lint docs/design/openapi.yaml  # valid
 
 ## 5. 文件與流程驗證
 
-- URD（v2.1）、SRD（v2.1）、SDD（v2.1）、TD（v2.1）、README 已依最終實作改寫；移除舊規則包版本鏈／系所管理員／requirement_models 等過時敘述；專案管理統一為 GitHub Projects（Issues／PR／看板）。
+- SRD（v2.2，已合併原 URD）、SDD（v2.2）、STD（v2.2，舊稱 TD）、README 已依最終實作改寫；移除舊規則包版本鏈／系所管理員／requirement_models 等過時敘述；專案管理統一為 GitHub Projects（Issues／PR／看板）。
 - OpenAPI 與 API spec 對齊現行 REST端點（auth、progress、rules、rule-selection、records／assignments、plans、imports、catalog、gpa、account、preferences、admin-manage、sync／importers）。
 - `CONTRIBUTING.md`、`.github/PULL_REQUEST_TEMPLATE.md`、`.github/ISSUE_TEMPLATE/*`、`.github/CODEOWNERS`、`.github/workflows/ci.yml` 定義 Issue→feature branch→commit→PR→CI→組長 review/merge 流程。
 
