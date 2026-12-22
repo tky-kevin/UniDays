@@ -103,27 +103,8 @@ server.listen(config.port, config.host, () => {
   console.log(JSON.stringify({ level: 'info', message: `API listening on http://${config.host}:${config.port}` }))
 })
 
-// 免費 PaaS（Render free）會在 15 分鐘無 inbound 流量後休眠；部署環境可設 KEEPALIVE_URL
-// 讓服務定期向自己的公開 /healthz 發送請求（自我請求經平台入口，計為 inbound 流量）。
-// 僅在環境變數存在時啟用；本機與 CI 不啟用。timer 使用 unref，不阻止正常 shutdown。
-const keepaliveUrl = process.env.KEEPALIVE_URL?.trim()
-const keepaliveIntervalMs = Math.max(60_000, Number(process.env.KEEPALIVE_INTERVAL_MS) || 5 * 60 * 1000)
-const keepaliveTimer =
-  keepaliveUrl && Number.isFinite(keepaliveIntervalMs)
-    ? setInterval(() => {
-        void fetch(keepaliveUrl, { method: 'GET', cache: 'no-store' })
-          .then((response) => response.arrayBuffer())
-          .catch(() => undefined)
-      }, keepaliveIntervalMs)
-    : null
-keepaliveTimer?.unref()
-if (keepaliveTimer && keepaliveUrl) {
-  console.log(JSON.stringify({ level: 'info', message: 'self keepalive enabled', intervalMs: keepaliveIntervalMs }))
-}
-
 let closing = false
 async function shutdown(signal: string): Promise<void> {
-  if (keepaliveTimer) clearInterval(keepaliveTimer)
   if (closing) return
   closing = true
   console.log(JSON.stringify({ level: 'info', message: `收到 ${signal}，關閉中` }))
