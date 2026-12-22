@@ -99,7 +99,7 @@ flowchart LR
 ### 3.2 情境二：匯入與修正修課紀錄
 
 1. 在修課紀錄頁新增單筆（課名、學分必填；可填課號、學期、分數、等第、類別、狀態、outcome）或編輯／刪除既有紀錄。
-2. 匯入檔案／貼上：支援 CSV、JSON、純文字或 `ntouer.import/v1` JSON；可上傳 `.csv/.json/.txt`、自動偵測欄位、手動調整欄位對應。
+2. 匯入檔案／貼上：支援 CSV、JSON、純文字或 `unidays.import/v1` JSON；可上傳 `.csv/.json/.txt`、自動偵測欄位、手動調整欄位對應。
 3. 缺學分的項目在預覽中標示為 invalid，未補填不得提交；可逐筆勾選新增／更新項目後提交，建立匯入批次並可一鍵撤銷（還原新增與覆寫）。
 4. AI 轉錄成績單：複製成績單提示詞給使用者自備 AI，貼回 JSON 後驗證、預覽、匯入。
 5. 海大學生可選擇 AIS 同步（學號＋密碼＋驗證碼，密碼只在記憶體、不落庫）；也可完全手動使用，不受 AIS 影響。
@@ -108,7 +108,7 @@ flowchart LR
 
 1. 規則以 `assignments`（個人指定）優先於規則的 `classify` 與 `typeMap`，未命中者列為待分類。
 2. 進度頁每筆課程列可從分類下拉改分類，或從「領域／標籤」Popover 勾選目前規則定義的子分類標籤（例如把「社會企業經營與行銷〈全球〉」標為「社會脈動」）。
-3. 修課紀錄頁的「AI 分類課程」對話框依目前選定規則動態產生提示詞，包含主分類、子分類（父分類／上下限／tags）、typeMap、可用標籤字典、完整 classify 線索與待分類課程；貼回 `ntouer.classify/v1` JSON 後驗證 categoryId 與課程 key，預覽後批次寫入 assignments。
+3. 修課紀錄頁的「AI 分類課程」對話框依目前選定規則動態產生提示詞，包含主分類、子分類（父分類／上下限／tags）、typeMap、可用標籤字典、完整 classify 線索與待分類課程；貼回 `unidays.classify/v1` JSON 後驗證 categoryId 與課程 key，預覽後批次寫入 assignments。
 4. 規則自動推導的標籤在 UI 顯示為鎖定；使用者自訂標籤與規則標籤合併後由引擎計算。
 
 ### 3.4 情境四：規劃未來學期與比較
@@ -211,7 +211,7 @@ flowchart LR
 | FR-10 | 系統應提供多份修課規劃（`plans`/`plan_items`，最多 100 項），名稱／學分／課號複製進項目，不寫入 records；規劃項目以 `itemContribution` 說明採計、重複、超額、待分類。 | M | 已驗證 | `unified.db.test.ts`、`PlanPage.test.tsx`、`engine.test.ts` |
 | FR-11 | 系統應提供規劃驗證器（每學期學分上下限、開課學期、已建先修課號、衝堂時段）與兩規劃並排比較；沒有主檔時仍檢查每學期學分並標示範圍。 | M | 已驗證 | `planValidator.test.ts`、`PlanPage.test.tsx`、`unified.db.test.ts` |
 | FR-12 | 系統應提供通用匯入：CSV／JSON／純文字、欄位對映、預覽（add/update/duplicate/invalid）、缺學分拒絕提交、批次提交與整批撤銷（undo）。 | M | 已驗證 | `ImportDialog.test.tsx`、`aiPrompts.test.ts`、`csv-payload.test.ts`、`schema.test.ts`、`unified.db.test.ts` |
-| FR-13 | 系統應提供三份 AI 提示詞（規則、成績單、分類）與 BYO-AI 流程，標示「AI 產生，未經官方驗證」；AI 分類提示詞動態含目前規則完整主分類、typeMap、子分類、可用標籤、排除與完整 classify；輸出 `ntouer.classify/v1` 驗證 categoryId/課程 key 後預覽套用。 | M | 已驗證 | `aiPrompts.test.ts`、`ImportDialog.test.tsx`、`ClassifyDialog.test.tsx`、`ProgressPage.test.tsx` |
+| FR-13 | 系統應提供三份 AI 提示詞（規則、成績單、分類）與 BYO-AI 流程，標示「AI 產生，未經官方驗證」；AI 分類提示詞動態含目前規則完整主分類、typeMap、子分類、可用標籤、排除與完整 classify；輸出 `unidays.classify/v1` 驗證 categoryId/課程 key 後預覽套用。 | M | 已驗證 | `aiPrompts.test.ts`、`ImportDialog.test.tsx`、`ClassifyDialog.test.tsx`、`ProgressPage.test.tsx` |
 | FR-14 | 系統應提供 GPA：整體／主修加權平均、平均績點、取得學分、每學期趨勢；與引擎共用 `isPassed` 與 `passingScore`；`GradingScheme` 只含 bands/points 不含及格線；自訂計分規定可存偏好。 | M | 已驗證 | `gpa.test.ts`、`gradingSchemes.test.ts`、`GradesPage.test.tsx`、`unified.db.test.ts` |
 | FR-15 | 系統應提供平台管理端：規則列表、建立草稿、編輯草稿、建立副本、發布、刪除、解析與執行規則測試案例；發布後修改回 409；管理員不能修改學生規則；規則 JSON 驗證失敗回 400 `RULE_VALIDATION_FAILED` 與欄位明細。 | M | 已驗證 | `unified.db.test.ts`、`testCases.test.ts`、`AdminPages.test.tsx` |
 | FR-16 | 系統應提供最高管理員帳號管理：搜尋使用者、調整 admin 角色；所有管理 API 依角色與同源檢查授權。 | M | 已驗證 | `AdminAccessGate.test.tsx`、`AdminPages.test.tsx`、`account.test.ts`、`unified.db.test.ts` |

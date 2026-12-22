@@ -1,7 +1,7 @@
-// AI 分類結果（ntouer.classify/v1）驗證：只接受現有分類 id，不確定必須是 null。
+// AI 分類結果（unidays.classify/v1）驗證：只接受現有分類 id，不確定必須是 null。
 import type { RuleDefinition } from '../rules/types'
 
-export const CLASSIFY_SCHEMA = 'ntouer.classify/v1'
+export const CLASSIFY_SCHEMA = 'unidays.classify/v1'
 
 export interface ClassifiedItem {
   key: string

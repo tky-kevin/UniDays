@@ -91,7 +91,7 @@
 | Method | Path | 說明 |
 | --- | --- | --- |
 | GET | `/api/me/imports` | 最近 20 筆匯入批次 |
-| POST | `/api/me/imports/preview` | `{ payload: ntouer.import/v1 | JSON string }` → 驗證＋預覽（add/update/duplicate/invalid） |
+| POST | `/api/me/imports/preview` | `{ payload: unidays.import/v1 | JSON string }` → 驗證＋預覽（add/update/duplicate/invalid） |
 | POST | `/api/me/imports` | `{ payload, indexes: number[], source? }`；只接受 records；選取項目缺學分回 400；寫入批次與 records |
 | DELETE | `/api/me/imports/:batchId` | 撤銷批次（還原 update before、刪除 add） |
 | GET | `/api/importers` | 目前可用／不可用匯入器（AIS 是否配置） |

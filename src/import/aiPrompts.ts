@@ -222,7 +222,7 @@ export function buildClassificationPrompt(context: ClassificationPromptContext):
     '',
     '## 輸出規則',
     '- 只輸出一個 JSON code block，不要輸出解釋或程式碼。',
-    '- 輸出格式：{"schema":"ntouer.classify/v1","items":[{"key":"課程key","categoryId":"主分類id 或 null","tags":[]}]}',
+    '- 輸出格式：{"schema":"unidays.classify/v1","items":[{"key":"課程key","categoryId":"主分類id 或 null","tags":[]}]}',
     '- categoryId 必須是上方列出的主分類 id；不確定就填 null，不要猜。',
     '- tags 只能用上方「可用標籤」列出的標籤；子分類標籤只在你能判斷課程所屬領域時填寫，不確定就留空。',
     '- key 必須完全複製上方的課程 key。不要新增或省略課程。',

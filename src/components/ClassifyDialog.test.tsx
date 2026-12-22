@@ -129,13 +129,13 @@ describe('ClassifyDialog', () => {
     render(<ClassifyDialog open onOpenChange={onOpenChange} onApplied={onApplied} />)
     await screen.findByLabelText(/提示詞（2 門課程）/)
 
-    const invalid = '{"schema":"ntouer.classify/v1","items":[{"key":"B9M01ZKU","categoryId":"NOT_EXIST","tags":[]}]}'
+    const invalid = '{"schema":"unidays.classify/v1","items":[{"key":"B9M01ZKU","categoryId":"NOT_EXIST","tags":[]}]}'
     fireEvent.change(screen.getByLabelText('貼上 AI 回覆的 JSON'), { target: { value: invalid } })
     await user.click(screen.getByRole('button', { name: '驗證預覽' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('分類 NOT_EXIST 不存在於目前規則')
     expect(screen.getByRole('button', { name: '匯入分類' })).toBeDisabled()
 
-    const valid = '```json\n{"schema":"ntouer.classify/v1","items":[{"key":"B9M01ZKU","categoryId":"CE","tags":["domainSociety"]},{"key":"UNKNOWN","categoryId":"ELE","tags":[]}]}\n```'
+    const valid = '```json\n{"schema":"unidays.classify/v1","items":[{"key":"B9M01ZKU","categoryId":"CE","tags":["domainSociety"]},{"key":"UNKNOWN","categoryId":"ELE","tags":[]}]}\n```'
     fireEvent.change(screen.getByLabelText('貼上 AI 回覆的 JSON'), { target: { value: valid } })
     await user.click(screen.getByRole('button', { name: '驗證預覽' }))
     expect(await screen.findByText(/以下 key 不在目前課程清單中/)).toHaveTextContent('UNKNOWN')

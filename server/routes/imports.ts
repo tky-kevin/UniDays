@@ -1,4 +1,4 @@
-// 匯入 API：ntouer.import/v1 預覽、提交與整批撤銷。
+// 匯入 API：unidays.import/v1 預覽、提交與整批撤銷。
 // 缺學分的項目在預覽標為 invalid，提交時若仍缺學分會拒絕，要求先補填。
 import { randomUUID } from 'node:crypto'
 import type { QueryFn, Route } from '../app.js'

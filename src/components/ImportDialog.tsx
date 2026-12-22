@@ -241,7 +241,7 @@ export function ImportDialog({
             </TabsList>
             <TabsContent value="csv" className="mt-3 space-y-3">
               <div className="space-y-1.5">
-                <Label htmlFor="import-csv">貼上 CSV／Tab 分隔表格，或 ntouer.import/v1 JSON</Label>
+                <Label htmlFor="import-csv">貼上 CSV／Tab 分隔表格，或 unidays.import/v1 JSON</Label>
                 <Textarea
                   id="import-csv"
                   value={csvText}

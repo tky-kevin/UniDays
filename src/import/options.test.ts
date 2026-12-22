@@ -32,7 +32,7 @@ describe('AI 啟動器', () => {
   it('ChatGPT 與 Claude 提供預填提示詞的連結', () => {
     const chatgpt = buildAiLaunch('chatgpt', { kind: 'records', term: '115-1' })
     expect(chatgpt.launchUrl?.startsWith('https://chatgpt.com/?q=')).toBe(true)
-    expect(decodeURIComponent(chatgpt.launchUrl ?? '')).toContain('ntouer.import/v1')
+    expect(decodeURIComponent(chatgpt.launchUrl ?? '')).toContain('unidays.import/v1')
     expect(chatgpt.copyText).toContain('學期：115-1')
     expect(chatgpt.note).toContain('手機 app')
     const claude = buildAiLaunch('claude', { kind: 'plan' })

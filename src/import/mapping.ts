@@ -1,4 +1,4 @@
-// 通用匯入欄位對應：CSV／TSV 貼上 → 欄位選擇 → ntouer.import/v1 payload。
+// 通用匯入欄位對應：CSV／TSV 貼上 → 欄位選擇 → unidays.import/v1 payload。
 import type { ImportItem, ImportPayload, ImportStatus } from './schema'
 
 export type ImportField =
@@ -167,7 +167,7 @@ export function buildPayloadFromMapping(
     }
   })
   return {
-    schema: 'ntouer.import/v1',
+    schema: 'unidays.import/v1',
     kind: 'records',
     school: options.school ?? null,
     term: options.term ?? null,

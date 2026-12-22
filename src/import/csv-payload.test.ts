@@ -3,7 +3,7 @@ import { csvTextToPayload } from './csv-payload'
 
 const CSV = 'courseCode,courseName,credits,category,status,term\nCS101,程式設計,3,REQ,passed,115-1\nCS102,,2,unknown,inProgress,115-2\n'
 
-describe('CSV → ntouer.import/v1', () => {
+describe('CSV → unidays.import/v1', () => {
   it('解析固定欄位 CSV，缺課名時用課號，unknown 分類留 null', () => {
     const result = csvTextToPayload(CSV, '115-1')
     expect(result.problems).toEqual([])
@@ -16,7 +16,7 @@ describe('CSV → ntouer.import/v1', () => {
 
   it('不是 CSV 標頭就回 null 且沒有問題（交給 JSON 錯誤處理）', () => {
     expect(csvTextToPayload('這不是 JSON 也不是 CSV', null)).toEqual({ payload: null, problems: [] })
-    expect(csvTextToPayload('{"schema":"ntouer.import/v1"}', null)).toEqual({ payload: null, problems: [] })
+    expect(csvTextToPayload('{"schema":"unidays.import/v1"}', null)).toEqual({ payload: null, problems: [] })
   })
 
   it('欄位錯誤時回報問題且不產生 payload', () => {

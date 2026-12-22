@@ -368,7 +368,7 @@ describe('統一引擎 API 整合', () => {
 
   it('通用匯入：缺學分拒絕，補填後可匯入並可撤銷', async () => {
     const payload = {
-      schema: 'ntouer.import/v1',
+      schema: 'unidays.import/v1',
       kind: 'records',
       school: null,
       term: '115-2',

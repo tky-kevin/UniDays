@@ -62,7 +62,7 @@ describe('ImportDialog', () => {
     await user.click(screen.getByRole('button', { name: '套用對應並預覽' }))
     await waitFor(() => expect(previewImport).toHaveBeenCalledTimes(1))
     const firstPayload = previewImport.mock.calls[0]?.[0] as ImportPayload
-    expect(firstPayload.schema).toBe('ntouer.import/v1')
+    expect(firstPayload.schema).toBe('unidays.import/v1')
     expect(firstPayload.items[0]).toMatchObject({ courseCode: 'CS101', courseName: '程式設計', credits: 3, score: 95 })
     expect(firstPayload.items[1]).toMatchObject({ courseCode: 'CS102', courseName: '資料結構', credits: null })
 
@@ -95,9 +95,9 @@ describe('ImportDialog', () => {
 
     await user.click(screen.getByRole('tab', { name: /AI 轉換成績單/ }))
     expect(screen.getByText('AI 產生，未經官方驗證')).toBeInTheDocument()
-    expect((screen.getByLabelText('成績單轉換提示詞') as HTMLTextAreaElement).value).toContain('ntouer.import/v1')
+    expect((screen.getByLabelText('成績單轉換提示詞') as HTMLTextAreaElement).value).toContain('unidays.import/v1')
 
-    const response = '```json\n{"schema":"ntouer.import/v1","kind":"records","term":"115-1","items":[{"courseName":"程式設計","credits":3,"status":"passed","score":90}]}\n```'
+    const response = '```json\n{"schema":"unidays.import/v1","kind":"records","term":"115-1","items":[{"courseName":"程式設計","credits":3,"status":"passed","score":90}]}\n```'
     fireEvent.change(screen.getByLabelText('貼上 AI 回覆的 JSON'), { target: { value: response } })
     await user.click(screen.getByRole('button', { name: '解析並預覽' }))
     await waitFor(() => expect(previewImport).toHaveBeenCalledTimes(1))
@@ -112,7 +112,7 @@ describe('ImportDialog', () => {
     render(<ImportDialog open onOpenChange={vi.fn()} />)
     fireEvent.change(screen.getByLabelText(/貼上 CSV/), { target: { value: '{"schema":"wrong"}' } })
     await user.click(screen.getByRole('button', { name: '解析文字' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('schema 必須是 ntouer.import/v1')
+    expect(await screen.findByRole('alert')).toHaveTextContent('schema 必須是 unidays.import/v1')
     expect(previewImport).not.toHaveBeenCalled()
   })
 

@@ -14,9 +14,9 @@ describe('三份 AI 提示詞', () => {
     expect(prompt).toContain('測試大學')
   })
 
-  it('成績單提示詞要求學分必填、不猜並輸出 ntouer.import/v1', () => {
+  it('成績單提示詞要求學分必填、不猜並輸出 unidays.import/v1', () => {
     const prompt = buildTranscriptPrompt({ school: '測試大學', term: '115-1' })
-    expect(prompt).toContain('ntouer.import/v1')
+    expect(prompt).toContain('unidays.import/v1')
     expect(prompt).toContain('學分')
     expect(prompt).toContain('不要猜')
     expect(prompt).toContain('115-1')
@@ -54,7 +54,7 @@ describe('三份 AI 提示詞', () => {
         },
       ],
     })
-    expect(prompt).toContain('ntouer.classify/v1')
+    expect(prompt).toContain('unidays.classify/v1')
     expect(prompt).toContain('CE｜共同教育')
     expect(prompt).toContain('domainSociety｜社會脈動')
     expect(prompt).toContain('domainSociety（社會脈動）')
@@ -76,7 +76,7 @@ describe('AI 分類結果驗證', () => {
 
   it('接受合法分類並忽略未知 key；不存在的分類 id 會拒絕', () => {
     const ok = parseClassificationResult(
-      '```json\n{"schema":"ntouer.classify/v1","items":[{"key":"B1","categoryId":"CE","tags":["general"]},{"key":"B2","categoryId":null,"tags":[]},{"key":"unknown","categoryId":"CE","tags":[]}]}\n```',
+      '```json\n{"schema":"unidays.classify/v1","items":[{"key":"B1","categoryId":"CE","tags":["general"]},{"key":"B2","categoryId":null,"tags":[]},{"key":"unknown","categoryId":"CE","tags":[]}]}\n```',
       rule,
       ['B1', 'B2'],
     )
@@ -89,7 +89,7 @@ describe('AI 分類結果驗證', () => {
       expect(ok.unknownKeys).toEqual(['unknown'])
     }
     const bad = parseClassificationResult(
-      { schema: 'ntouer.classify/v1', items: [{ key: 'B1', categoryId: 'NOPE' }] },
+      { schema: 'unidays.classify/v1', items: [{ key: 'B1', categoryId: 'NOPE' }] },
       rule,
     )
     expect(bad.ok).toBe(false)

@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://ntouer.example/schema/rule-bundle.schema.json",
-  "title": "NTOUER 畢業規則包（Rule Bundle）",
+  "$id": "https://unidays.example/schema/rule-bundle.schema.json",
+  "title": "UniDays 畢業規則包（Rule Bundle）",
   "description": "描述一個系所、一個入學年度、一種學制的畢業規則。人類可讀欄位（title/reading/clauses）與機器可檢核欄位（pools/requirements）並存，發布後不可原地修改。",
   "type": "object",
   "required": ["schemaVersion", "bundleId", "department", "scope", "status", "sources", "clauses", "allocation", "requirements"],

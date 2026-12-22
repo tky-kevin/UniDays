@@ -136,7 +136,7 @@ flowchart LR
 | 模組 | 路徑 | 職責 |
 | --- | --- | --- |
 | 規則核心 | `src/rules/types.ts`, `schema.ts`, `catalog.ts`, `passing.ts`, `engine.ts`, `render.ts`, `testCases.ts`, `planValidator.ts` | 型別、白名單驗證、比對、及格判定、檢核引擎、中文敘述、測試案例、規劃驗證 |
-| 匯入與 AI | `src/import/schema.ts`, `mapping.ts`, `csv-payload.ts`, `preview.ts`, `aiPrompts.ts`, `classify.ts`, `options.ts`, `prompt.ts` | `ntouer.import/v1`、CSV／欄位對應、預覽、三份提示詞、`ntouer.classify/v1` 驗證 |
+| 匯入與 AI | `src/import/schema.ts`, `mapping.ts`, `csv-payload.ts`, `preview.ts`, `aiPrompts.ts`, `classify.ts`, `options.ts`, `prompt.ts` | `unidays.import/v1`、CSV／欄位對應、預覽、三份提示詞、`unidays.classify/v1` 驗證 |
 | GPA | `src/grades/gpa.ts`, `gradingSchemes.ts` | 加權平均、績點、等第 bands、偏好遷移 |
 | 前端 | `src/pages/*`, `src/components/*`, `src/api/*`, `src/student/StudentShell.tsx`, `src/design-system/*` | 學生四頁＋規則編輯＋管理端三頁、共用殼層、API client、設計 tokens、主題 |
 | 後端 | `server/app.ts`, `server/http/*`, `server/auth/*`, `server/routes/*`, `server/rules/*` | HTTP envelope、OIDC/session、REST API、資料存取、權限 |
@@ -178,7 +178,7 @@ flowchart LR
 2. **選用規則**：`PUT /api/me/rule-selection` → 載入來源規則（需已發布且官方或公開）→ `ensurePersonalCopy()`：自己建立的規則直接使用；官方／公開規則以 `(owner_id, base_rule_id)` 找既有副本或建立 `usr-*` 副本，並複製 `checklist_states`。
 3. **管理發布**：`POST /api/admin/manage/rules` 建草稿 → `PUT` 編輯（僅草稿）→ `POST .../publish` 成功後狀態 `published`（唯讀）→ 修改時 `.../copy` 產生新草稿 → 發布新規則 → `DELETE` 舊規則。
 4. **匯入**：前端 `parseImportPayload()` 驗證 → `POST /api/me/imports/preview` 產生 `add/update/duplicate/invalid` 預覽 → 使用者選取並補齊缺學分 → `POST /api/me/imports` 寫入 `records`、`import_batches`、`import_items` → `DELETE /api/me/imports/:batchId` 依 snapshot 還原。
-5. **AI 分類**：使用者在 `ClassifyDialog` 複製由 `buildClassificationPrompt()` 產生的提示詞 → 自備 AI 回傳 `ntouer.classify/v1` JSON → `parseClassificationResult()` 驗證 categoryId 與課程 key → 預覽 → `POST /api/me/assignments/bulk` 寫入 `assignments`。
+5. **AI 分類**：使用者在 `ClassifyDialog` 複製由 `buildClassificationPrompt()` 產生的提示詞 → 自備 AI 回傳 `unidays.classify/v1` JSON → `parseClassificationResult()` 驗證 categoryId 與課程 key → 預覽 → `POST /api/me/assignments/bulk` 寫入 `assignments`。
 
 ---
 
@@ -195,7 +195,7 @@ flowchart LR
 | 進度 API | `server/routes/progress.ts` | ProgressPage, PlanPage | HTTP GET | `scenario`, `planId` | `ProgressData` | 完整 `CheckResult` |
 | 紀錄／指定 API | `server/routes/records.ts` | RecordsPage, ProgressPage | HTTP | CRUD JSON | 紀錄／assignments | 驗證、同源檢查 |
 | 規劃 API | `server/routes/plan.ts` | PlanPage | HTTP | plan items JSON | 規劃、驗證、比較 | 規劃不寫入 records |
-| 匯入 API | `server/routes/imports.ts` | ImportDialog | HTTP | `ntouer.import/v1` | 預覽／批次／undo | 缺學分拒絕提交 |
+| 匯入 API | `server/routes/imports.ts` | ImportDialog | HTTP | `unidays.import/v1` | 預覽／批次／undo | 缺學分拒絕提交 |
 | 課程主檔 API | `server/routes/catalog.ts` | PlanPage, GlobalSearch | HTTP GET | `q/dept/term/requirement/area/cursor/limit` | 課程／開課／先修 | bounded catalog，缺資料回空 |
 | GPA API | `server/routes/gpa.ts` | GradesPage | HTTP GET | 無（用目前規則） | `GpaResponse` | 過去 `passScore` 參數已移除（400） |
 | 管理 API | `server/routes/admin-manage.ts` | Admin pages | HTTP | 套件規則／角色 | 規則清單／詳細／測試 | admin/sysadmin；規則發布後唯讀 |
@@ -349,7 +349,7 @@ Content-Type: application/json
 
 {
   "payload": {
-    "schema": "ntouer.import/v1",
+    "schema": "unidays.import/v1",
     "kind": "records",
     "term": "115-1",
     "items": [
@@ -364,7 +364,7 @@ Content-Type: application/json
 ```json
 {
   "data": {
-    "payload": { "schema": "ntouer.import/v1", "kind": "records", "items": [ ... ] },
+    "payload": { "schema": "unidays.import/v1", "kind": "records", "items": [ ... ] },
     "preview": {
       "counts": { "add": 0, "update": 0, "duplicate": 0, "invalid": 1 },
       "entries": [
@@ -392,7 +392,7 @@ Content-Type: application/json
 ```
 
 成功 200：`{ "data": { "applied": 1, "items": [ { "key": "B9M01ZKU", "categoryId": "CE", "tags": ["domainSociety"] } ] } }`。
-AI 輸出須貼上 ```` ```json\n{"schema":"ntouer.classify/v1","items":[...]}\n``` ````；`parseClassificationResult` 檢查 schema、重複 key、未知 key（忽略並提示）、categoryId 必須在目前規則中、tags 為字串陣列（每個 trim 後 ≤60 字元，套用時伺服器去重並截取最多 20 個）。
+AI 輸出須貼上 ```` ```json\n{"schema":"unidays.classify/v1","items":[...]}\n``` ````；`parseClassificationResult` 檢查 schema、重複 key、未知 key（忽略並提示）、categoryId 必須在目前規則中、tags 為字串陣列（每個 trim 後 ≤60 字元，套用時伺服器去重並截取最多 20 個）。
 
 #### 2.2.6 錯誤與邊界一致性
 
@@ -697,8 +697,8 @@ erDiagram
 
 | 契約 | 位置／版本 | 用途 |
 | --- | --- | --- |
-| `ntouer.import/v1` | `src/import/schema.ts` | 匯入／AI 成績單輸出：`schema`, `kind`（records/plan）, `term`, `items[{courseCode, courseName, credits, score, grade, status, outcome, type, term}]`, `warnings` |
-| `ntouer.classify/v1` | `src/import/classify.ts` | AI 分類輸出：`schema`, `items[{key, categoryId, tags}]` |
+| `unidays.import/v1` | `src/import/schema.ts` | 匯入／AI 成績單輸出：`schema`, `kind`（records/plan）, `term`, `items[{courseCode, courseName, credits, score, grade, status, outcome, type, term}]`, `warnings` |
+| `unidays.classify/v1` | `src/import/classify.ts` | AI 分類輸出：`schema`, `items[{key, categoryId, tags}]` |
 | `CheckResult` | `src/rules/types.ts` | 引擎輸出：`total`, `byStatus`, `categories`, `subCategories`, `checklist`, `requirements`, `tagRules`, `unclassified`, `trace`, `itemContribution`, `missing`, `diff`, `overall`, `hasPlan` |
 | `GradingScheme` | `src/grades/gradingSchemes.ts` | `id/name/description/maxScore/bands[{min,max,letter,label,points}]`；不再含 `passScore` |
 | API envelope | `server/http/envelope.ts` | `{ data, meta }` / `{ error, meta }` |
@@ -926,7 +926,7 @@ classDiagram
 - **前端**：React 19、TypeScript 7、Vite 7、Tailwind CSS 4、Radix UI（dialog/popover/select/checkbox/toggle-group/tooltip 等）、wouter、Recharts、sonner、lucide-react、Testing Library、Vitest、jsdom。
 - **後端**：Node.js 22.12+（建議 24 LTS）、TypeScript、`node:http`、`pg`（連線池 10）、自製 HttpOnly cookie / OIDC PKCE / rate-limited 驗證碼同步服務；無 ORM，直接 SQL。
 - **資料庫**：PostgreSQL 16；SQL migration 檔與小型 migration runner（`scripts/db/migrate.mjs`）；開發 seed。
-- **外部服務**：Google OIDC（production 需要 client id/secret）；海大 AIS（選用，`server/ais/upstream` protocol）；課程目錄 ingestion（需 `ntouer-ais-protocol` 公開目錄 client）。
+- **外部服務**：Google OIDC（production 需要 client id/secret）；海大 AIS（選用，`server/ais/upstream` protocol）；課程目錄 ingestion（需 `外部 AIS protocol client` 公開目錄 client）。
 - **測試與 CI**：Vitest 單元／元件／DB 整合（真實 Postgres）、`@vitest/coverage-v8` 覆蓋率、migration 腳本、`scripts/verify-load.mjs` 負載測試；GitHub Actions `web`（typecheck、build、npm test、verify:perf）、`docs`（spike、覆蓋對照、doc links、OpenAPI lint）、`api`（migrate + seed + test:db + test:migrations）；keepalive workflow（best effort）。
 - **部署**：`Dockerfile` 多階段建置（build frontend → Node runtime），`compose.yaml`（app + PostgreSQL）；Render Web Service `unidays` + PostgreSQL `unidays-db`（Singapore）；`GET /healthz` 健康檢查；`npm run build` 產生 `dist/` 並執行 client boundary 檢查（瀏覽器資產不得含 AIS 密碼／protocol／cookie／fixture）；頭像存於 PostgreSQL `user_avatars`，重新部署仍保留。
 

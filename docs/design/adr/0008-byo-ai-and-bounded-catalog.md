@@ -12,7 +12,7 @@
 ## 決策
 
 1. **AI 採 BYO-AI（Bring Your Own AI）**：系統產生三份提示詞（規則產生、成績單轉換、課程分類）供使用者複製到任意 AI 助理；使用者貼回 JSON 後由系統驗證、預覽、補填、匯入或寫入 assignments。伺服器不存任何 AI API key；UI 固定標示「AI 產生，未經官方驗證」。
-   - 匯入格式：`ntouer.import/v1`（`src/import/schema.ts`）；分類格式：`ntouer.classify/v1`（`src/import/classify.ts`）。
+   - 匯入格式：`unidays.import/v1`（`src/import/schema.ts`）；分類格式：`unidays.classify/v1`（`src/import/classify.ts`）。
    - 分類提示詞依目前選用規則動態產生：主分類、typeMap、全部子分類（父分類／上下限／tags）、可用標籤字典、完整 classify 線索、排除課程、待分類課程（含課號、課名、學分、選別、學期、原始狀態、outcome）。AI 輸出經 `parseClassificationResult()` 驗證 categoryId 與課程 key。
 2. **AIS 為可選 adapter**：`server/ais/**` 與 `server/importers/ais.ts` 實作海大 AIS 公開目錄、登入、驗證碼、成績與課表；未設定 AIS 時同步端點回明確錯誤，手動／CSV／貼上／AI 匯入不受影響。`verify-client-boundary.mjs` 確保 AIS 憑證／protocol／fixture 不進瀏覽器 bundle。
 3. **課程主檔為 bounded catalog**：`arrays courses / course_offerings / course_prerequisites` 只收 `catalog:ingest`／`catalog:details` 指定學期與系所（`--term`、`--dept`；`--all` 抓該學期全部系所）；不以主檔驅動畢業檢核，僅供搜尋與規劃驗證；未匯入資料時規劃頁僅檢查每學期學分並標示其他檢查未驗證。
