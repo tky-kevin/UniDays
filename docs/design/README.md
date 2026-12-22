@@ -12,7 +12,7 @@
 | [database-design.md](database-design.md) | 最終資料庫 schema（20 張表）、ER、約束、索引、遷移與 seed |
 | [rule-model.md](rule-model.md) | `RuleDefinition` JSON 規則格式與白名單、通用系所支援 |
 | [ui-ux-spec-v2.md](ui-ux-spec-v2.md) | 最終 UI 頁面、元件、states、a11y、響應式與設計 tokens |
-| [test-plan.md](test-plan.md) | 測試文件（TD）：層級、環境、TC-01～TC-30、結果、缺陷、NFR、追溯矩陣 |
+| [test-plan.md](test-plan.md) | 測試文件（TD）：層級、環境、測試設計方法、TC-01～TC-36（含 100 並發負載與覆蓋率）、結果、缺陷 D-01～D-16、NFR、追溯矩陣 |
 | [typography.md](typography.md) | 字體層級系統 |
 | [design-system.html](design-system.html) | 設計系統可視參考 |
 | [spike/](spike/) | Iteration 1 引擎可行性 spike（27 案例）歷史驗證；正式測試已移植 Vitest |

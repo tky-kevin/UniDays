@@ -1,6 +1,6 @@
 # 資料庫設計（PostgreSQL 16）
 
-- 版本：2.0（2026/12/22，對齊 migration `0040` 最終 schema）
+- 版本：2.1（2026/12/23，對齊 migration `0040` 最終 schema；補註 20 張表與 sessions 主鍵）
 - ER 圖與欄位級設計見 [SDD](sdd.md) §5；API 見 [api-spec.md](api-spec.md)
 
 ## 1. 命名與型別慣例

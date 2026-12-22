@@ -1,6 +1,6 @@
 # 貢獻與開發流程（CONTRIBUTING）
 
-本文件定義 UniDays（NTOUER Academic Planner）的 Issue、分支、commit、PR、CI、審閱與合併規範。所有組員與 AI 協作都遵守同一套規則；目的在於讓每個變更都可追溯、可重現、可回滾。
+本文件定義 UniDays的 Issue、分支、commit、PR、CI、審閱與合併規範。所有組員與 AI 協作都遵守同一套規則；目的在於讓每個變更都可追溯、可重現、可回滾。
 
 ## 1. 角色與責任
 

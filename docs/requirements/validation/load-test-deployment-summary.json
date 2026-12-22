@@ -1,0 +1,36 @@
+{
+  "date": "2026-12-22T15:55:23.609Z",
+  "durationSeconds": 8.75,
+  "baseUrl": "https://unidays-4ves.onrender.com",
+  "concurrency": 100,
+  "requests": 500,
+  "endpoints": [
+    "/api/me/progress?scenario=inProgress (3)",
+    "/api/me/records (2)",
+    "/api/me/gpa (2)",
+    "/api/me/plans (1)",
+    "/api/me/rule-selection (1)",
+    "/api/courses?term=115-2&limit=10 (2)",
+    "/api/me/imports (1)",
+    "/api/me/profile (1)"
+  ],
+  "statusCounts": {
+    "200": 500
+  },
+  "errorCount": 0,
+  "errorRatePercent": 0,
+  "latencyMs": {
+    "min": 236.67,
+    "mean": 1601.4,
+    "p50": 1582.56,
+    "p95": 3166.18,
+    "p99": 3940.13,
+    "max": 3963.84
+  },
+  "thresholds": {
+    "maxErrorRatePercent": 1,
+    "targetP95Ms": 1500
+  },
+  "passed": false,
+  "sampleErrors": []
+}

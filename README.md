@@ -1,6 +1,6 @@
 # UniDays — 通用畢業檢核與修課規劃平台
 
-UniDays（NTOUER Academic Planner）是一個可服務**任意學校、系所與入學年度**的畢業檢核平台。平台管理員維護官方規則；學生可套用官方／公開規則（系統自動建立個人副本）、自建與分享規則、匯入或手動建立修課紀錄、分類課程、查看三種視角的畢業進度，並建立多份修課規劃與比較缺口。
+UniDays 是一個可服務**任意學校、系所與入學年度**的畢業檢核平台。平台管理員維護官方規則；學生可套用官方／公開規則（系統自動建立個人副本）、自建與分享規則、匯入或手動建立修課紀錄、分類課程、查看三種視角的畢業進度，並建立多份修課規劃與比較缺口。
 
 > **定位**：自主規劃參考工具，不是學校正式畢業審核。規則檢核只依賴「**修課紀錄 ＋ 規則 ＋ 學生分類指定**」；課程主檔只用於課程搜尋與規劃驗證（開課、先修、衝堂）。
 
@@ -103,35 +103,38 @@ npm run db:migrate
 npm run db:seed
 npx tsc -p tsconfig.app.json --noEmit
 npx tsc -p tsconfig.server.json --noEmit
-npm test                    # 44 檔、228 測試（單元／元件／後端單元）
-npm run test:db             # 3 檔、15 測試（真實 PostgreSQL 整合）
+npm test                    # 48 檔、245 測試（單元／元件／後端單元）
+npm run test:db             # 3 檔、16 測試（真實 PostgreSQL 整合）
+npm run test:coverage       # v8 覆蓋率（Statements 65.27%／Lines 68.11%）
 npm run test:migrations     # migration Up/Down 鏈（38 個 migration）
 npm run verify:perf         # 純引擎效能基準（NFR-02）
+npm run verify:load -- --url http://127.0.0.1:3000 --concurrency 100 --requests 500  # 100 並發負載（NFR-01，需先啟動 API）
 npm run build               # tsc -b + Vite build + client boundary 檢查
 npm run check:docs          # 相對連結檢查
 node scripts/verify-rule-coverage.mjs
 npx --yes @redocly/cli@latest lint docs/design/openapi.yaml
 ```
 
-目前結果（2026/12/22）：所有指令通過；`npm test` 228/228、`test:db` 15/15、`verify:perf` 200 筆×300 次 P95 11.39 ms（門檻 100 ms）。詳細測試範圍、案例、缺陷與 NFR 結果見 [TD](docs/design/test-plan.md) 與 [Iteration 3 證據](docs/requirements/validation/iteration-3-evidence.md)。
+目前結果（2026/12/23）：所有指令通過；`npm test` 245/245、`test:db` 16/16、`verify:perf` 200 筆×300 次 P95 23.35 ms（門檻 100 ms）；`verify:load` 本機 100 並發×500 請求錯誤率 0%、P95 731.33 ms（通過），Render 免費方案同腳本錯誤率 0%、P95 3166.18 ms（未達 1.5 秒，列入已知限制）；`npm run test:coverage` Statements 65.27%／Branches 60.00%／Functions 57.01%／Lines 68.11%。詳細測試範圍、案例、缺陷與 NFR 結果見 [TD](docs/design/test-plan.md) 與 [Iteration 3 證據](docs/requirements/validation/iteration-3-evidence.md)。
 
 ## 品質提升措施
 
-- **自動化測試分層**：Vitest L0 純函式、L1 React 元件、L2 真實 PostgreSQL API 整合、migration Up/Down 鏈；另有 AIS protocol fixture 測試與文件連結／覆蓋對照檢查。
+- **自動化測試分層**：Vitest L0 純函式、L1 React 元件、L2 真實 PostgreSQL API 整合、migration Up/Down 鏈；另有 AIS protocol fixture 測試與文件連結／覆蓋對照檢查。最終補齊 PlanPage、ImportDialog、ClassifyDialog、AdminPages 互動測試（48 檔 245 測試）與規則驗證錯誤 DB 測試（16 測試）。
+- **覆蓋率與效能量測**：`npm run test:coverage`（v8：Statements 65.27%／Branches 60.00%／Functions 57.01%／Lines 68.11%）；`verify:perf` 純引擎基準；`verify:load` 100 並發×500 請求混合端點負載測試並輸出 JSON 證據。
 - **型別與建置防線**：前後端 strict TypeScript；`npm run build` 會執行 `tsc -b`、Vite production build 與 `verify-client-boundary.mjs`（阻止 AIS 憑證／protocol／cookie／raw fixture 進入瀏覽器 bundle）。
-- **CI/CD**：GitHub Actions `.github/workflows/ci.yml` 三個 job：`web`（型別、build、test、perf）、`docs`（spike、doc links、覆蓋對照、OpenAPI lint）、`api`（Postgres service、migrate、seed、test:db、test:migrations）；`main` 分支保護要求 CI 綠與 PR review。另有 `keepalive.yml` 定期戳 Render `/healthz`。
+- **CI/CD**：GitHub Actions `.github/workflows/ci.yml` 三個 job：`web`（typecheck、build、test、perf）、`docs`（spike、doc links、覆蓋對照、OpenAPI lint）、`api`（Postgres service、migrate、seed、test:db、test:migrations）；`main` 分支保護要求 CI 綠與 PR review。另有 `keepalive.yml` best effort 定期戳 Render `/healthz`。
 - **安全性**：OIDC PKCE/state/nonce 驗證、HttpOnly/SameSite session cookie、DB 只存 token hash、寫入 API 同源檢查（CSRF）、角色授權、頭像 magic bytes／尺寸驗證、輸入 schema 與長度限制、密碼不落庫不進日誌。
 - **資料可靠性**：PostgreSQL 約束（FK/UNIQUE/CHECK）、已發布規則唯讀、個人副本唯一鍵、匯入批次可撤銷、migration 可重跑測試。
 - **通用性與可維護性**：規則引擎不含系所硬編碼；以虛構系所規則與 115 商船 seed 驗證；共用 schema 與白話規則 renderer；文件與程式碼以相對連結與 CI 保持同步。
 - **UX／無障礙／響應式**：語意 CSS tokens、深淺主題、鍵盤操作、focus trap、`aria-live`、跳至主要內容、行動版 390×844 無橫向溢位、`prefers-reduced-motion`。
-- **效能**：純函式引擎＋單一分配演算法；`verify:perf` 可重現 NFR-02 量測；查詢以索引與 bounded pagination 控制。
+- **效能**：純函式引擎＋單一分配演算法；`verify:perf` 可重現 NFR-02 量測；`verify:load` 可重現 NFR-01 100 並發量測；查詢以索引與 bounded pagination 控制；部署免費方案 100 並發 P95 3.17 秒列為已知限制。
 - **可追溯性**：需求（URD/SRD）→設計（SDD）→測試（TD）→Issue／PR 追溯；113 資工規則來源有 manifest SHA-256 與覆蓋對照 46/46。
 
 ## AI 協作方式
 
 1. **規格與限制先行**：以 SRD/SDD/TD 與 schema 作為 AI 的共同契約；規則只允許白名單比對（禁止 regex／程式碼），AI 產出一律先驗證。
 2. **迭代 loop**：需求／文件 → 產生草案或實作 → 自動測試與型別檢查 → 人工／AI 聯合檢視 diff → 修正 → 更新文件與驗證證據；每輪以可執行指令（build/test/db/perf）驗收，不以口頭宣稱完成。
-3. **分工與工具使用**：AI 協助程式碼重構、測試補齊、文件校對與 bug 排查（例如以真實 63 筆修課紀錄核對規則、找出 B9 分類過寬、微積分 alias、`28-` 前綴、M57 系內選修與 AI 提示詞截斷等問題）；所有修改由負責領域的組員以 Conventional Commit 提交，並由組長審閱 PR。
+3. **分工與工具使用**：AI 協助程式碼重構、測試補齊、文件校對與 bug 排查（例如以真實 63 筆修課紀錄核對規則、找出 B9 分類過寬、微積分 alias、`28-` 前綴、M57 系內選修與 AI 提示詞截斷等問題；最終品質階段用 AI 對照路由、DB schema 與範例，找出 `advancedCount`／匯入回應／錯誤碼 422→400 等文件不一致，並補上 4 個 UI 測試檔、負載測試腳本與覆蓋率）；所有修改由負責領域的組員以 Conventional Commit 提交，並由組長審閱 PR。
 4. **AI 功能邊界**：產品內 AI 採 BYO-AI（使用者自備助理）；提示詞動態帶入目前規則，但伺服器不存 AI key、不自動相信 AI 輸出；三份提示詞（產生規則、轉換成績單、分類課程）產出皆須驗證、預覽與人工確認，並標示「AI 產生，未經官方驗證」。
 5. **驗證與回饋**：以測試結果、瀏覽器操作、真實資料檢核與教師回饋回頭修正；每次重要修正補迴歸測試並記錄於 TD 缺陷表。
 
@@ -143,11 +146,12 @@ npx --yes @redocly/cli@latest lint docs/design/openapi.yaml
 - **匯入與 AI 流程**：通用 CSV／貼上／欄位對應、缺學分必填補、批次 undo、三份提示詞與 AI 分類預覽；分類提示詞從只列主分類修正為完整規則上下文。
 - **真實資料修正**：微積分課號 alias、`28-` 課名序號前綴、exempt/failed 證據判定、B9 前綴過寬、M57 碩士班課程、社會企業通識手動領域標籤、子分類上下限文案、必修缺少課程清單。
 - **UI/UX 修正**：進度三視角與四段條、領域標籤 Popover、進階設定 Accordion 展開、toast 位置、固定殼層與行動導覽動畫、focus ring 與彈窗溢出、字體 tokens。
-- **工程品質**：新增頁面與元件測試（Grades／Records／Progress／RuleEditorForm／Account／GlobalSearch 等）、純函式與 migration 測試、效能基準腳本、CI 補齊 typecheck／test:migrations／verify:perf、OpenAPI 與文件更新、貢獻流程規範。
+- **工程品質**：新增頁面與元件測試（Grades／Records／Progress／PlanPage／ImportDialog／ClassifyDialog／AdminPages／RuleEditorForm／Account／GlobalSearch 等）、純函式與 migration 測試、效能基準與 100 並發負載腳本、覆蓋率量測、CI 補齊 typecheck／test:migrations／verify:perf、OpenAPI 與文件更新、貢獻流程規範。
+- **最終文件與一致性校對**：URD／SRD／SDD／TD／README 升版至 2.1，修正 SDD 範例與 API／DB 描述（advancedCount、匯入提交回應、400 驗證錯誤、sessions 主鍵、body 上限、部署拓撲與頭像持久化），補 SDD 類別圖與設計議題 7；產出五份 PDF 作為最終繳交。
 
 ## 其他補充資訊與已知限制
 
 - **開發流程**：見 [CONTRIBUTING.md](CONTRIBUTING.md)（分支策略、commit 格式與作者分派、Issue／PR／GitHub Projects、DoD、CI 與合併規範）。團隊看板：[GitHub Projects](https://github.com/users/tky-kevin/projects/2)。
-- **部署**：正式展示站已部署於 Render：**https://unidays-4ves.onrender.com**（Web Service `srv-dcl8ra40916s73d89fmg`，PostgreSQL 16 免費資料庫 `unidays-db`，Singapore region）。`Dockerfile` 同源部署 API 與前端；`GET /healthz` 檢查 DB 連線；Keepalive workflow 以 repo variable `RENDER_URL` 每 5 分鐘保活。課程主檔（115-2 全校 1953 門課／2293 筆開課／1840 筆先修）與本機開發資料（規則、使用者、Demo 身分、修課紀錄、分類指定）已匯入線上資料庫。展示環境使用 `NODE_ENV=development` 以啟用 Demo 身分切換（預設 `dev-student`）；正式上線可改回 `NODE_ENV=production` 並在 Google OAuth 設定回呼 URL。
-- **已知限制**：100 並發負載測試／跨瀏覽器人工驗收／真實 Google OAuth 與 AIS 登入需在部署環境人工 smoke test；AI 分類結果與規則的持久化綁定（`assignments` 未帶 rule_id）列為後續加強；課程主檔為 bounded catalog，未匯入課程需手動輸入；機構規則未建模部分以 checklist 人工設定呈現。
+- **部署**：正式展示站已部署於 Render：**https://unidays-4ves.onrender.com**（Web Service `srv-dcl8ra40916s73d89fmg`，Docker runtime；PostgreSQL 16 免費資料庫 `unidays-db` `dpg-dcl8k92vcj2c7391gbl0-a`，Singapore region）。`Dockerfile` 同源部署 API 與前端；`GET /healthz` 檢查 DB 連線；Keepalive workflow 以 repo variable `RENDER_URL` 每 5 分鐘 best effort 戳 `/healthz`（免費方案閒置仍可能休眠，第一次開啟可能需 cold start）。課程主檔（115-2 全校 1953 門課／2293 筆開課／1840 筆先修）與本機開發資料（規則、使用者、Demo 身分、修課紀錄、分類指定）已匯入線上資料庫；使用者頭像存於 PostgreSQL `user_avatars`，重新部署不會遺失。展示環境使用 `NODE_ENV=development` 以啟用 Demo 身分切換（預設 `dev-student`）；正式上線可改回 `NODE_ENV=production` 並在 Google OAuth 設定回呼 URL `https://unidays-4ves.onrender.com/auth/callback`。
+- **已知限制**：Render 免費方案 100 並發×500 請求實測錯誤率 0%、P95 3.17 秒（未達 NFR-01 1.5 秒；本機同腳本 P95 0.73 秒通過，需升級 ≥1 vCPU 方案）；Render 免費方案閒置休眠與 keepalive best effort 限制；真實 Google OAuth 與 AIS 驗證碼同步需在部署環境人工 smoke test；跨瀏覽器人工驗收未全數完成；E2E Playwright 未納入 CI（以元件＋DB 整合＋人工操作覆蓋）；AI 分類結果與規則的持久化綁定（`assignments` 未帶 rule_id）列為後續加強；課程主檔為 bounded catalog，未匯入課程需手動輸入；機構規則未建模部分以 checklist 人工設定呈現。
 - **相關連結**：GitHub `https://github.com/tky-kevin/UniDays`；Miro 故事地圖 `https://miro.com/app/board/uXjVEazHH8w=/`；文件索引 [docs/README.md](docs/README.md)。

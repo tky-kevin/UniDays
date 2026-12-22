@@ -1,6 +1,6 @@
 # Iteration 3（I3）範圍：通用化、單一規則引擎與最終交付
 
-- **更新日期**：2026/12/22
+- **更新日期**：2026/12/23
 - **狀態**：最終版（已實作並完成最終測試）
 - **相關文件**：[URD](urd.md)、[SRD](srs.md)、[SDD](../design/sdd.md)、[TD](../design/test-plan.md)、[驗證證據](validation/iteration-3-evidence.md)
 
@@ -26,7 +26,7 @@ UniDays 從原本「海大資工畢業檢核」擴大為**可服務任意學校�
 | 通用匯入 | CSV／JSON／貼上／欄位對應；缺學分補填；預覽、批次提交、undo；三份 AI 提示詞與 AI 分類預覽 |
 | AI | BYO-AI：伺服器不存 AI key；提示詞依目前規則動態產生；標示「AI 產生，未經官方驗證」 |
 | 課程主檔 | 保留 `courses/course_offerings/course_prerequisites` 供搜尋與規劃驗證；bounded ingestion 腳本（`catalog:ingest`／`catalog:details`） |
-| 專案管理 | GitHub Projects／Issues／PR／CI；文件改用 GitHub Projects 取代 GitHub Projects |
+| 專案管理 | GitHub Projects／Issues／PR／CI；專案管理統一使用 GitHub Projects（Issues、PR、看板） |
 
 ## 3. 降級／移除
 
@@ -36,7 +36,8 @@ UniDays 從原本「海大資工畢業檢核」擴大為**可服務任意學校�
 
 ## 4. 最終驗收結果
 
-- 自動測試：`npm test` 44 檔 228 測試、`npm run test:db` 3 檔 15 測試、`npm run test:migrations` 全數通過。
+- 自動測試：`npm test` 48 檔 245 測試、`npm run test:db` 3 檔 16 測試、`npm run test:migrations` 全數通過。
 - 靜態／建置：前後端 TypeScript、`npm run build`、client boundary、`check:docs`、OpenAPI lint、規則覆蓋 46/46 全數通過。
-- 效能：純引擎 200 筆×300 次 P95 11.39 ms（目標 <100 ms）。
+- 效能：純引擎 200 筆×300 次 P95 23.35 ms（目標 <100 ms）；本機 100 並發×500 請求錯誤率 0%、P95 731.33 ms（通過）；Render 免費方案 0%、P95 3166.18 ms（未達 1.5 秒，列已知限制）。
+- 覆蓋率：Statements 65.27%／Branches 60.00%／Functions 57.01%／Lines 68.11%（`npm run test:coverage`）。
 - 詳細證據與已知限制見 [Iteration 3 驗證證據](validation/iteration-3-evidence.md) 與 [TD](../design/test-plan.md)。

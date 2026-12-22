@@ -1,0 +1,36 @@
+{
+  "date": "2026-12-22T15:54:27.416Z",
+  "durationSeconds": 2.44,
+  "baseUrl": "http://127.0.0.1:3210",
+  "concurrency": 100,
+  "requests": 500,
+  "endpoints": [
+    "/api/me/progress?scenario=inProgress (3)",
+    "/api/me/records (2)",
+    "/api/me/gpa (2)",
+    "/api/me/plans (1)",
+    "/api/me/rule-selection (1)",
+    "/api/courses?term=115-2&limit=10 (2)",
+    "/api/me/imports (1)",
+    "/api/me/profile (1)"
+  ],
+  "statusCounts": {
+    "200": 500
+  },
+  "errorCount": 0,
+  "errorRatePercent": 0,
+  "latencyMs": {
+    "min": 38.73,
+    "mean": 432.4,
+    "p50": 445.32,
+    "p95": 731.33,
+    "p99": 786.13,
+    "max": 806.4
+  },
+  "thresholds": {
+    "maxErrorRatePercent": 1,
+    "targetP95Ms": 1500
+  },
+  "passed": true,
+  "sampleErrors": []
+}
