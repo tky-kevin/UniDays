@@ -65,5 +65,18 @@ export default defineConfig({
     testTimeout: 15_000,
     // DB 測試需要真的 PostgreSQL，改用 `npm run test:db`（vitest.db.config.ts）。
     exclude: ['**/node_modules/**', '**/dist/**', '**/*.db.test.ts'],
+    coverage: {
+      provider: 'v8',
+      include: ['src/**/*.{ts,tsx}'],
+      exclude: [
+        'src/**/*.test.{ts,tsx}',
+        'src/test/**',
+        'src/main.tsx',
+        'src/components/ui/**',
+        'src/design-system/**',
+        'src/data/**',
+      ],
+      reporter: ['text-summary'],
+    },
   },
 })

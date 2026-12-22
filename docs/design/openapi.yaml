@@ -1,20 +1,23 @@
 openapi: 3.1.0
 info:
-  title: UniDays (NTOUER Academic Planner) API
-  version: 2.0.0
+  title: UniDays API
+  version: 2.1.0
   description: |
     UniDays 最終版 HTTP API 契約。所有成功回應為 `{ data, meta }`，失敗為 `{ error, meta }`。
     認證採同源 HttpOnly session cookie（`planner_session`），寫入請求需同源 Origin 檢查。
+    規則 JSON 驗證失敗回 400 `RULE_VALIDATION_FAILED` 並在 `error.details` 列出欄位問題。
     詳細說明見 `docs/design/api-spec.md` 與 `docs/design/sdd.md`。
   contact:
-    name: NTOUER Academic Planner 團隊
+    name: UniDays 團隊
     url: https://github.com/tky-kevin/UniDays
   license:
     name: 課程專案（未授權對外散布）
     identifier: LicenseRef-Proprietary
 servers:
   - url: http://localhost:3000
-    description: 本機同源服務（正式部署替換為實際網域）
+    description: 本機同源服務
+  - url: https://unidays-4ves.onrender.com
+    description: 正式展示環境（Render）
 tags:
   - name: auth
   - name: account
@@ -1400,8 +1403,8 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorEnvelope' }
-        '422':
-          description: 規則驗證失敗
+        '400':
+          description: 規則驗證失敗（RULE_VALIDATION_FAILED）或非草稿狀態
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorEnvelope' }

@@ -95,7 +95,7 @@ export function problemFrom(error: unknown, fallback = '發生未預期的錯誤
   }
 }
 
-/** 401／403／409／422 各有不同標題，不把「沒有權限」講成「發生錯誤」。 */
+/** 401／403／409／422（以及舊版 400 驗證錯誤）各有不同標題，不把「沒有權限」講成「發生錯誤」。 */
 export function problemTitle(problem: AdminProblem): string {
   switch (problem.status) {
     case 401:
@@ -104,8 +104,11 @@ export function problemTitle(problem: AdminProblem): string {
       return '你沒有執行這個動作的權限'
     case 409:
       return '目前狀態不允許這個操作'
+    case 400:
     case 422:
-      return problem.code === 'RULE_TEST_FAILED' ? '測試案例未通過' : '規則內容未通過驗證'
+      if (problem.code === 'RULE_TEST_FAILED') return '測試案例未通過'
+      if (problem.code === 'RULE_VALIDATION_FAILED') return '規則內容未通過驗證'
+      return '操作失敗'
     default:
       return '操作失敗'
   }

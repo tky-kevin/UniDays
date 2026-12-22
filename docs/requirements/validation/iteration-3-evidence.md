@@ -1,6 +1,6 @@
 # Iteration 3 驗證證據（最終版）
 
-- **日期**：2026/12/22
+- **日期**：2026/12/23
 - **範圍文件**：[Iteration 3 範圍](../iteration-3-scope.md)
 - **驗收標準**：[Iteration 3 驗收標準](../iteration-3-acceptance.md)
 - **完整測試文件**：[TD](../../design/test-plan.md)
@@ -10,12 +10,17 @@
 ```powershell
 npx tsc -p tsconfig.app.json --noEmit          # 通過
 npx tsc -p tsconfig.server.json --noEmit       # 通過
-npm test                                       # 44 檔、228 測試通過（18.26s）
-npm run test:db                                # 3 檔、15 測試通過（1.30s，真實 PostgreSQL）
+npm test                                       # 48 檔、245 測試通過（22.56s）
+npm run test:db                                # 3 檔、16 測試通過（7.00s，真實 PostgreSQL）
+npm run test:coverage                          # Statements 65.27% / Branches 60.00% / Functions 57.01% / Lines 68.11%
 npm run test:migrations                        # 38 migrations 套用、0040 Up/Down 驗證通過
-npm run verify:perf                            # 200 筆×300 次：p50 8.31ms / p95 11.39ms / max 16.35ms（目標 p95 < 100ms）
+npm run verify:perf                            # 200 筆×300 次：p50 9.46ms / p95 23.35ms / max 25.61ms（目標 p95 < 100ms）
+npm run verify:load -- --url http://127.0.0.1:3210 --concurrency 100 --requests 500
+                                               # 本機：500/500 200、錯誤率 0%、P95 731.33ms（通過）
+npm run verify:load -- --url https://unidays-4ves.onrender.com --concurrency 100 --requests 500
+                                               # Render free：500/500 200、錯誤率 0%、P95 3166.18ms（未達 1.5s，D-15）
 npm run build                                  # tsc -b + Vite build + client boundary PASS
-npm run check:docs                             # 35 Markdown、261 相對連結、0 壞連結
+npm run check:docs                             # 0 壞連結
 node scripts/verify-rule-coverage.mjs          # 46/46 mapped（6 筆 clauseId:null 附理由）
 npx --yes @redocly/cli@latest lint docs/design/openapi.yaml  # valid
 ```
@@ -36,6 +41,9 @@ npx --yes @redocly/cli@latest lint docs/design/openapi.yaml  # valid
 | D-10 | Accordion 無法展開 | CSS grid rows `0fr → 1fr` | `RuleEditorForm.test.tsx` |
 | D-11 | Toast 遮擋內容 | 改右上定位 CSS 變數 | UI 驗證 |
 | D-12 | 課程主檔測試假設 DB 為空，背景 ingestion 後失敗 | 測試改驗 available 為 boolean 且 termChecks 必存在 | `test:db` |
+| D-14 | SDD 範例 advancedCount 71（實際 77）、匯入提交回應、422/400 錯誤碼、sessions 主鍵與 body 上限文件不一致 | 修正 SDD／api-spec／OpenAPI，新增規則驗證 400 DB 測試 | `unified.db.test.ts`、`check:docs` |
+| D-15 | Render 免費方案 100 並發 P95 3.17 秒未達 1.5 秒（錯誤率 0%） | 列入已知限制與 D-15；本機同腳本 P95 0.73 秒通過；建議升級 ≥1 vCPU | `load-test-deployment-summary.json` |
+| D-16 | 管理端 problemTitle 未處理 400 RULE_VALIDATION_FAILED | 同時處理 400／422 驗證錯誤並補測試 | `AdminPages.test.tsx` |
 
 ## 3. 真實資料核對（113 資工／63 筆 tky 紀錄）
 
@@ -54,7 +62,7 @@ npx --yes @redocly/cli@latest lint docs/design/openapi.yaml  # valid
 
 ## 5. 文件與流程驗證
 
-- URD（v2.0）、SRD（v2.0）、SDD（v2.0）、TD（v2.0）、README 已依最終實作改寫；移除舊規則包版本鏈／系所管理員／requirement_models 等過時敘述；專案管理統一改稱 GitHub Projects。
+- URD（v2.1）、SRD（v2.1）、SDD（v2.1）、TD（v2.1）、README 已依最終實作改寫；移除舊規則包版本鏈／系所管理員／requirement_models 等過時敘述；專案管理統一為 GitHub Projects（Issues／PR／看板）。
 - OpenAPI 與 API spec 對齊現行 REST端點（auth、progress、rules、rule-selection、records／assignments、plans、imports、catalog、gpa、account、preferences、admin-manage、sync／importers）。
 - `CONTRIBUTING.md`、`.github/PULL_REQUEST_TEMPLATE.md`、`.github/ISSUE_TEMPLATE/*`、`.github/CODEOWNERS`、`.github/workflows/ci.yml` 定義 Issue→feature branch→commit→PR→CI→組長 review/merge 流程。
 

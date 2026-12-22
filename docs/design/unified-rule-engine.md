@@ -84,6 +84,7 @@
 
 - 規則核心：`src/rules/engine.test.ts`、`planValidator.test.ts`、`cse113Seed.test.ts`、`genericRule.test.ts`、`testCases.test.ts`。
 - 匯入與 AI：`src/import/aiPrompts.test.ts`、`csv-payload.test.ts`、`schema.test.ts`。
-- GPA：`src/grades/gpa.test.ts`、`gradingSchemes.test.ts`；頁面：`ProgressPage.test.tsx`、`GradesPage.test.tsx`、`RecordsPage.test.tsx`。
-- DB 整合：`server/routes/unified.db.test.ts`：真實 DB 的副本、發布唯讀、GPA 一致、規劃與匯入整合、權限。
-- 完整測試結果與追溯見 [TD](test-plan.md)。
+- GPA：`src/grades/gpa.test.ts`、`gradingSchemes.test.ts`。
+- 前端互動：`ProgressPage.test.tsx`、`GradesPage.test.tsx`、`RecordsPage.test.tsx`、`PlanPage.test.tsx`、`AdminPages.test.tsx`、`ImportDialog.test.tsx`、`ClassifyDialog.test.tsx`。
+- DB 整合：`server/routes/unified.db.test.ts`：真實 DB 的個人副本、驗證錯誤、發布唯讀、GPA 一致、規劃與匯入整合、權限。
+- 完整測試案例、負載測試與覆蓋率：見 [TD](test-plan.md)（48 檔 245 測試＋DB 3 檔 16 測試；本機 100 並發 P95 731.33 ms；部署免費方案 P95 3166.18 ms 列入 D-15）。

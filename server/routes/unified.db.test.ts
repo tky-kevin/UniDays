@@ -191,6 +191,24 @@ describe('統一引擎 API 整合', () => {
     expect(tests.data.failed).toBe(0)
   })
 
+  it('規則 JSON 驗證失敗回 400 RULE_VALIDATION_FAILED 與欄位明細', async () => {
+    const invalid = definition('非法規則')
+    const response = await api('/api/admin/manage/rules', {
+      method: 'POST',
+      cookie: adminCookie,
+      body: {
+        definition: {
+          ...invalid,
+          advanced: { classify: [{ match: { regex: '.*' }, to: 'REQ' }] },
+        },
+      },
+    })
+    expect(response.status).toBe(400)
+    expect(response.error.code).toBe('RULE_VALIDATION_FAILED')
+    expect(Array.isArray(response.error.details)).toBe(true)
+    expect(response.error.details.length).toBeGreaterThan(0)
+  })
+
   it('選用官方規則自動建立並沿用個人副本，baseRuleId 與版本雜湊有記錄', async () => {
     const selection = await api('/api/me/rule-selection', { cookie: studentCookie })
     expect(selection.status).toBe(200)

@@ -98,3 +98,9 @@ Extends: system-design.md §3（容器到元件）、§12.2（風險）
 - [ADR-0003 Google OIDC](0003-google-oidc-identity.md)：同源 cookie 與 secret 邊界。
 - [ADR-0004 migration 工具](0004-migration-tooling.md)、[ADR-0005 測試框架](0005-test-framework-and-e2e.md)：兩者都受限於「CI 不用 secrets」。
 - `system-design.md`（Step 4 補章）：Dev／Staging／Prod、部署流程、日誌欄位、監控指標與告警。
+
+## 後續更新（2026/12/23）
+
+- 實際部署已完成：Render Web Service `unidays`（`srv-dcl8ra40916s73d89fmg`）＋Render PostgreSQL 16 `unidays-db`，網址 <https://unidays-4ves.onrender.com>；`NODE_ENV=development` 啟用 Demo 身分，Docker 同源提供前端與 API。頭像存於 PostgreSQL `user_avatars`，重新部署不遺失。
+- CI 已擴充為三個 required checks：`web`（typecheck、build、test、perf）、`docs`（spike、doc links、規則覆蓋、OpenAPI lint）、`api`（Postgres service、migrate、seed、test:db、test:migrations）；分支保護要求 1 review 與 CODEOWNERS。
+- Render 免費方案閒置會休眠，`keepalive.yml` 維持 best effort（scheduled workflow 可能延遲）；100 並發部署實測 P95 3.17 秒未達 NFR-01（本機 0.73 秒通過），詳見 SDD §1.6、設計議題 7 與 TD D-15。

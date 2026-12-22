@@ -1,15 +1,15 @@
 # API 規格（Iteration 3 最終版）
 
-- 版本：2.0（2026/12/22）
+- 版本：2.1（2026/12/23，對齊 SDD／OpenAPI 與實作）
 - 機器可讀版本：[openapi.yaml](openapi.yaml)（衝突時以 OpenAPI 為準）
 - 完整設計：[SDD](sdd.md) §2
 
 ## 1. 通則
 
-- Base URL：同源部署（本機 `http://localhost:3000`）；API 路徑前綴 `/api/`，認證路徑 `/auth/`。
+- Base URL：同源部署（本機 `http://localhost:3000`；展示環境 `https://unidays-4ves.onrender.com`）；API 路徑前綴 `/api/`，認證路徑 `/auth/`。
 - 認證：HttpOnly `planner_session` cookie（DB 僅存 token SHA-256）；不使用 `Authorization` header。非 production 可用 `planner_demo_identity` demo cookie。
 - 寫入請求（POST/PUT/PATCH/DELETE）需通過同源檢查（`Origin` 與 `Host`；無 Origin 的 curl 允許）。
-- Request：`Content-Type: application/json`；一般 body 上限 512 KB（bulk assignments 256 KB、頭像 256 KB、imports 合計限制見驗證）。
+- Request：`Content-Type: application/json`；body 上限：一般 16 KB、規則建立／更新 256 KB、管理端規則／匯入 512 KB、規劃／bulk assignments 256 KB、頭像請求 400 KB（解碼後 ≤256 KB）。
 - Response envelope：
   - 成功：`{ "data": <payload>, "meta": { "requestId": "...", "generatedAt": "ISO8601" } }`
   - 失敗：`{ "error": { "code": "...", "message": "...", "details"?: [{ "field": "...", "reason": "..." }], "retryable": boolean }, "meta": {...} }`
@@ -21,12 +21,11 @@
 
 | HTTP | 常見 code | 說明 |
 | --- | --- | --- |
-| 400 | `REQUEST_INVALID`, `RULE_NOT_SELECTED` | 欄位／schema 驗證失敗（details 指出欄位）、尚未選規則 |
+| 400 | `REQUEST_INVALID`, `RULE_NOT_SELECTED`, `RULE_VALIDATION_FAILED`, `RULE_NOT_DRAFT`, `RULE_RESTORE_UNAVAILABLE` | 欄位／schema 驗證失敗（details 指出欄位）、尚未選規則、規則 JSON 驗證失敗、非草稿狀態 |
 | 401 | `AUTH_REQUIRED` | 無有效 session |
 | 403 | `AUTH_FORBIDDEN`, `AUTH_ORIGIN_MISMATCH` | 角色不足、同源檢查失敗 |
-| 404 | `RESOURCE_NOT_FOUND`, `COURSE_NOT_FOUND`, `PLAN_NOT_FOUND`, `RULE_NOT_FOUND`, `SYNC_NOT_FOUND` | 資源不存在或無權存取 |
-| 409 | `RULE_VERSION_IMMUTABLE`, `SYNC_ALREADY_RUNNING` | 已發布規則不可改、同步中重複啟動 |
-| 422 | `RULE_VALIDATION_FAILED`, `RULE_TEST_FAILED` | 規則 JSON 驗證或測試案例失敗 |
+| 404 | `RESOURCE_NOT_FOUND`, `COURSE_NOT_FOUND`, `PLAN_NOT_FOUND`, `RULE_NOT_FOUND`, `SYNC_NOT_FOUND`, `CHECKLIST_ITEM_NOT_FOUND` | 資源不存在或無權存取 |
+| 409 | `RULE_VERSION_IMMUTABLE`, `SYNC_ALREADY_RUNNING`, `IMPORT_ALREADY_UNDONE` | 已發布規則不可改、同步中重複啟動、重複撤銷匯入批次 |
 | 502/503 | `SYNC_FAILED`, `AIS_*`, `INTERNAL` | AIS 上游失敗、DB 不可用／健康檢查 |
 | 其他同步 | `SYNC_EXPIRED`, `SYNC_CAPTCHA_INVALID`, `AIS_LOGIN_REJECTED`, `AIS_CREDENTIALS_NOT_CONFIGURED`, `CAPTCHA_RECOGNITION_EXHAUSTED` 等 | AIS 同步流程 |
 

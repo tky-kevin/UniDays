@@ -25,7 +25,10 @@
     "db:reset": "node scripts/db/reset.mjs --yes && npm run db:migrate && npm run db:seed",
     "catalog:ingest": "node scripts/catalog/ingest.mjs",
     "catalog:details": "node scripts/catalog/details.mjs",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "verify:load": "node scripts/verify-load.mjs",
+    "test:coverage": "vitest run --coverage",
+    "docs:pdf": "node scripts/docs/export-pdf.mjs"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.1",
@@ -61,7 +64,10 @@
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "~5.2.0",
+    "@vitest/coverage-v8": "^5.1.2",
     "jsdom": "^29.0.0",
+    "marked": "^4.3.0",
+    "puppeteer": "^25.18.1",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vite": "~7.3.7",
