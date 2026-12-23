@@ -1,4 +1,4 @@
-// 權限判斷：只保留學生、平台管理員（admin）與最高管理員（sysadmin）。
+// 權限判斷：只保留學生、平台管理員（admin）與系統管理員（sysadmin）。
 // 系所管理員機制已移除；系所／學校／入學年度只是規則標籤。
 export type Role = 'student' | 'admin' | 'sysadmin'
 export type Action =

@@ -1,11 +1,13 @@
 // 開發用學生：提供一份有修課紀錄的 demo 學生（dev-student）。
 // 紀錄寫入新 records 表；分類由規則引擎依規則決定，不再 seed 舊 category/tags。
+// 資料來源：113 級資工學生（我的 Google 帳號）的 58 筆修課紀錄，成績統一 80 分（1 筆 0 學分英文畢業門檻為抵免）。
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
 const DEV_USER = {
   googleSub: "dev-student",
   email: "dev-student@example.edu",
+  displayName: "113級資工學生",
   deptId: "cse",
   entryYear: 113,
   program: "day",
@@ -17,12 +19,13 @@ export async function seedDevStudent(client, root = process.cwd()) {
   );
 
   const user = await client.query(
-    `insert into users (google_sub, email, role, dept_id, entry_year, program)
-     values ($1, $2, 'student', $3, $4, $5)
+    `insert into users (google_sub, email, role, display_name, dept_id, entry_year, program)
+     values ($1, $2, 'student', $3, $4, $5, $6)
      on conflict (google_sub) do update
-       set dept_id = excluded.dept_id, entry_year = excluded.entry_year, program = excluded.program
+       set display_name = excluded.display_name, dept_id = excluded.dept_id,
+           entry_year = excluded.entry_year, program = excluded.program
      returning user_id`,
-    [DEV_USER.googleSub, DEV_USER.email, DEV_USER.deptId, DEV_USER.entryYear, DEV_USER.program],
+    [DEV_USER.googleSub, DEV_USER.email, DEV_USER.displayName, DEV_USER.deptId, DEV_USER.entryYear, DEV_USER.program],
   );
   const userId = user.rows[0].user_id;
 
@@ -30,10 +33,11 @@ export async function seedDevStudent(client, root = process.cwd()) {
     await client.query(
       `insert into records
          (user_id, record_key, code, name, credits, status, term, score, grade, type, outcome, raw, source, synced_at)
-       values ($1, $2, $3, $4, $5, $6, $7, null, null, null, null, $8, 'seed', now())
+       values ($1, $2, $3, $4, $5, $6, $7, $8, null, $9, $10, $11, 'seed', now())
        on conflict (user_id, record_key) do update
          set code = excluded.code, name = excluded.name, credits = excluded.credits,
-             status = excluded.status, term = excluded.term, raw = excluded.raw,
+             status = excluded.status, term = excluded.term, score = excluded.score,
+             type = excluded.type, outcome = excluded.outcome, raw = excluded.raw,
              source = 'seed', synced_at = now(), updated_at = now()`,
       [
         userId,
@@ -43,6 +47,9 @@ export async function seedDevStudent(client, root = process.cwd()) {
         record.credits,
         record.status ?? "unknown",
         record.term ?? null,
+        record.score ?? null,
+        record.type ?? null,
+        record.outcome ?? null,
         JSON.stringify({ source: "dev-seed" }),
       ],
     );
@@ -50,7 +57,7 @@ export async function seedDevStudent(client, root = process.cwd()) {
 
   // 移除不在 fixtures 裡的舊種子紀錄，重跑 seed 才會收斂到同一組資料（保留 AIS／手動紀錄）。
   await client.query(
-    `delete from records where user_id = $1 and record_key like 'dev-%' and not (record_key = any($2::text[]))`,
+    `delete from records where user_id = $1 and source = 'seed' and not (record_key = any($2::text[]))`,
     [userId, records.map((record) => record.recordKey)],
   );
 
@@ -73,6 +80,6 @@ export async function seedDevStudent(client, root = process.cwd()) {
     );
   }
 
-  console.log(`seed dev student: ${DEV_USER.googleSub}（${records.length} 筆紀錄、${DEV_USER.deptId}-${DEV_USER.entryYear}）`);
+  console.log(`seed dev student: ${DEV_USER.googleSub}（${DEV_USER.displayName}，${records.length} 筆紀錄、${DEV_USER.deptId}-${DEV_USER.entryYear}）`);
   return { userId, recordCount: records.length };
 }

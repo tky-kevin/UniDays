@@ -18,6 +18,7 @@ title: 軟體設計文件(SDD)
 | 2.0 | 對齊最終實作：統一單一規則引擎、單一 RuleDefinition JSON、`rules/records/assignments/checklist_states/plans/plan_items` 資料模型、個人副本與公開分享、BYO-AI 提示詞與分類、規劃比較與驗證、GPA passingScore 合併、移除版本鏈／系所管理員／舊規則包；補齊類別圖、狀態圖、介面範例與設計議題 | 2026/12/22 |
 | 2.1 | 最終一致性校對：補上實際部署配置與持久化說明、修正範例（`advancedCount: 77`、匯入提交回應、錯誤碼 400／422、body 上限、sessions 主鍵）、補分類圖與元件職責、新增設計議題 7（測試與部署效能邊界），同步 SRD／TD v2.1 | 2026/12/22 |
 | 2.2 | 格式對齊範例：補 YAML front matter；C4 Context 移除 PostgreSQL、C4 Container 精簡為瀏覽器 SPA／Node.js API Server／PostgreSQL 三個主要執行單位；C4 Context／Container／Component 與部署圖統一圖例與配色樣式；C4 Component 收斂為 7 個職責元件；介面表欄位改回範例命名；第 4 章補主要畫面截圖；第 5 章新增 5.2 檔案結構並順移小節；第 7 章條列改對齊範例五項；第 8 章議題 2、3、4、6、7 補「背景(Context)」；同步 STD 名稱與 v2.2 | 2026/12/23 |
+| 2.3 | 課程分類改為三層資料來源：課號前 3 碼（學制／開課單位）＋課程主檔欄位（`records`／`plan_items` LEFT JOIN `courses`，規則以 `attr: primaryArea／secondaryArea／requirementKind／department` 比對）＋官方白名單，查無者待分類；新增第 9 章「定位與限制」（A／B 路線比較、資料缺口、學校端所需欄位）與 `docs/design/course-code-attribute-analysis.md` | 2026/12/24 |
 
 ## 目錄
 
@@ -29,6 +30,7 @@ title: 軟體設計文件(SDD)
 6. [類別圖設計 (Class Diagram)](#ch6)
 7. [實作方案 (Implementation Languages and Platforms)](#ch7)
 8. [設計議題 (Design Issue)](#ch8)
+9. [定位與限制 (Positioning and Limits)](#ch9)
 
 ---
 
@@ -47,7 +49,7 @@ title: 軟體設計文件(SDD)
 ```mermaid
 flowchart LR
   student["學生<br/>[人物]"]
-  admin["平台管理員／最高管理員<br/>[人物]"]
+  admin["平台管理員／系統管理員<br/>[人物]"]
   sys["UniDays 平台<br/>[系統]"]
   google["Google Identity<br/>[外部系統]"]
   ais["海大 AIS<br/>[外部系統]"]
@@ -77,7 +79,7 @@ Container 層級只保留三個主要執行單位：瀏覽器 SPA、Node.js API 
 
 ```mermaid
 flowchart LR
-  users["使用者<br/>學生／平台管理員／最高管理員<br/>[人物]"]
+  users["使用者<br/>學生／平台管理員／系統管理員<br/>[人物]"]
 
   subgraph UniDays["UniDays 平台 [系統邊界]"]
     direction LR
@@ -498,7 +500,7 @@ sequenceDiagram
 ```mermaid
 flowchart TD
   A[GET /api/me/progress scenario/planId] --> B[驗證登入與參數]
-  B --> C[loadRecordRows + loadAssignments + loadChecklistStates]
+  B --> C["loadRecordRows（LEFT JOIN courses 取 primaryArea／secondaryArea／requirementKind／department）+ loadAssignments + loadChecklistStates"]
   C --> D{planId?}
   D -->|是| E[loadPlanRow / planItems；使用 plan 綁定規則]
   D -->|否| F[getSelectedRuleRow → 必要時確保個人副本]
@@ -547,7 +549,7 @@ flowchart LR
 ```
 
 - 同科目鍵：正規化課號（NFKC、去空白、大寫）優先，無課號用正規化課名；`courseInList` 另去除 AIS 課名開頭序號（如 `28-`）。
-- 及格判定：`isPassed(record, passingScore)`：有 0–100 數字成績一律以 `passingScore` 比較；無數字成績才看 `outcome/status`（`exempt` → 證據不計學分）。
+- 及格判定：`isPassed(record, passingScore)`：有 0–100 數字成績一律以 `passingScore` 比較；無數字成績才看 `outcome/status`（`exempt` 且有學分 → 抵免學分計入；0 學分的 `exempt` → 只作條件證據）。
 
 ### 3.5 規劃與比較
 
@@ -798,7 +800,7 @@ ntouer-academic-planner/
 }
 ```
 
-- `RuleMatch` 白名單：`code`、`codePrefix`、`name`、`namePrefix`、`nameContains`、`attr`（`key:value`，key 只允許 `outcome/type/status/term/grade/tag/code`）。不可使用 regex／程式碼。
+- `RuleMatch` 白名單：`code`、`codePrefix`、`name`、`namePrefix`、`nameContains`、`attr`（`key:value`，key 只允許 `outcome/type/status/term/grade/tag/code/primaryArea/secondaryArea/requirementKind/department`；後四者由 `records`／`plan_items` 以課號 LEFT JOIN `courses` 補上，缺主檔時為 null 不命中）。不可使用 regex／程式碼。
 - `derive.rule.type`：`exists`、`semesterCount`、`count`、`tagCredits`、`credits`。
 - schema 驗證會檢查：唯一 id、參照存在（`to/parent/overflowTo`）、數字範圍（`minCredits`、`maxCredits >= minCredits`、credits 0–400）、清單長度與重複、省略未定義欄位。
 
@@ -869,6 +871,8 @@ classDiagram
     +string id
     +number maxCredits
     +string overflowTo
+    +number overflowMaxCredits
+    +string inCategory
   }
   class RuleRequirement {
     +string id
@@ -1068,10 +1072,10 @@ classDiagram
 ### 議題 4：課程主檔邊界與切分
 
 - **議題內容(Issue)**：是否抓取全校完整課程目錄？畢業檢核是否依賴課程主檔？
-- **背景(Context)**：全校歷年課程目錄龐大且校務主機查詢成本高；若畢業檢核依賴課程主檔，主檔缺漏或未同步將直接影響畢業判定正確性，也不利其他學校使用。
-- **考量方案(Alternatives)**：(A) 全量全校爬蟲；(B) 只抓指定學期／系所（bounded catalog）且主檔不驅動畢業檢核；(C) 不建主檔。
-- **決策與理由(Decision and Rationale)**：選 (B)。畢業檢核只需「紀錄＋規則＋個人指定」，避免主檔缺漏或不一致影響檢核；課程主檔只用於搜尋與規劃驗證（先修、開課、時段）。公開目錄 ingestion 以 `--term` 與 `--dept` 或 `--all` 控制，需外部 `ntou-ais-protocol`；明細可續跑，單一 session 併發上限 4 避免壓垮校務主機。
-- **後果(Consequences)**：未匯入課程搜尋不到，需手動輸入；規劃驗證在無主檔時只檢查學期學分並標示其他檢查未執行（`available=false`）。
+- **背景(Context)**：全校歷年課程目錄龐大且校務主機查詢成本高；若畢業檢核依賴課程主檔，主檔缺漏或未同步將直接影響畢業判定正確性，也不利其他學校使用。但 2026/12 以 115-2 主檔（1953 門）分析發現：課號前 3 碼與開課單位 1:1（0 衝突）、首碼對應學制、`primaryArea`／`secondaryArea` 可精確判定通識、體育、語文與博雅四領域；靠課名與課號猜領域（原規則）才是 bug 來源。完整分析見 [課程主檔的課號與屬性分析](course-code-attribute-analysis.md)。
+- **考量方案(Alternatives)**：(A) 全量全校爬蟲；(B) 只抓指定學期／系所（bounded catalog）且主檔不驅動畢業檢核；(B') bounded catalog ＋ 主檔欄位驅動「可穩定判定」的分類屬性（三層：課號前綴、主檔欄位、官方白名單，缺漏者待確認）；(C) 不建主檔、全靠規則以課名推測。
+- **決策與理由(Decision and Rationale)**：2026/12/24 由 (B) 修訂為 **(B')**。`records`／`plan_items` 以課號 LEFT JOIN `courses` 帶入 `primaryArea`／`secondaryArea`／`requirementKind`／`department`，規則以 `attr` 比對（`secondaryArea:人文探索` → 博雅領域、`primaryArea:體育課程` → 體育等）；課號前 3 碼／首碼作為硬規則與主檔缺漏時的 fallback（`B57`／`M57` 系內、`B92`／`E48` 體育、`B9K` 語文、`B9M`／`E49` 通識中心）；18 門系必修、14 門核心、共同教育指定課號與已停開之歷史博雅課號用官方白名單。`requirementKind` 的 required／elective 不等於畢業必修清單（例：資工系專題主檔標 elective、檢核表列必修），不拿來判畢業必修。推不出者列待分類，不猜課名。公開目錄 ingestion 仍以 `--term` 與 `--dept`／`--all` 控制，需外部 `ntou-ais-protocol`。
+- **後果(Consequences)**：課程主檔由「只用於搜尋與規劃」變成部分分類屬性來源；未匯入主檔時（本機 DB 初始為空）113 資工仍可透過課號前綴＋白名單得到相同結果，但依賴 `primaryArea`／`secondaryArea` 的其他規則會有較多待分類，部署時應先執行 `catalog:ingest --term --all`。主檔僅一學期（115-2）導致舊課號查無屬性，屬目前資料缺口（見第 9 章）。規劃驗證在無主檔時仍只檢查學期學分並標示其他檢查未執行（`available=false`）。
 
 ### 議題 5：個人分類指定的作用域
 
@@ -1096,3 +1100,59 @@ classDiagram
 - **考量方案(Alternatives)**：(A) 只做單元測試；(B) 分層自動測試（L0 純函式、L1 React 元件、L2 真實 Postgres API、遷移鏈）＋ CI 靜態檢查＋獨立負載腳本，外部服務以 fixture 與人工 smoke 補足；(C) 全部放進 CI 含負載與外部登入。
 - **決策與理由(Decision and Rationale)**：選 (B)。CI 保持無 secrets、快速、可重現；新增 PlanPage／ImportDialog／ClassifyDialog／AdminPages 測試補齊主要互動流程，覆蓋率以 `@vitest/coverage-v8` 量測（Statements 65.27%、Lines 68.11%）；`verify:load` 對執行中服務量測 NFR-01 並輸出 JSON 證據，本機與 Render 各跑一次，避免把環境效能問題誤判為應用程式錯誤。
 - **後果(Consequences)**：CI 不執行負載測試，需在部署前手動執行 `npm run verify:load`；Render 免費方案未達 1.5 秒 P95 目標，列為已知限制並在 STD 缺失報告追蹤（D-15）；未來可換較高規格方案或加入快取／請求合併。真實 Google OAuth 與 AIS 登入仍需人工驗收。
+
+---
+
+## <span id="ch9">9. 定位與限制 (Positioning and Limits)</span>
+
+### 9.1 定位
+
+UniDays 是**學生自主規劃與畢業檢核參考工具**，不是學校正式畢業審核。核心輸入是「修課紀錄 ＋ 規則 JSON ＋ 學生分類指定」；課程主檔（`courses`）除搜尋與規劃驗證外，提供可穩定判定的課程屬性（通識、通識領域、體育、語文、開課單位）供規則以 `attr` 比對。系統對不確定的項目一律顯示「待分類／待確認」，不以課名或課號猜測後當成定論。
+
+### 9.2 A／B 路線比較：為什麼站在中間
+
+| 路線 | 做法 | 優點 | 根本限制 |
+| --- | --- | --- | --- |
+| A. LLM 諮詢 | 學生把成績單與修業規定交給 LLM 來回確認 | 零維護、彈性高、可解釋 | 沒有可驗證性與一致性；同一份資料可能得到不同答案；不能當檢核依據、無法稽核 |
+| B. 校內系統 | 學校以課程主檔欄位（系碼、學制、通識領域、核心選修、學程、抵免紀錄）直接以程式檢核 | 精確、可稽核、可自動化、可跨單位治理 | 需要校內資料權限與跨單位資料治理，學生端與外部專案拿不到 |
+| 本專案（中介） | 三層分類：課號前綴硬規則 → 課程主檔欄位 → 官方白名單；缺漏者由學生以 `assignments` 指定 | 學生端可落地、規則透明且可追溯來源、可通用到不同系所 | 資料權威性不足；主檔未收錄或無對應欄位的屬性只能靠白名單或待確認 |
+
+中間路線的風險是「用推估補資料」造成無止境的規則 bug（113 資工規則曾以課名後綴猜博雅領域、以課號前綴一概而論 B9 系列、以 AIS 科目類別當成畢業必修）。因此本版將推估移除，改為下列可驗證的三層來源：
+
+| 層級 | 來源 | 113 資工規則對應 |
+| --- | --- | --- |
+| 1. 課號硬規則 | 首碼＝學制（`B` 日間學士、`E` 進修部、`M` 碩士、`T` 碩士在職、`D` 博士）；前 3 碼＝開課單位（115-2 主檔 112 前綴 ↔ 112 單位、0 衝突） | `B57`／`M57` 系內選修；`B92`／`E48` 體育；`B9M`／`E49` 通識中心；`B9K014`／`E4M014` 國文；`B9D019`／`E4N214` 大一英文；`B9D02` 進階英文；`B9K` 第二外語（額外共同教育）；`B93` 軍訓排除 |
+| 2. 課程主檔欄位 | `records`／`plan_items` LEFT JOIN `courses` 取得 `primaryArea`／`secondaryArea`／`requirementKind`／`department`，規則以 `attr` 精確比對 | `secondaryArea:人文探索/社會脈動/科技創新/跨域永續` → 博雅四領域；`primaryArea:體育課程`；`attr:type:通識` 後備 |
+| 3. 官方白名單 | 依官方文件維護的課號／課名清單 | 18 門系訂必修（`requirements` 與 `classify`）、14 門核心選修（手冊）、共同教育指定課號（`B9M01024` 人工智慧概論、`B9M01Z64` 海洋科學概論、`B9D03TVQ` 英文精進）、113–115 曾修且主檔已無之 4 門博雅課號 |
+| 4. 待確認 | 前三層都查不到 | 進 `unclassified` 或無領域標籤的 `general`，由學生在進度頁「領域／標籤」Popover 指定（`assignments`），不猜課名 |
+
+統計依據（115-2 主檔 1953 門）：課號前 3 碼與開課單位 1:1、0 衝突；首碼與學制 100% 一致；博雅四領域在 `secondaryArea` 涵蓋 95/101 門新制博雅，6 門舊制領域無法自動對應；課號字元位置與博雅領域無決定性關係；91 個前綴同時有 required 與 elective，課號無法分辨必修／選修。完整分析與逐項可推導性表見 [課程主檔的課號與屬性分析](course-code-attribute-analysis.md)。
+
+**額外共同教育 8 學分的建模**：規則維持三個畢業分類（CE 28／REQ 50／ELE 57），不另設虛擬分類。博雅四領域 cap 超額時以 `overflowTo: ELE` 轉入選修；第二外語（`B9K`）直接分類到 ELE 並加 `extraCE` 標籤；ELE 以 `{ scope: 'tag', id: 'extraCE', maxCredits: 8, inCategory: 'ELE' }` 限制「額外共同教育計入選修」的總學分為 8（同一 `extraCE` 標籤在 CE 內計入博雅時不消耗此額度），超過者不計。早期版本曾以獨立的 `CEE` 轉接分類實作，會讓 UI 多出一張目標 0 的分類卡；已由 `inCategory` 標籤上限取代。
+
+### 9.3 目前資料缺口
+
+| 缺口 | 影響 | 目前處理 |
+| --- | --- | --- |
+| 課程主檔僅 115-2 一學期（1953 門） | 113～115-1 舊課號查無主檔屬性（如 `B5711M97` 微積分(上)、`B5702N57` 資料結構、`B5703660` 作業系統、`B5703N54` 資料庫系統、`B9M014LV`、`B9M015L3`、`B990159U/W`） | 113 資工規則以課號前綴與歷史白名單 fallback（實測 63 筆紀錄結果不變）；其他依賴 `secondaryArea` 的規則會退為 `general` 或待確認 |
+| 通識領域舊制 6 門（博雅人文藝術 3、科技與社會 1、中外經典 1、人格培育與多元文化 1） | 無法自動對到現行四領域 | 不自動對應，列待確認／由系辦對照表補登 |
+| `requirementKind` 的 required／elective 是 AIS 科目類別，非畢業必修清單 | 例：資工系專題(一)/(二) 主檔標 elective、113 檢核表列必修；舊課號無此欄位 | 畢業必修以官方 18 門白名單為準，不採用 `requirementKind` 判必修 |
+| 主檔無核心選修、學程、系內外採計、共同教育 28 學分歸屬欄位 | 無法自動判定核心／學程／抵用 | 官方白名單表（目前僅 14 門核心；學程與電資學院白名單 R25、電子商務 R29 待系辦確認） |
+| 無完整抵免／免修紀錄（只有 AIS「抵」與 0 學分英文畢業門檻） | 進階英文／大一英文抵免學分需 AIS 有學分紀錄才計入 | `outcome=exempt` 有學分者視為抵免學分計入；0 學分只作證據 |
+| `assignments` 未綁定 `rule_id` | 切換系所規則可能殘留舊分類指定 | 已知限制，列後續加強 |
+| 非學分畢業條件（操行、英文畢業門檻、游泳、體育四學期） | 無法由修課紀錄自動判定 | checklist 人工設定或 `derive` 推導，不宣稱正式審核 |
+
+### 9.4 學校端需要哪些欄位（要走 B 路線）
+
+| 欄位 | 用途 | 本專案目前來源 |
+| --- | --- | --- |
+| 開課系所／學制（系碼） | 系內外、學士／碩博／在職／進修區分 | 課號前 3 碼（已可穩定推出，無須學校提供） |
+| 課程類別（必修／選修／通識／體育／教育學程） | 分類與必修檢核 | 主檔 `requirementKind`（部分不足，需以各系畢業必修表校正） |
+| 通識子領域（四領域，含舊制對應） | 博雅 14、各領域上限 4、跨域永續至少 2 | 主檔 `secondaryArea`（新制 95/101 完整、舊制 6 門缺） |
+| 學程歸屬（軟工、RFID、3D 多媒體、物聯網、海洋事務與資源管理、地理資訊應用、電子商務） | 系內／外系採計白名單 | 無，需向系辦索取現行白名單 |
+| 核心選修標記 | 核心至少 12 學分 | 無，目前靠 113 手冊 14 門課名白名單 |
+| 各入學年度畢業必修清單 | 18 門指定必修與替代認定 | 官方文件 → 規則白名單 |
+| 抵免／免修紀錄（學分數、科目、是否給學分） | 共同教育與選修抵免、英語文抵免 2/4/6 學分 | AIS「抵」備註與英語文抵免辦法；僅有學分紀錄時計入 |
+| 成績、操行、體育、游泳完成狀態 | 非學分畢業條件（學則第 39 條） | AIS 同步／人工設定 |
+
+> 結論：在取得校內完整欄位前，本工具對缺口一律以白名單或「待確認」呈現，不把推估結果當成正式結論；若要成為校內精確檢核，必須由學校提供上表欄位（尤其是通識領域、核心選修、學程歸屬、畢業必修清單與抵免紀錄），才能把中介層的白名單與手動指定全部換成資料驅動。

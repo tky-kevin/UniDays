@@ -14,7 +14,6 @@ const client = new pg.Client({ connectionString });
 
 const RULE_FILES = [
   { id: "cse-113-day", file: "113-cse.json" },
-  { id: "mmd-115-day", file: "115-mmd.json" },
 ];
 
 function contentHash(raw) {

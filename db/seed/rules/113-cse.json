@@ -198,30 +198,34 @@
     ],
     "caps": [
       {
-        "scope": "category",
-        "id": "CE",
-        "maxCredits": 36,
-        "overflowTo": "ELE"
+        "scope": "tag",
+        "id": "extraCE",
+        "maxCredits": 8,
+        "inCategory": "ELE"
       },
       {
         "scope": "tag",
         "id": "domainHuman",
-        "maxCredits": 4
+        "maxCredits": 4,
+        "overflowTo": "ELE"
       },
       {
         "scope": "tag",
         "id": "domainSociety",
-        "maxCredits": 4
+        "maxCredits": 4,
+        "overflowTo": "ELE"
       },
       {
         "scope": "tag",
         "id": "domainTech",
-        "maxCredits": 4
+        "maxCredits": 4,
+        "overflowTo": "ELE"
       },
       {
         "scope": "tag",
         "id": "domainSustain",
-        "maxCredits": 4
+        "maxCredits": 4,
+        "overflowTo": "ELE"
       }
     ],
     "classify": [
@@ -398,134 +402,11 @@
       },
       {
         "match": {
-          "namePrefix": "國文"
+          "nameContains": "資工系專題"
         },
-        "to": "CE",
+        "to": "REQ",
         "tags": [
-          "chinese"
-        ]
-      },
-      {
-        "match": {
-          "nameContains": "大一英文"
-        },
-        "to": "CE",
-        "tags": [
-          "freshmanEnglish",
-          "english"
-        ]
-      },
-      {
-        "match": {
-          "nameContains": "進階英文"
-        },
-        "to": "CE",
-        "tags": [
-          "advancedEnglish"
-        ]
-      },
-      {
-        "match": {
-          "nameContains": "英文精進"
-        },
-        "to": "CE",
-        "tags": [
-          "english"
-        ]
-      },
-      {
-        "match": {
-          "nameContains": "海洋科學概論"
-        },
-        "to": "CE",
-        "tags": [
-          "ocean"
-        ]
-      },
-      {
-        "match": {
-          "nameContains": "人工智慧概論"
-        },
-        "to": "CE",
-        "tags": [
-          "ai"
-        ]
-      },
-      {
-        "match": {
-          "nameContains": "人文探索"
-        },
-        "to": "CE",
-        "tags": [
-          "general",
-          "domainHuman"
-        ]
-      },
-      {
-        "match": {
-          "nameContains": "社會脈動"
-        },
-        "to": "CE",
-        "tags": [
-          "general",
-          "domainSociety"
-        ]
-      },
-      {
-        "match": {
-          "nameContains": "科技創新"
-        },
-        "to": "CE",
-        "tags": [
-          "general",
-          "domainTech"
-        ]
-      },
-      {
-        "match": {
-          "nameContains": "跨域永續"
-        },
-        "to": "CE",
-        "tags": [
-          "general",
-          "domainSustain"
-        ]
-      },
-      {
-        "match": {
-          "namePrefix": "博雅"
-        },
-        "to": "CE",
-        "tags": [
-          "general"
-        ]
-      },
-      {
-        "match": {
-          "nameContains": "游泳"
-        },
-        "to": "CE",
-        "tags": [
-          "pe",
-          "swimming"
-        ]
-      },
-      {
-        "match": {
-          "namePrefix": "體育"
-        },
-        "to": "CE",
-        "tags": [
-          "pe"
-        ]
-      },
-      {
-        "match": {
-          "attr": "type:通識"
-        },
-        "to": "CE",
-        "tags": [
-          "general"
+          "required"
         ]
       },
       {
@@ -684,15 +565,6 @@
       },
       {
         "match": {
-          "nameContains": "資工系專題"
-        },
-        "to": "REQ",
-        "tags": [
-          "required"
-        ]
-      },
-      {
-        "match": {
           "codePrefix": "B57"
         },
         "to": "ELE",
@@ -712,20 +584,246 @@
       },
       {
         "match": {
+          "codePrefix": "B9K014"
+        },
+        "to": "CE",
+        "tags": [
+          "chinese"
+        ]
+      },
+      {
+        "match": {
+          "codePrefix": "E4M014"
+        },
+        "to": "CE",
+        "tags": [
+          "chinese"
+        ]
+      },
+      {
+        "match": {
+          "codePrefix": "B9D019"
+        },
+        "to": "CE",
+        "tags": [
+          "freshmanEnglish",
+          "english"
+        ]
+      },
+      {
+        "match": {
+          "codePrefix": "E4N214"
+        },
+        "to": "CE",
+        "tags": [
+          "freshmanEnglish",
+          "english"
+        ]
+      },
+      {
+        "match": {
+          "codePrefix": "B9D02"
+        },
+        "to": "CE",
+        "tags": [
+          "advancedEnglish"
+        ]
+      },
+      {
+        "match": {
+          "code": "B9D03TVQ"
+        },
+        "to": "CE",
+        "tags": [
+          "english"
+        ]
+      },
+      {
+        "match": {
+          "code": "B9M01024"
+        },
+        "to": "CE",
+        "tags": [
+          "ai"
+        ]
+      },
+      {
+        "match": {
+          "code": "B9M01Z64"
+        },
+        "to": "CE",
+        "tags": [
+          "ocean"
+        ]
+      },
+      {
+        "match": {
+          "attr": "secondaryArea:人文探索"
+        },
+        "to": "CE",
+        "tags": [
+          "general",
+          "domainHuman",
+          "extraCE"
+        ]
+      },
+      {
+        "match": {
+          "attr": "secondaryArea:社會脈動"
+        },
+        "to": "CE",
+        "tags": [
+          "general",
+          "domainSociety",
+          "extraCE"
+        ]
+      },
+      {
+        "match": {
+          "attr": "secondaryArea:科技創新"
+        },
+        "to": "CE",
+        "tags": [
+          "general",
+          "domainTech",
+          "extraCE"
+        ]
+      },
+      {
+        "match": {
+          "attr": "secondaryArea:跨域永續"
+        },
+        "to": "CE",
+        "tags": [
+          "general",
+          "domainSustain",
+          "extraCE"
+        ]
+      },
+      {
+        "match": {
+          "code": "B9M015L3"
+        },
+        "to": "CE",
+        "tags": [
+          "general",
+          "domainTech",
+          "extraCE"
+        ]
+      },
+      {
+        "match": {
+          "code": "B9M014LV"
+        },
+        "to": "CE",
+        "tags": [
+          "general",
+          "domainTech",
+          "extraCE"
+        ]
+      },
+      {
+        "match": {
+          "code": "B990159U"
+        },
+        "to": "CE",
+        "tags": [
+          "general",
+          "domainTech",
+          "extraCE"
+        ]
+      },
+      {
+        "match": {
+          "code": "B990159W"
+        },
+        "to": "CE",
+        "tags": [
+          "general",
+          "domainSustain",
+          "extraCE"
+        ]
+      },
+      {
+        "match": {
+          "codePrefix": "B9M"
+        },
+        "to": "CE",
+        "tags": [
+          "general",
+          "extraCE"
+        ]
+      },
+      {
+        "match": {
+          "codePrefix": "E49"
+        },
+        "to": "CE",
+        "tags": [
+          "general",
+          "extraCE"
+        ]
+      },
+      {
+        "match": {
+          "attr": "type:通識"
+        },
+        "to": "CE",
+        "tags": [
+          "general",
+          "extraCE"
+        ]
+      },
+      {
+        "match": {
           "codePrefix": "B92"
         },
         "to": "CE",
         "tags": [
           "pe"
         ]
+      },
+      {
+        "match": {
+          "codePrefix": "E48"
+        },
+        "to": "CE",
+        "tags": [
+          "pe"
+        ]
+      },
+      {
+        "match": {
+          "attr": "primaryArea:體育課程"
+        },
+        "to": "CE",
+        "tags": [
+          "pe"
+        ]
+      },
+      {
+        "match": {
+          "codePrefix": "B9K"
+        },
+        "to": "ELE",
+        "tags": [
+          "extraCE",
+          "foreignLang"
+        ]
       }
     ],
     "exclude": [
       {
-        "nameContains": "軍訓"
+        "codePrefix": "B93"
+      },
+      {
+        "attr": "primaryArea:服務學習"
       },
       {
         "nameContains": "服務學習"
+      },
+      {
+        "nameContains": "軍訓"
       }
     ],
     "requirements": [

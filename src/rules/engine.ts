@@ -97,6 +97,10 @@ function planToRecord(item: PlanItemInput): RecordInput {
     term: item.term,
     type: item.categoryHint ?? null,
     tags: [],
+    primaryArea: item.primaryArea ?? null,
+    secondaryArea: item.secondaryArea ?? null,
+    requirementKind: item.requirementKind ?? null,
+    department: item.department ?? null,
   }
 }
 
@@ -221,7 +225,7 @@ export function evaluate(rule: RuleDefinition, records: readonly RecordInput[], 
     if (entry.excluded) entry.reason = '排除課程'
     else if (entry.planned && scenario !== 'planned') entry.reason = '情境未計入規劃'
     else if (!entry.planned && entry.state === 'failed') entry.reason = '未通過'
-    else if (!entry.planned && entry.state === 'exempt') entry.reason = '抵免／免修只作條件證據，不計學分'
+    else if (!entry.planned && entry.state === 'exempt') entry.reason = '0 學分抵免／免修只作條件證據，不計學分'
     else if (!entry.planned && entry.state === 'unknown' && entry.rawStatus !== 'planned' && entry.rawStatus !== 'inProgress') {
       entry.reason = '狀態不明'
     } else if (!entry.scenarioIncluded) entry.reason = '情境未計入'
@@ -300,7 +304,7 @@ export function evaluate(rule: RuleDefinition, records: readonly RecordInput[], 
   }
 
   // 4. 分類上限與 overflowTo／tag cap 分配。
-  const categoryCaps = new Map<string, { max: number | null; overflowTo?: string }>()
+  const categoryCaps = new Map<string, { max: number | null; overflowTo?: string; overflowMax?: number }>()
   for (const category of categories) {
     categoryCaps.set(category.id, {
       max: typeof category.maxCredits === 'number' ? category.maxCredits : null,
@@ -313,6 +317,10 @@ export function evaluate(rule: RuleDefinition, records: readonly RecordInput[], 
       if (!existing) continue
       if (existing.max === null || cap.maxCredits < existing.max) existing.max = cap.maxCredits
       if (cap.overflowTo) existing.overflowTo = cap.overflowTo
+      if (typeof cap.overflowMaxCredits === 'number') {
+        existing.overflowMax =
+          existing.overflowMax === undefined ? cap.overflowMaxCredits : Math.min(existing.overflowMax, cap.overflowMaxCredits)
+      }
     } else {
       tagCaps.push(cap)
     }
@@ -333,11 +341,14 @@ export function evaluate(rule: RuleDefinition, records: readonly RecordInput[], 
     else pending.set(entry.categoryId, [lot])
   }
   const tagUsed = new Map<string, number>()
+  const tagCapKey = (cap: RuleCap): string => `${cap.id}\u0000${cap.inCategory ?? ''}`
   const categoryStatus = new Map<string, Record<ActiveStatus, number>>()
   for (const category of categories) {
     categoryStatus.set(category.id, { passed: 0, inProgress: 0, planned: 0 })
   }
   const maxRounds = Math.max(4, categories.length * 3)
+  /** 每個來源分類已轉出的學分數（配合 overflowMaxCredits）。 */
+  const overflowSent = new Map<string, number>()
   let rounds = 0
   let pendingCount = allocatable.length
   while (pendingCount > 0 && rounds < maxRounds) {
@@ -359,7 +370,9 @@ export function evaluate(rule: RuleDefinition, records: readonly RecordInput[], 
         let limitingTagCap: RuleCap | null = null
         for (const cap of tagCaps) {
           if (!lot.tags.includes(cap.id)) continue
-          const used = tagUsed.get(cap.id) ?? 0
+          if (cap.inCategory && cap.inCategory !== category.id) continue
+          const key = tagCapKey(cap)
+          const used = tagUsed.get(key) ?? 0
           const available = Math.max(0, cap.maxCredits - used)
           if (available < allowed) {
             allowed = available
@@ -369,9 +382,11 @@ export function evaluate(rule: RuleDefinition, records: readonly RecordInput[], 
         if (allowed > 0) {
           capRemaining -= allowed
           stats[lot.entry.activeStatus!] += allowed
-          for (const tag of lot.tags) {
-            const cap = tagCaps.find((item) => item.id === tag)
-            if (cap) tagUsed.set(tag, (tagUsed.get(tag) ?? 0) + allowed)
+          for (const cap of tagCaps) {
+            if (!lot.tags.includes(cap.id)) continue
+            if (cap.inCategory && cap.inCategory !== category.id) continue
+            const key = tagCapKey(cap)
+            tagUsed.set(key, (tagUsed.get(key) ?? 0) + allowed)
           }
           const alloc = allocations.get(lot.entry.key)!
           alloc.totalCounted += allowed
@@ -384,17 +399,24 @@ export function evaluate(rule: RuleDefinition, records: readonly RecordInput[], 
         const tagRemainder = catAllowed - allowed
         if (categoryRemainder > 0) {
           const target = capInfo.overflowTo
-          if (target && categoryById.has(target) && target !== category.id && !lot.chain.has(target)) {
+          const sent = overflowSent.get(category.id) ?? 0
+          const allowance =
+            capInfo.overflowMax === undefined ? categoryRemainder : Math.max(0, capInfo.overflowMax - sent)
+          const forward = Math.min(categoryRemainder, allowance)
+          if (forward > 0 && target && categoryById.has(target) && target !== category.id && !lot.chain.has(target)) {
+            overflowSent.set(category.id, sent + forward)
             const chain = new Set(lot.chain)
             chain.add(category.id)
             const list = pending.get(target)
-            const forwarded: Lot = { entry: lot.entry, credits: categoryRemainder, tags: [...lot.tags], chain }
+            const forwarded: Lot = { entry: lot.entry, credits: forward, tags: [...lot.tags], chain }
             if (list) list.push(forwarded)
             else pending.set(target, [forwarded])
             pendingCount += 1
-          } else {
+          }
+          const droppedNow = categoryRemainder - forward
+          if (droppedNow > 0) {
             const alloc = allocations.get(lot.entry.key)!
-            alloc.dropped += categoryRemainder
+            alloc.dropped += droppedNow
           }
         }
         if (tagRemainder > 0) {

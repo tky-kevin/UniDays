@@ -24,7 +24,19 @@ export function assignmentKey(record: Pick<RecordInput, 'code' | 'name'>): strin
   return subjectKey(record)
 }
 
-const ATTR_KEYS = new Set(['outcome', 'type', 'status', 'term', 'grade', 'tag', 'code'])
+const ATTR_KEYS = new Set([
+  'outcome',
+  'type',
+  'status',
+  'term',
+  'grade',
+  'tag',
+  'code',
+  'primaryarea',
+  'secondaryarea',
+  'requirementkind',
+  'department',
+])
 
 interface ParsedAttr {
   key: string
@@ -58,6 +70,14 @@ function recordAttribute(record: RecordInput, key: string): string | null {
       return normalizeCode(record.code) || null
     case 'tag':
       return record.tags && record.tags.length > 0 ? record.tags.join('\u0000') : null
+    case 'primaryarea':
+      return typeof record.primaryArea === 'string' && record.primaryArea.trim() ? record.primaryArea.trim() : null
+    case 'secondaryarea':
+      return typeof record.secondaryArea === 'string' && record.secondaryArea.trim() ? record.secondaryArea.trim() : null
+    case 'requirementkind':
+      return typeof record.requirementKind === 'string' && record.requirementKind.trim() ? record.requirementKind.trim() : null
+    case 'department':
+      return typeof record.department === 'string' && record.department.trim() ? record.department.trim() : null
     default:
       return null
   }

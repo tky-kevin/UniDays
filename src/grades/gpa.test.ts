@@ -56,7 +56,7 @@ describe('GPA：加權平均與取得學分', () => {
       rec({ score: 10, status: 'inProgress' }),
       rec({ score: 10, status: 'planned' }),
       rec({ score: 10, status: 'excluded' }),
-      rec({ score: 10, status: 'unknown', outcome: 'exempt' }),
+      rec({ score: 10, status: 'unknown', outcome: 'exempt', credits: 0 }),
     ])
     expect(report.overall).toMatchObject({ average: 90, gradedCourses: 1, earnedCourses: 1 })
   })
@@ -79,10 +79,20 @@ describe('GPA：加權平均與取得學分', () => {
     expect(at70.overall.average).toBe(at60.overall.average)
   })
 
-  it('exempt（抵免／免修）不計入取得學分，與檢核引擎一致', () => {
-    const report = computeGpa([rec({ score: null, credits: 3, status: 'unknown', outcome: 'exempt' })], undefined, 60)
-    expect(report.overall.earnedCredits).toBe(0)
-    expect(report.overall.earnedCourses).toBe(0)
+  it('有學分的 exempt（抵免）計入取得學分但不進平均；0 學分 exempt 不計', () => {
+    const report = computeGpa(
+      [
+        rec({ score: null, credits: 2, status: 'unknown', outcome: 'exempt', courseCode: 'A' }),
+        rec({ score: 90, credits: 2, status: 'unknown', outcome: 'exempt', courseCode: 'B' }),
+        rec({ score: null, credits: 0, status: 'unknown', outcome: 'exempt', courseCode: 'C' }),
+      ],
+      undefined,
+      60,
+    )
+    expect(report.overall.gradedCredits).toBe(0)
+    expect(report.overall.average).toBeNull()
+    expect(report.overall.earnedCredits).toBe(4)
+    expect(report.overall.earnedCourses).toBe(2)
   })
 
   it('主修平均只計 countsToMajor 的科目，取得學分也跟著限制', () => {

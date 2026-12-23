@@ -63,7 +63,7 @@ export function createAdminManageRoutes({ query, devUserSub, nodeEnv }: AdminMan
     const result = await auth.requireIdentityReply(ctx)
     if ('reply' in result) return result
     if (result.identity.role !== 'sysadmin') {
-      return { reply: errorReply(403, 'AUTH_FORBIDDEN', '只有最高管理員可以管理帳號角色。', ctx.requestId) }
+      return { reply: errorReply(403, 'AUTH_FORBIDDEN', '只有系統管理員可以管理帳號角色。', ctx.requestId) }
     }
     return { identity: result.identity }
   }
@@ -157,7 +157,7 @@ export function createAdminManageRoutes({ query, devUserSub, nodeEnv }: AdminMan
           [userId, role],
         )
         if (updated.rows.length === 0) {
-          return errorReply(404, 'RESOURCE_NOT_FOUND', '找不到可修改的使用者（最高管理員不可被改角色）。', ctx.requestId)
+          return errorReply(404, 'RESOURCE_NOT_FOUND', '找不到可修改的使用者（系統管理員不可被改角色）。', ctx.requestId)
         }
         const row = updated.rows[0] as Record<string, unknown>
         return okReply(

@@ -36,7 +36,7 @@
 
 ## 現行規則、程式碼與流程
 
-- 官方規則 seed：[db/seed/rules/113-cse.json](../db/seed/rules/113-cse.json)、[115-mmd.json](../db/seed/rules/115-mmd.json)。
+- 官方規則 seed：[db/seed/rules/113-cse.json](../db/seed/rules/113-cse.json)、[115-mmd.json](../src/rules/fixtures/115-mmd.json)。
 - 規則引擎與 schema：`src/rules/`；匯入與 AI：`src/import/`；GPA：`src/grades/`；後端：`server/`；前端：`src/pages/`、`src/components/`。
 - 遷移：`db/migrations/0001`–`0040`（最終 schema 為 0040 統一規則引擎）；`npm run test:migrations` 驗證 Up/Down。
 - 貢獻規範：[CONTRIBUTING.md](../CONTRIBUTING.md)（分支、commit 格式與作者分派、Issue／PR／GitHub Projects、CI、DoD）。

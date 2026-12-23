@@ -12,6 +12,7 @@ import {
   loadPlanItems,
   loadPlanRow,
   loadRecordRows,
+  rowToRecordInput,
   timeOf,
 } from '../rules/data.js'
 import { errorReply, makeAuth, okReply } from './helpers.js'
@@ -95,19 +96,7 @@ export function createProgressRoutes({ query, devUserSub, nodeEnv }: ProgressRou
 
         const scenario: Scenario = (scenarioParam as Scenario) || (plan ? 'planned' : 'inProgress')
         const [records, assignments, checklistStates] = await Promise.all([
-          Promise.resolve(recordRows.map((row) => ({
-            recordKey: row.record_key,
-            code: row.code,
-            name: row.name,
-            credits: Number(row.credits),
-            status: row.status,
-            term: row.term,
-            score: row.score === null || row.score === undefined ? null : Number(row.score),
-            grade: row.grade,
-            type: row.type,
-            outcome: row.outcome,
-            raw: row.raw,
-          }))),
+          Promise.resolve(recordRows.map(rowToRecordInput)),
           loadAssignments(query, userId),
           loadChecklistStates(query, userId, selectedRow.id),
         ])

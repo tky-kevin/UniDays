@@ -71,7 +71,7 @@ const OUTCOME_OPTIONS = [
   { value: 'passed', label: 'passed 文字通過' },
   { value: 'failed', label: 'failed 文字不通過' },
   { value: 'unpublished', label: 'unpublished 未公布' },
-  { value: 'exempt', label: 'exempt 抵免／免修（只作證據）' },
+  { value: 'exempt', label: 'exempt 抵免／免修（有學分計入；0 學分只作證據）' },
   { value: 'withdrawn', label: 'withdrawn 撤回' },
   { value: 'other', label: 'other 其他' },
 ]

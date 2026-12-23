@@ -124,7 +124,7 @@ describe('AccountMenu 帳號選單', () => {
     await openMenu()
 
     expect(await screen.findByText('Demo 身分 · dev-student@example.edu')).toBeInTheDocument()
-    expect(screen.getByRole('menuitemradio', { name: '學生（113 資工）' })).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByRole('menuitemradio', { name: '113級資工學生' })).toHaveAttribute('aria-checked', 'true')
     expect(screen.getByRole('menuitemradio', { name: '管理員' })).toBeInTheDocument()
     expect(screen.getByRole('menuitem', { name: /用 Google 登入/ })).toBeInTheDocument()
   })

@@ -145,7 +145,7 @@ title: 測試文件 (STD)
 | TC-09 | 113 資工 seed 行為 | FR-04, FR-07, FR-17 | H | 以 113 CSE seed 驗證通識 fallback、社會脈動無最低、跨域永續至少 2、B9K 第二外語、M57 系內選修 | 課名未標領域的通識先歸 CE general 待手動 tag；韓文／越南文不計博雅；M57 計 inner | 無 |
 | TC-10 | 通用規則（虛構系所）與 115 商船 seed | FR-17 | M | 驗證任意 category id/label、aliases、tags、checklist，並評估 115 MMD seed | 不修改程式即可評估不同系所規則；標籤與名稱皆由規則讀取 | 無 |
 | TC-11 | 規則測試案例解析與執行 | FR-20 | M | 解析合法／非法 testCases 並跑 `runRuleTestCase` | 合法可執行並比對 overall/總學分/分類/缺口；非法回欄位問題 | 無 |
-| TC-12 | GPA 與 passingScore 一致 | FR-14, NFR-03 | H | 數字成績低於/高於規則 passingScore；exempt；同科重修 | 引擎與 GPA 對通過與取得學分一致；exempt 不計取得學分；GPA 同科只計一次 | 無（純函式／DB 測試清理） |
+| TC-12 | GPA 與 passingScore 一致 | FR-14, NFR-03 | H | 數字成績低於/高於規則 passingScore；0 學分與有學分的 exempt；同科重修 | 引擎與 GPA 對通過與取得學分一致；0 學分 exempt 不計、有學分 exempt 計入取得學分但不進平均；GPA 同科只計一次 | 無（純函式／DB 測試清理） |
 | TC-13 | 計分規定 migration | FR-14 | M | `normalizeGradingSchemeState` 傳入舊版缺 points、含 passScore 的設定 | 補上預設 points、忽略 passScore、無效 selectedId 回 null | 無 |
 | TC-14 | 登入、session、OIDC、cookie、同源 | FR-01, FR-21, NFR-04 | H | 跑 auth/cookies/oidc/session.db/http request 測試 | state/nonce/aud/sub/簽章驗證、cookie 屬性正確、撤銷即失效、不同源寫入 403 | 測試建立資料由 afterAll 清理 |
 | TC-15 | 管理端草稿發布唯讀與副本 | FR-09, FR-15, FR-16 | H | admin 建立草稿 → 編輯 → 發布 → 再編輯 → 建立副本；非管理員動作 | 發布後 PUT 409；副本為新草稿；角色權限正確、同源檢查 | `createdRuleIds`／測試使用者 afterAll 清理 |

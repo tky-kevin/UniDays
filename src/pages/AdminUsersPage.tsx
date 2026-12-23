@@ -19,7 +19,7 @@ type View =
   | { status: 'error'; message: string }
 
 function roleLabel(role: string): string {
-  if (role === 'sysadmin') return '最高管理員'
+  if (role === 'sysadmin') return '系統管理員'
   if (role === 'admin') return '管理員'
   return '學生'
 }
@@ -50,7 +50,7 @@ export default function AdminUsersPage({ api = manageApi }: AdminUsersPageProps)
         if (error instanceof ProgressApiError && (error.code === 'AUTH_FORBIDDEN' || error.code === 'AUTH_REQUIRED')) {
           setView({
             status: 'forbidden',
-            message: error.code === 'AUTH_REQUIRED' ? '請先登入最高管理員帳號。' : '只有最高管理員可以指派管理員。',
+            message: error.code === 'AUTH_REQUIRED' ? '請先登入系統管理員帳號。' : '只有系統管理員可以指派管理員。',
           })
         } else {
           setView({ status: 'error', message: error instanceof Error ? error.message : '無法載入使用者清單。' })
@@ -97,7 +97,7 @@ export default function AdminUsersPage({ api = manageApi }: AdminUsersPageProps)
     <div className="mx-auto w-full max-w-6xl space-y-5">
       <PageIntro
         title="帳號管理"
-        description="最高管理員可將任何已登入過的帳號指派為管理員或改回學生。"
+        description="系統管理員可將任何已登入過的帳號指派為管理員或改回學生。"
       />
 
       {view.status === 'loading' ? (
@@ -162,7 +162,7 @@ export default function AdminUsersPage({ api = manageApi }: AdminUsersPageProps)
                     </TableCell>
                     <TableCell>
                       {user.role === 'sysadmin' ? (
-                        <Badge variant="secondary">最高管理員</Badge>
+                        <Badge variant="secondary">系統管理員</Badge>
                       ) : (
                         <Select
                           value={user.role === 'admin' ? 'admin' : 'student'}

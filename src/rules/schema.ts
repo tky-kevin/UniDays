@@ -28,7 +28,19 @@ export type RuleValidation =
 
 const MAX_TEXT = 300
 const MAX_LIST = 400
-const ATTR_KEYS = new Set(['outcome', 'type', 'status', 'term', 'grade', 'tag', 'code'])
+const ATTR_KEYS = new Set([
+  'outcome',
+  'type',
+  'status',
+  'term',
+  'grade',
+  'tag',
+  'code',
+  'primaryarea',
+  'secondaryarea',
+  'requirementkind',
+  'department',
+])
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -131,7 +143,10 @@ function parseMatch(value: unknown, field: string, problems: RuleProblem[]): Rul
     if (attr) {
       const parsed = /^([A-Za-z]+)\s*[:=]\s*(.+)$/.exec(attr)
       if (!parsed || !ATTR_KEYS.has(parsed[1].toLowerCase())) {
-        problems.push({ field: `${field}.attr`, reason: 'attr 必須是 key:value，key 只允許 outcome／type／status／term／grade／tag／code' })
+        problems.push({
+          field: `${field}.attr`,
+          reason: 'attr 必須是 key:value，key 只允許 outcome／type／status／term／grade／tag／code／primaryArea／secondaryArea／requirementKind／department',
+        })
       } else {
         match.attr = `${parsed[1].toLowerCase()}:${parsed[2].trim()}`
         count += 1
@@ -250,6 +265,11 @@ function parseAdvanced(
           problems.push({ field: prefix, reason: '必須是物件' })
           return
         }
+        for (const key of Object.keys(raw)) {
+          if (!['scope', 'id', 'maxCredits', 'overflowTo', 'overflowMaxCredits', 'inCategory'].includes(key)) {
+            problems.push({ field: `${prefix}.${key}`, reason: '不支援的欄位' })
+          }
+        }
         const scope = raw.scope
         if (scope !== 'category' && scope !== 'tag') {
           problems.push({ field: `${prefix}.scope`, reason: '必須是 category 或 tag' })
@@ -257,6 +277,30 @@ function parseAdvanced(
         const id = text(raw.id, `${prefix}.id`, problems)
         const maxCredits = credits(raw.maxCredits, `${prefix}.maxCredits`, problems)
         const overflowTo = text(raw.overflowTo, `${prefix}.overflowTo`, problems, true)
+        let overflowMaxCredits: number | undefined
+        if (raw.overflowMaxCredits !== undefined) {
+          if (scope !== 'category') {
+            problems.push({ field: `${prefix}.overflowMaxCredits`, reason: '只支援 scope=category 的上限' })
+          } else if (!overflowTo) {
+            problems.push({ field: `${prefix}.overflowMaxCredits`, reason: '需要搭配 overflowTo' })
+          } else {
+            const parsed = credits(raw.overflowMaxCredits, `${prefix}.overflowMaxCredits`, problems)
+            if (parsed !== null) overflowMaxCredits = parsed
+          }
+        }
+        let inCategory: string | undefined
+        if (raw.inCategory !== undefined) {
+          if (scope !== 'tag') {
+            problems.push({ field: `${prefix}.inCategory`, reason: '只支援 scope=tag 的上限' })
+          } else {
+            const parsed = text(raw.inCategory, `${prefix}.inCategory`, problems)
+            if (parsed && !categoryIds.has(parsed)) {
+              problems.push({ field: `${prefix}.inCategory`, reason: `找不到分類 ${parsed}` })
+            } else if (parsed) {
+              inCategory = parsed
+            }
+          }
+        }
         if (id) {
           const key = `${scope}:${id}`
           if (seen.has(key)) problems.push({ field: `${prefix}.id`, reason: '重複的上限設定' })
@@ -269,7 +313,14 @@ function parseAdvanced(
           problems.push({ field: `${prefix}.overflowTo`, reason: `找不到分類 ${overflowTo}` })
         }
         if ((scope === 'category' || scope === 'tag') && id && maxCredits !== null) {
-          items.push({ scope, id, maxCredits, ...(overflowTo ? { overflowTo } : {}) })
+          items.push({
+            scope,
+            id,
+            maxCredits,
+            ...(overflowTo ? { overflowTo } : {}),
+            ...(overflowMaxCredits !== undefined ? { overflowMaxCredits } : {}),
+            ...(inCategory ? { inCategory } : {}),
+          })
         }
       })
       advanced.caps = items

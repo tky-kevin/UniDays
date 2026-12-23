@@ -34,6 +34,11 @@ export interface RecordInput {
   outcome?: string | null
   tags?: readonly string[]
   raw?: Record<string, unknown> | null
+  /** 課程主檔屬性（courses 表 LEFT JOIN 補上；缺資料為 null）。規則可用 attr 比對。 */
+  primaryArea?: string | null
+  secondaryArea?: string | null
+  requirementKind?: string | null
+  department?: string | null
 }
 
 export interface RuleMatch {
@@ -42,7 +47,7 @@ export interface RuleMatch {
   name?: string
   namePrefix?: string
   nameContains?: string
-  /** 白名單格式 key:value 或 key=value，例如 outcome:exempt、type:通識、term:113-1。 */
+  /** 白名單格式 key:value 或 key=value，例如 outcome:exempt、type:通識、term:113-1、secondaryArea:人文探索。 */
   attr?: string
 }
 
@@ -73,6 +78,10 @@ export interface RuleCap {
   id: string
   maxCredits: number
   overflowTo?: string
+  /** 只支援 scope=category：搭配 overflowTo，限制最多轉出的學分數，其餘不計。 */
+  overflowMaxCredits?: number
+  /** 只支援 scope=tag：此標籤上限只認列計入指定分類的學分（例如額外共同教育只在計入 ELE 時共用 8 學分上限）。 */
+  inCategory?: string
 }
 
 export interface RuleClassifyEntry {
@@ -165,6 +174,11 @@ export interface PlanItemInput {
     [key: string]: unknown
   }>
   capturedAt?: string | null
+  /** 課程主檔屬性（規劃項目以課號 LEFT JOIN courses 補上；缺資料為 null）。 */
+  primaryArea?: string | null
+  secondaryArea?: string | null
+  requirementKind?: string | null
+  department?: string | null
 }
 
 export type Scenario = 'completed' | 'inProgress' | 'planned'

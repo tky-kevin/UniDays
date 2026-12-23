@@ -1,5 +1,5 @@
 // 學生首頁進度：只讀統一引擎 CheckResult；頂部四段進度條（已得／修課中／規劃中／尚缺）。
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation } from 'wouter'
 import { AlertCircle, Check, ListChecks, RefreshCw, Settings2, Tags } from 'lucide-react'
 import { toast } from 'sonner'
@@ -29,7 +29,6 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Separator } from '@/components/ui/separator'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { cn } from '@/lib/utils'
@@ -197,6 +196,8 @@ export default function ProgressPage() {
   const [assignmentMap, setAssignmentMap] = useState<Record<string, { categoryId: string | null; tags: string[] }>>({})
   const [searchText, setSearchText] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
+  /** 已載入的視角（scenario:planId）；同一視角重新載入時不切回 loading，避免頁面內容卸載造成捲回頂部。 */
+  const loadedScopeRef = useRef<string | null>(null)
 
   useEffect(() => {
     document.title = '畢業進度｜UniDays'
@@ -204,13 +205,19 @@ export default function ProgressPage() {
 
   useEffect(() => {
     let active = true
-    setView({ status: 'loading' })
+    const scopeKey = `${scenario}:${scenario === 'planned' ? planId : ''}`
+    const isReload = loadedScopeRef.current === scopeKey
+    // 只有首次載入或切換視角／規劃時才顯示 loading；同一視角重新載入（分類、標籤、門檻、目標、同步後）保留目前內容。
+    if (!isReload) setView({ status: 'loading' })
     loadProgress({
       scenario,
       ...(scenario === 'planned' && planId ? { planId } : {}),
     })
       .then((data) => {
-        if (active) setView({ status: 'ready', data })
+        if (active) {
+          loadedScopeRef.current = scopeKey
+          setView({ status: 'ready', data })
+        }
       })
       .catch((error: unknown) => {
         if (!active) return
@@ -288,7 +295,8 @@ export default function ProgressPage() {
       if (!labels.has(tagRule.tag)) labels.set(tagRule.tag, tagRule.tag)
     }
     for (const cap of ruleDefinition.advanced?.caps ?? []) {
-      if (cap.scope === 'tag' && !labels.has(cap.id)) labels.set(cap.id, cap.id)
+      // inCategory 的標籤上限（如額外共同教育 8 學分池）是引擎內部機制，不是學生要手動指定的領域標籤。
+      if (cap.scope === 'tag' && !cap.inCategory && !labels.has(cap.id)) labels.set(cap.id, cap.id)
     }
     for (const derive of ruleDefinition.advanced?.derive ?? []) {
       const rule = derive.rule as { tag?: unknown }
@@ -308,6 +316,13 @@ export default function ProgressPage() {
     [result],
   )
   const tagLabels = useMemo(() => new Map(tagOptions.map((option) => [option.tag, option.label])), [tagOptions])
+
+  function openCourseClassification() {
+    setTab('courses')
+    requestAnimationFrame(() => {
+      document.getElementById('course-classification')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+    })
+  }
 
   async function refresh() {
     setReloadKey((key) => key + 1)
@@ -521,10 +536,11 @@ export default function ProgressPage() {
           <Tabs value={tab} onValueChange={setTab} className="space-y-4">
             <TabsList className="w-full sm:w-auto">
               <TabsTrigger value="overview">進度總覽</TabsTrigger>
+              <TabsTrigger value="courses">課程與分類</TabsTrigger>
               <TabsTrigger value="rules">畢業規則</TabsTrigger>
             </TabsList>
 
-            <TabsContent value="overview" className="mt-0 space-y-5">
+            <TabsContent value="overview" className="mt-0 space-y-4">
               <Card>
                 <CardHeader className="gap-3">
                   <div className="flex flex-wrap items-start justify-between gap-3">
@@ -558,7 +574,7 @@ export default function ProgressPage() {
                         <div className="flex items-center gap-2">
                           <Label htmlFor="progress-plan" className="text-caption text-muted-foreground">規劃</Label>
                           <Select value={planId} onValueChange={setPlanId}>
-                            <SelectTrigger id="progress-plan" className="h-8 w-44">
+                            <SelectTrigger id="progress-plan" className="h-8 w-40">
                               <SelectValue placeholder="選擇規劃" />
                             </SelectTrigger>
                             <SelectContent>
@@ -576,165 +592,252 @@ export default function ProgressPage() {
                     </div>
                   </div>
                 </CardHeader>
-                <CardContent className="space-y-4">
-                  <div className="flex flex-wrap items-end justify-between gap-3">
+                <CardContent className="grid gap-5 pt-4 lg:grid-cols-[minmax(0,18rem)_minmax(0,1fr)] lg:gap-7">
+                  <div className="space-y-3 lg:border-r lg:border-border lg:pr-6">
+                    <p className="text-body font-medium">{buildHeadline(result)}</p>
                     <div>
-                      <p className="text-body font-medium">{buildHeadline(result)}</p>
-                      <p className="numeric mt-1 text-h3 font-semibold">
-                        {result.total.countedCredits} / {result.total.targetCredits}{' '}
-                        <span className="text-body font-normal text-muted-foreground">學分</span>
+                      <div className="flex flex-wrap items-end justify-between gap-x-2 gap-y-1">
+                        <p className="numeric text-h1 font-semibold leading-none">
+                          {result.total.countedCredits}
+                          <span className="text-body font-normal text-muted-foreground"> / {result.total.targetCredits} 學分</span>
+                        </p>
+                        <span className="numeric text-h4 text-muted-foreground">
+                          {result.total.targetCredits > 0
+                            ? Math.round((result.total.countedCredits / result.total.targetCredits) * 100)
+                            : 0}
+                          %
+                        </span>
+                      </div>
+                      <SegmentBar
+                        className="mt-3 h-2.5"
+                        earned={result.byStatus.earned}
+                        inProgress={scenario === 'completed' ? 0 : result.byStatus.inProgress}
+                        planned={result.byStatus.planned}
+                        remaining={result.byStatus.remaining}
+                        target={result.byStatus.target}
+                        showPlanned={scenario === 'planned' && result.hasPlan}
+                        label="總畢業學分進度"
+                      />
+                    </div>
+                    <div className="flex flex-wrap gap-x-4 gap-y-1 text-caption text-muted-foreground">
+                      <span className="inline-flex items-baseline gap-1">
+                        <span>已得</span>
+                        <span className="numeric text-small font-semibold text-success">{result.byStatus.earned}</span>
+                      </span>
+                      {scenario !== 'completed' ? (
+                        <span className="inline-flex items-baseline gap-1">
+                          <span>修課中</span>
+                          <span className="numeric text-small font-semibold text-primary">{result.byStatus.inProgress}</span>
+                        </span>
+                      ) : null}
+                      {scenario === 'planned' && result.hasPlan ? (
+                        <span className="inline-flex items-baseline gap-1">
+                          <span>規劃中</span>
+                          <span className="numeric text-small font-semibold text-warning-foreground">{result.byStatus.planned}</span>
+                        </span>
+                      ) : null}
+                      <span className="inline-flex items-baseline gap-1">
+                        <span>尚缺</span>
+                        <span className="numeric text-small font-semibold text-foreground">{result.byStatus.remaining}</span>
+                      </span>
+                    </div>
+                    {unclassifiedCredits > 0 || result.unclassified.length > 0 ? (
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-caption text-warning-foreground">
+                        <span>
+                          待分類 {unclassifiedCredits} 學分（{result.unclassified.length} 門）；待分類不計入進度條，請在下方指定分類。
+                        </span>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="h-7"
+                          onClick={openCourseClassification}
+                        >
+                          前往分類
+                        </Button>
+                      </div>
+                    ) : null}
+                  </div>
+
+                  <div className="min-w-0 space-y-2.5">
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                      <p className="text-body font-medium">分類目標與進度</p>
+                      <p className="text-caption text-muted-foreground">
+                        可直接編輯各分類最低學分；超出的學分依規則上限與 overflowTo 處理。
+                        {result.diff ? ` 此規劃可讓總缺口減少 ${Math.max(0, -result.diff.totalDelta)} 學分。` : ''}
                       </p>
                     </div>
-                    <p className="numeric text-h4 text-muted-foreground">
-                      {result.total.targetCredits > 0
-                        ? Math.round((result.total.countedCredits / result.total.targetCredits) * 100)
-                        : 0}
-                      %
-                    </p>
+                    <div className="divide-y rounded-lg border">
+                      {result.categories.map((category) => {
+                        const subCategories = result.subCategories.filter((sub) => sub.parent === category.id)
+                        return (
+                          <div key={category.id} className="space-y-2 p-3">
+                            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="text-body font-medium">{category.name}</span>
+                                {category.state === 'met' ? (
+                                  <Badge variant="secondary" className="bg-success/15 text-success">
+                                    <Check className="size-3" /> 達標
+                                  </Badge>
+                                ) : (
+                                  <Badge variant="secondary" className="bg-warning/15 text-warning-foreground">
+                                    差 {category.gap}
+                                  </Badge>
+                                )}
+                                {category.overflowCredits > 0 ? (
+                                  <Badge variant="outline">超額 {category.overflowCredits}</Badge>
+                                ) : null}
+                              </div>
+                              <div className="flex items-center gap-2 text-caption text-muted-foreground">
+                                <span>目標</span>
+                                <CategoryTargetEditor
+                                  value={category.targetCredits}
+                                  label={category.name}
+                                  onSave={(next) => handleCategoryTarget(category.id, next)}
+                                />
+                                <span>學分</span>
+                              </div>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                              <SegmentBar
+                                className="min-w-28 flex-1"
+                                earned={category.earnedCredits}
+                                inProgress={scenario === 'completed' ? 0 : category.inProgressCredits}
+                                planned={category.plannedCredits}
+                                remaining={category.gap}
+                                target={category.targetCredits || 1}
+                                showPlanned={scenario === 'planned' && result.hasPlan}
+                                label={`${category.name} 進度`}
+                              />
+                              <span className="numeric shrink-0 text-caption text-muted-foreground">
+                                已得 {category.earnedCredits}／目標 {category.targetCredits}
+                                {scenario !== 'completed' && category.inProgressCredits > 0
+                                  ? `（含修課中 ${category.inProgressCredits}）`
+                                  : ''}
+                                {scenario === 'planned' && result.hasPlan
+                                  ? `（含規劃中 ${category.plannedCredits}）`
+                                  : ''}
+                                {category.countedCredits > category.targetCredits && category.targetCredits > 0
+                                  ? `・已計 ${category.countedCredits}`
+                                  : ''}
+                              </span>
+                            </div>
+                            {subCategories.length > 0 ? (
+                              <div className="grid gap-x-4 gap-y-1 border-l-2 pl-3 sm:grid-cols-2">
+                                {subCategories.map((sub) => (
+                                  <div key={sub.id} className="flex flex-wrap items-baseline justify-between gap-x-2 text-caption">
+                                    <span className="font-medium">子分類：{sub.name}</span>
+                                    <span
+                                      className={
+                                        sub.targetCredits > 0
+                                          ? sub.state === 'met'
+                                            ? 'text-success'
+                                            : 'text-warning-foreground'
+                                          : 'text-muted-foreground'
+                                      }
+                                    >
+                                      {sub.maxCredits !== null && sub.maxCredits !== undefined
+                                        ? sub.targetCredits > 0
+                                          ? `已計 ${sub.countedCredits}／至少 ${sub.targetCredits}（上限 ${sub.maxCredits}）${sub.state === 'met' ? ' 已達標' : ` 還差 ${sub.gap}`}`
+                                          : `已計 ${sub.countedCredits}／無最低（上限 ${sub.maxCredits}）`
+                                        : `${sub.countedCredits} / ${sub.targetCredits}${sub.state === 'met' ? ' 已達標' : ` 還差 ${sub.gap}`}`}
+                                      {sub.overflowCredits > 0 ? `・超額 ${sub.overflowCredits}` : ''}
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                            ) : null}
+                          </div>
+                        )
+                      })}
+                    </div>
                   </div>
-                  <SegmentBar
-                    earned={result.byStatus.earned}
-                    inProgress={scenario === 'completed' ? 0 : result.byStatus.inProgress}
-                    planned={result.byStatus.planned}
-                    remaining={result.byStatus.remaining}
-                    target={result.byStatus.target}
-                    showPlanned={scenario === 'planned' && result.hasPlan}
-                    label="總畢業學分進度"
-                    className="h-3.5"
-                  />
-                  <div
-                    className={cn(
-                      'grid grid-cols-2 gap-3',
-                      scenario === 'completed'
-                        ? 'sm:grid-cols-2'
-                        : scenario === 'planned' && result.hasPlan
-                          ? 'sm:grid-cols-4'
-                          : 'sm:grid-cols-3',
-                    )}
-                  >
-                    <div className="rounded-lg border p-3">
-                      <p className="text-caption text-muted-foreground">已得</p>
-                      <p className="numeric mt-1 text-h4 font-semibold text-success">{result.byStatus.earned}</p>
-                    </div>
-                    {scenario !== 'completed' ? (
-                      <div className="rounded-lg border p-3">
-                        <p className="text-caption text-muted-foreground">修課中</p>
-                        <p className="numeric mt-1 text-h4 font-semibold text-primary">{result.byStatus.inProgress}</p>
-                      </div>
-                    ) : null}
-                    {scenario === 'planned' && result.hasPlan ? (
-                      <div className="rounded-lg border p-3">
-                        <p className="text-caption text-muted-foreground">規劃中</p>
-                        <p className="numeric mt-1 text-h4 font-semibold text-warning-foreground">
-                          {result.byStatus.planned}
-                        </p>
-                      </div>
-                    ) : null}
-                    <div className="rounded-lg border p-3">
-                      <p className="text-caption text-muted-foreground">尚缺</p>
-                      <p className="numeric mt-1 text-h4 font-semibold">{result.byStatus.remaining}</p>
-                    </div>
-                  </div>
-                  {unclassifiedCredits > 0 || result.unclassified.length > 0 ? (
-                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-body text-warning-foreground">
-                      <span>
-                        待分類 {unclassifiedCredits} 學分（{result.unclassified.length} 門）；待分類不計入進度條，請在下方指定分類。
-                      </span>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => document.getElementById('course-classification')?.scrollIntoView({ behavior: 'smooth' })}
-                      >
-                        前往分類
-                      </Button>
-                    </div>
-                  ) : null}
                 </CardContent>
               </Card>
 
-              {definition ? (
-                <Card>
-                  <CardHeader>
-                    <CardTitle>分類目標與進度</CardTitle>
-                    <CardDescription>
-                      可直接編輯各分類最低學分；超出的學分依規則上限與 overflowTo 處理。
-                      {result.diff ? ` 此規劃可讓總缺口減少 ${Math.max(0, -result.diff.totalDelta)} 學分。` : ''}
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent className="space-y-4">
-                    {result.categories.map((category) => {
-                      const subCategories = result.subCategories.filter((sub) => sub.parent === category.id)
-                      return (
-                        <div key={category.id} className="space-y-2 rounded-lg border p-3">
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <p className="text-body font-medium">{category.name}</p>
-                              {category.state === 'met' ? (
-                                <Badge variant="secondary" className="bg-success/15 text-success">
-                                  <Check className="size-3" /> 達標
-                                </Badge>
-                              ) : (
-                                <Badge variant="secondary" className="bg-warning/15 text-warning-foreground">
-                                  差 {category.gap}
-                                </Badge>
-                              )}
-                              {category.overflowCredits > 0 ? (
-                                <Badge variant="outline">超額 {category.overflowCredits}</Badge>
-                              ) : null}
-                            </div>
-                            <div className="flex items-center gap-2 text-caption text-muted-foreground">
-                              <span>目標</span>
-                              <CategoryTargetEditor
-                                value={category.targetCredits}
-                                label={category.name}
-                                onSave={(next) => handleCategoryTarget(category.id, next)}
-                              />
-                              <span>學分</span>
-                            </div>
-                          </div>
-                          <SegmentBar
-                            earned={category.earnedCredits}
-                            inProgress={scenario === 'completed' ? 0 : category.inProgressCredits}
-                            planned={category.plannedCredits}
-                            remaining={category.gap}
-                            target={category.targetCredits || 1}
-                            showPlanned={scenario === 'planned' && result.hasPlan}
-                            label={`${category.name} 進度`}
-                          />
-                          <p className="text-caption text-muted-foreground">
-                            已得 {category.earnedCredits}／目標 {category.targetCredits}
-                            {scenario !== 'completed' && category.inProgressCredits > 0
-                              ? `（含修課中 ${category.inProgressCredits}）`
-                              : ''}
-                            {scenario === 'planned' && result.hasPlan
-                              ? `（含規劃中 ${category.plannedCredits}）`
-                              : ''}
-                            {category.countedCredits > category.targetCredits && category.targetCredits > 0
-                              ? `・已計 ${category.countedCredits}`
-                              : ''}
-                          </p>
-                          {subCategories.length > 0 ? (
-                            <div className="mt-2 space-y-1 border-l-2 pl-3">
-                              {subCategories.map((sub) => (
-                                <div key={sub.id} className="flex flex-wrap items-center justify-between gap-2 text-caption">
-                                  <span className="font-medium">子分類：{sub.name}</span>
-                                  <span className={sub.state === 'met' ? 'text-success' : 'text-warning-foreground'}>
-                                    {sub.maxCredits !== null && sub.maxCredits !== undefined
-                                      ? sub.targetCredits > 0
-                                        ? `已計 ${sub.countedCredits}／至少 ${sub.targetCredits}（上限 ${sub.maxCredits}）${sub.state === 'met' ? ' 已達標' : ` 還差 ${sub.gap}`}`
-                                        : `已計 ${sub.countedCredits}／無最低（上限 ${sub.maxCredits}）`
-                                      : `${sub.countedCredits} / ${sub.targetCredits}${sub.state === 'met' ? ' 已達標' : ` 還差 ${sub.gap}`}`}
-                                    {sub.overflowCredits > 0 ? `・超額 ${sub.overflowCredits}` : ''}
-                                  </span>
+              <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
+                  <Card>
+                    <CardHeader>
+                      <CardTitle>其他門檻 checklist</CardTitle>
+                      <CardDescription>
+                        完成 {result.checklist.filter((item) => item.state === 'done').length} / {result.checklist.length} 項；
+                        明確設定優先於自動推導，恢復自動後由規則重新判定。
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      {result.checklist.length === 0 ? (
+                        <p className="py-6 text-center text-body text-muted-foreground">這份規則沒有其他門檻。</p>
+                      ) : (
+                        <ul className="divide-y rounded-lg border">
+                          {result.checklist.map((item) => (
+                            <li key={item.id} className="flex flex-wrap items-start justify-between gap-2 p-2.5">
+                              <div className="flex min-w-0 items-start gap-2.5">
+                                <Checkbox
+                                  checked={item.state === 'done'}
+                                  disabled={busyKey === `check:${item.id}`}
+                                  onCheckedChange={(checked) => void handleChecklist(item, checked === true ? 'done' : 'pending')}
+                                  aria-label={item.label}
+                                  className="mt-0.5"
+                                />
+                                <div className="min-w-0">
+                                  <p className="text-body font-medium">{item.label}</p>
+                                  <p className="text-caption text-muted-foreground">
+                                    來源：{SOURCE_LABEL[item.source]}
+                                    {item.note ? `・${item.note}` : ''}
+                                  </p>
+                                  {item.conflict ? (
+                                    <p className="mt-1 flex items-center gap-1 text-caption text-warning-foreground">
+                                      <AlertCircle className="size-3.5 shrink-0" />
+                                      與自動推導（{item.derivedState === 'done' ? '已完成' : '未完成'}）不同；目前以你的設定為準。
+                                    </p>
+                                  ) : null}
                                 </div>
-                              ))}
-                            </div>
-                          ) : null}
-                        </div>
-                      )
-                    })}
-                    <Separator />
-                    <div className="grid gap-3 md:grid-cols-2">
+                              </div>
+                              <div className="flex shrink-0 items-center gap-1.5">
+                                {item.state === 'done' ? (
+                                  <Badge variant="secondary" className="bg-success/15 text-success">已完成</Badge>
+                                ) : (
+                                  <Badge variant="secondary" className="bg-warning/15 text-warning-foreground">待確認</Badge>
+                                )}
+                                {item.source === 'override' ? (
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    className="h-7"
+                                    disabled={busyKey === `check:${item.id}`}
+                                    onClick={() => void handleRestoreChecklist(item)}
+                                  >
+                                    恢復自動
+                                  </Button>
+                                ) : null}
+                              </div>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </CardContent>
+                  </Card>
+
+                  <Card>
+                    <CardHeader>
+                      <CardTitle>缺口清單</CardTitle>
+                      <CardDescription>依引擎結果列出尚未滿足的項目，優先處理最接近完成的部分。</CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                      {result.missing.length > 0 ? (
+                        <ul className="divide-y rounded-lg border">
+                          {result.missing.map((item) => (
+                            <li
+                              key={`${item.kind}:${item.id}`}
+                              className="flex flex-wrap items-center justify-between gap-2 px-3 py-2"
+                            >
+                              <span className="text-body">{item.label}</span>
+                              <Button variant="outline" size="sm" className="h-7" onClick={() => navigate('/plan')}>加入規劃</Button>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="text-caption text-muted-foreground">目前沒有缺口。</p>
+                      )}
                       <div className="space-y-2">
                         <p className="text-body font-medium">指定課程門檻</p>
                         {result.requirements.length === 0 ? (
@@ -751,259 +854,206 @@ export default function ProgressPage() {
                                   <p className="mt-0.5 text-muted-foreground">缺少：{requirement.missing.join('、')}</p>
                                 ) : null}
                               </div>
-                              <Badge variant={requirement.satisfied ? 'secondary' : 'outline'} className={requirement.satisfied ? 'bg-success/15 text-success' : 'text-warning-foreground'}>
+                              <Badge
+                                variant={requirement.satisfied ? 'secondary' : 'outline'}
+                                className={requirement.satisfied ? 'bg-success/15 text-success' : 'text-warning-foreground'}
+                              >
                                 {requirement.satisfied ? '已達標' : '未完成'}
                               </Badge>
                             </div>
                           ))
                         )}
                       </div>
-                      <div className="space-y-2">
-                        <p className="text-body font-medium">標籤學分門檻</p>
-                        {result.tagRules.length === 0 ? (
-                          <p className="text-caption text-muted-foreground">這份規則沒有標籤學分門檻。</p>
-                        ) : (
-                          result.tagRules.map((tagRule) => (
+                      {result.tagRules.length > 0 ? (
+                        <div className="space-y-2">
+                          <p className="text-body font-medium">標籤學分門檻</p>
+                          {result.tagRules.map((tagRule) => (
                             <div key={tagRule.tag} className="flex items-center justify-between gap-2 text-caption">
                               <span>
                                 標籤 {tagRule.tag}：{tagRule.countedCredits} 學分
                                 {tagRule.minCredits !== undefined ? `（至少 ${tagRule.minCredits}）` : ''}
                               </span>
-                              <Badge variant={tagRule.satisfied ? 'secondary' : 'outline'} className={tagRule.satisfied ? 'bg-success/15 text-success' : 'text-warning-foreground'}>
+                              <Badge
+                                variant={tagRule.satisfied ? 'secondary' : 'outline'}
+                                className={tagRule.satisfied ? 'bg-success/15 text-success' : 'text-warning-foreground'}
+                              >
                                 {tagRule.satisfied ? '已達標' : '未完成'}
                               </Badge>
                             </div>
-                          ))
-                        )}
+                          ))}
+                        </div>
+                      ) : null}
+                    </CardContent>
+                  </Card>
+              </div>
+            </TabsContent>
+
+            <TabsContent value="courses" className="mt-0">
+              <Card id="course-classification">
+                  <CardHeader className="gap-3">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <CardTitle>課程與分類</CardTitle>
+                        <CardDescription>
+                          每筆紀錄只屬於一個分類；沒有分類的課預設為「待分類」。修改分類會立即更新進度。
+                        </CardDescription>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        <Input
+                          value={searchText}
+                          onChange={(event) => setSearchText(event.target.value)}
+                          placeholder="搜尋課名、課號、學期或分類"
+                          aria-label="搜尋課程"
+                          className="h-8 w-56 max-w-full"
+                        />
+                        <Select value={statusFilter} onValueChange={setStatusFilter}>
+                          <SelectTrigger className="h-8 w-32" aria-label="篩選狀態">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="all">全部狀態</SelectItem>
+                            <SelectItem value="passed">通過</SelectItem>
+                            <SelectItem value="failed">未通過</SelectItem>
+                            <SelectItem value="inProgress">修課中</SelectItem>
+                            <SelectItem value="planned">規劃中</SelectItem>
+                            <SelectItem value="exempt">免修／抵免</SelectItem>
+                          </SelectContent>
+                        </Select>
                       </div>
                     </div>
-                  </CardContent>
-                </Card>
-              ) : null}
-
-              {result.missing.length > 0 ? (
-                <Card>
-                  <CardHeader>
-                    <CardTitle>缺口清單</CardTitle>
-                    <CardDescription>依引擎結果列出尚未滿足的項目，優先處理最接近完成的部分。</CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-2">
-                    {result.missing.map((item) => (
-                      <div key={`${item.kind}:${item.id}`} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2">
-                        <span className="text-body">{item.label}</span>
-                        <Button variant="outline" size="sm" onClick={() => navigate('/plan')}>加入規劃</Button>
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-caption text-muted-foreground">
+                      <span>顯示 {visibleTrace.length}／{result.trace.length} 筆課程</span>
+                      <span>清單可獨立捲動；下拉選單可改分類，標籤按鈕可手動指定領域</span>
+                    </div>
+                    {visibleTrace.length === 0 ? (
+                      <p className="py-10 text-center text-body text-muted-foreground">沒有符合條件的課程。</p>
+                    ) : (
+                      <div className="max-h-[min(70vh,44rem)] overflow-auto rounded-lg border">
+                        <div className="sticky top-0 z-10 hidden grid-cols-[minmax(0,1fr)_13.5rem] gap-3 border-b bg-card px-3 py-2 text-caption text-muted-foreground sm:grid">
+                          <span>課程</span>
+                          <span className="text-right">分類／領域</span>
+                        </div>
+                        <div className="divide-y">
+                          {visibleTrace.map((entry) => {
+                            const unclassified = entry.classificationSource === 'unclassified'
+                            const excluded = entry.classificationSource === 'excluded'
+                            const tagBadges = entry.tags.filter((tag) => tagLabels.has(tag))
+                            return (
+                              <div
+                                key={entry.key}
+                                className="grid gap-2 px-3 py-2.5 sm:grid-cols-[minmax(0,1fr)_13.5rem] sm:items-start sm:gap-3"
+                              >
+                                <div className="min-w-0 space-y-1">
+                                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                                    <p className="min-w-0 truncate text-body font-medium" title={entry.name}>{entry.name}</p>
+                                    <Badge variant="secondary" className={statusTone(entry.status)}>
+                                      {STATUS_LABEL[entry.status] ?? entry.status}
+                                    </Badge>
+                                    {entry.planned ? <Badge variant="outline">規劃項目</Badge> : null}
+                                    {excluded ? <Badge variant="outline">排除課程</Badge> : null}
+                                  </div>
+                                  <p className="text-caption text-muted-foreground">
+                                    {entry.code ? `${entry.code}・` : ''}
+                                    {entry.term ?? '無學期'}・{entry.credits} 學分
+                                    {entry.countedCredits > 0 ? `・已計 ${entry.countedCredits}` : ''}
+                                    {entry.overflowCredits > 0 ? `・超額 ${entry.overflowCredits}` : ''}
+                                    {entry.reason ? `・${entry.reason}` : ''}
+                                  </p>
+                                  {tagBadges.length > 0 ? (
+                                    <div className="flex flex-wrap gap-1">
+                                      {tagBadges.map((tag) => (
+                                        <Badge key={tag} variant="outline" className="text-caption">
+                                          {tagLabels.get(tag) ?? tag}
+                                        </Badge>
+                                      ))}
+                                    </div>
+                                  ) : null}
+                                </div>
+                                <div className="flex items-center gap-1.5 sm:justify-end">
+                                  {excluded ? null : (
+                                    <Select
+                                      value={entry.categoryId ?? TARGET_UNCLASSIFIED}
+                                      onValueChange={(value) => void handleAssignment(entry, value)}
+                                      disabled={busyKey === `assign:${entry.key}`}
+                                    >
+                                      <SelectTrigger
+                                        aria-label={`${entry.name} 分類`}
+                                        className={cn(
+                                          'h-8 min-w-0 flex-1 sm:w-36 sm:flex-none',
+                                          unclassified && 'border-warning text-warning-foreground',
+                                        )}
+                                      >
+                                        <SelectValue />
+                                      </SelectTrigger>
+                                      <SelectContent>
+                                        <SelectItem value={TARGET_UNCLASSIFIED}>待分類</SelectItem>
+                                        {(definition?.categories ?? []).map((category) => (
+                                          <SelectItem key={category.id} value={category.id}>
+                                            {category.name}
+                                          </SelectItem>
+                                        ))}
+                                      </SelectContent>
+                                    </Select>
+                                  )}
+                                  <Popover>
+                                    <PopoverTrigger asChild>
+                                      <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        className="h-8 w-8 shrink-0 p-0"
+                                        disabled={busyKey === `assign:${entry.key}`}
+                                        aria-label={`${entry.name} 領域標籤`}
+                                        title="領域／標籤"
+                                      >
+                                        <Tags className="size-3.5" />
+                                      </Button>
+                                    </PopoverTrigger>
+                                    <PopoverContent align="end" className="w-64">
+                                      <p className="text-body font-medium">指定領域／標籤</p>
+                                      <p className="text-caption text-muted-foreground">
+                                        課名沒有標示領域時，可在此手動勾選；分類仍以上方分類下拉為準。
+                                      </p>
+                                      <div className="max-h-60 space-y-2 overflow-y-auto">
+                                        {tagOptions.length === 0 ? (
+                                          <p className="text-caption text-muted-foreground">這份規則沒有可指定的標籤。</p>
+                                        ) : (
+                                          tagOptions.map((option) => {
+                                            const explicitTags = assignmentMap[entry.assignmentKey]?.tags ?? []
+                                            const explicit = explicitTags.includes(option.tag)
+                                            const derived = entry.tags.includes(option.tag)
+                                            const checked = explicit || derived
+                                            const locked = derived && !explicit
+                                            return (
+                                              <label key={option.tag} className="flex items-center gap-2 text-body">
+                                                <Checkbox
+                                                  checked={checked}
+                                                  disabled={locked || busyKey === `assign:${entry.key}`}
+                                                  onCheckedChange={(next) => void handleTagToggle(entry, option.tag, next === true)}
+                                                  aria-label={option.label}
+                                                />
+                                                <span>{option.label}</span>
+                                                <span className="ml-auto text-caption text-muted-foreground">
+                                                  {locked ? '規則自動' : option.tag}
+                                                </span>
+                                              </label>
+                                            )
+                                          })
+                                        )}
+                                      </div>
+                                    </PopoverContent>
+                                  </Popover>
+                                </div>
+                              </div>
+                            )
+                          })}
+                        </div>
                       </div>
-                    ))}
+                    )}
                   </CardContent>
                 </Card>
-              ) : null}
-
-              <Card id="course-classification">
-                <CardHeader className="gap-3">
-                  <div>
-                    <CardTitle>課程與分類</CardTitle>
-                    <CardDescription>
-                      每筆紀錄只屬於一個分類；沒有分類的課預設為「待分類」。修改分類會立即更新進度。
-                    </CardDescription>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    <Input
-                      value={searchText}
-                      onChange={(event) => setSearchText(event.target.value)}
-                      placeholder="搜尋課名、課號、學期或分類"
-                      aria-label="搜尋課程"
-                      className="max-w-xs"
-                    />
-                    <Select value={statusFilter} onValueChange={setStatusFilter}>
-                      <SelectTrigger className="w-40" aria-label="篩選狀態">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="all">全部狀態</SelectItem>
-                        <SelectItem value="passed">通過</SelectItem>
-                        <SelectItem value="failed">未通過</SelectItem>
-                        <SelectItem value="inProgress">修課中</SelectItem>
-                        <SelectItem value="planned">規劃中</SelectItem>
-                        <SelectItem value="exempt">免修／抵免</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </CardHeader>
-                <CardContent>
-                  {visibleTrace.length === 0 ? (
-                    <p className="py-8 text-center text-body text-muted-foreground">沒有符合條件的課程。</p>
-                  ) : (
-                    <div className="divide-y rounded-lg border">
-                      {visibleTrace.map((entry) => {
-                        const unclassified = entry.classificationSource === 'unclassified'
-                        const excluded = entry.classificationSource === 'excluded'
-                        return (
-                          <div key={entry.key} className="grid gap-2 p-3 sm:grid-cols-[minmax(0,1fr)_auto_180px] sm:items-center">
-                            <div className="min-w-0">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <p className="truncate text-body font-medium">{entry.name}</p>
-                                <Badge variant="secondary" className={statusTone(entry.status)}>
-                                  {STATUS_LABEL[entry.status] ?? entry.status}
-                                </Badge>
-                                {entry.planned ? <Badge variant="outline">規劃項目</Badge> : null}
-                              </div>
-                              <p className="mt-0.5 text-caption text-muted-foreground">
-                                {entry.code ? `${entry.code}・` : ''}
-                                {entry.term ?? '無學期'}・{entry.credits} 學分
-                                {entry.countedCredits > 0 ? `・已計 ${entry.countedCredits}` : ''}
-                                {entry.overflowCredits > 0 ? `・超額 ${entry.overflowCredits}` : ''}
-                                {entry.reason ? `・${entry.reason}` : ''}
-                              </p>
-                            </div>
-                            <div className="flex flex-wrap items-center gap-1">
-                              {entry.tags
-                                .filter((tag) => tagLabels.has(tag))
-                                .map((tag) => (
-                                  <Badge key={tag} variant="outline" className="text-caption">
-                                    {tagLabels.get(tag) ?? tag}
-                                  </Badge>
-                                ))}
-                              <Popover>
-                                <PopoverTrigger asChild>
-                                  <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    className="h-6 gap-1 px-2 text-caption"
-                                    disabled={busyKey === `assign:${entry.key}`}
-                                    aria-label={`${entry.name} 領域標籤`}
-                                  >
-                                    <Tags className="size-3" /> 領域／標籤
-                                  </Button>
-                                </PopoverTrigger>
-                                <PopoverContent align="end" className="w-64">
-                                  <p className="text-body font-medium">指定領域／標籤</p>
-                                  <p className="text-caption text-muted-foreground">
-                                    課名沒有標示領域時，可在此手動勾選；分類仍以上方分類下拉為準。
-                                  </p>
-                                  <div className="max-h-60 space-y-2 overflow-y-auto">
-                                    {tagOptions.length === 0 ? (
-                                      <p className="text-caption text-muted-foreground">這份規則沒有可指定的標籤。</p>
-                                    ) : (
-                                      tagOptions.map((option) => {
-                                        const explicitTags = assignmentMap[entry.assignmentKey]?.tags ?? []
-                                        const explicit = explicitTags.includes(option.tag)
-                                        const derived = entry.tags.includes(option.tag)
-                                        const checked = explicit || derived
-                                        const locked = derived && !explicit
-                                        return (
-                                          <label key={option.tag} className="flex items-center gap-2 text-body">
-                                            <Checkbox
-                                              checked={checked}
-                                              disabled={locked || busyKey === `assign:${entry.key}`}
-                                              onCheckedChange={(next) => void handleTagToggle(entry, option.tag, next === true)}
-                                              aria-label={option.label}
-                                            />
-                                            <span>{option.label}</span>
-                                            <span className="ml-auto text-caption text-muted-foreground">
-                                              {locked ? '規則自動' : option.tag}
-                                            </span>
-                                          </label>
-                                        )
-                                      })
-                                    )}
-                                  </div>
-                                </PopoverContent>
-                              </Popover>
-                            </div>
-                            {excluded ? (
-                              <Badge variant="outline" className="justify-self-start">排除課程</Badge>
-                            ) : (
-                              <Select
-                                value={entry.categoryId ?? TARGET_UNCLASSIFIED}
-                                onValueChange={(value) => void handleAssignment(entry, value)}
-                                disabled={busyKey === `assign:${entry.key}`}
-                              >
-                                <SelectTrigger
-                                  aria-label={`${entry.name} 分類`}
-                                  className={cn(unclassified && 'border-warning text-warning-foreground')}
-                                >
-                                  <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  <SelectItem value={TARGET_UNCLASSIFIED}>待分類</SelectItem>
-                                  {(definition?.categories ?? []).map((category) => (
-                                    <SelectItem key={category.id} value={category.id}>
-                                      {category.name}
-                                    </SelectItem>
-                                  ))}
-                                </SelectContent>
-                              </Select>
-                            )}
-                          </div>
-                        )
-                      })}
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-
-              <Card>
-                <CardHeader>
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <CardTitle>其他門檻 checklist</CardTitle>
-                      <CardDescription>
-                        完成 {result.checklist.filter((item) => item.state === 'done').length} / {result.checklist.length} 項；
-                        明確設定優先於自動推導，恢復自動後由規則重新判定。
-                      </CardDescription>
-                    </div>
-                  </div>
-                </CardHeader>
-                <CardContent className="space-y-2">
-                  {result.checklist.length === 0 ? (
-                    <p className="py-6 text-center text-body text-muted-foreground">這份規則沒有其他門檻。</p>
-                  ) : (
-                    result.checklist.map((item) => (
-                      <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">
-                        <div className="flex items-start gap-3">
-                          <Checkbox
-                            checked={item.state === 'done'}
-                            disabled={busyKey === `check:${item.id}`}
-                            onCheckedChange={(checked) => void handleChecklist(item, checked === true ? 'done' : 'pending')}
-                            aria-label={item.label}
-                          />
-                          <div>
-                            <p className="text-body font-medium">{item.label}</p>
-                            <p className="mt-0.5 text-caption text-muted-foreground">
-                              來源：{SOURCE_LABEL[item.source]}
-                              {item.note ? `・${item.note}` : ''}
-                            </p>
-                            {item.conflict ? (
-                              <p className="mt-1 flex items-center gap-1 text-caption text-warning-foreground">
-                                <AlertCircle className="size-3.5" />
-                                與自動推導（{item.derivedState === 'done' ? '已完成' : '未完成'}）不同；目前以你的設定為準。
-                              </p>
-                            ) : null}
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          {item.state === 'done' ? (
-                            <Badge variant="secondary" className="bg-success/15 text-success">已完成</Badge>
-                          ) : (
-                            <Badge variant="secondary" className="bg-warning/15 text-warning-foreground">待確認</Badge>
-                          )}
-                          {item.source === 'override' ? (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              disabled={busyKey === `check:${item.id}`}
-                              onClick={() => void handleRestoreChecklist(item)}
-                            >
-                              恢復自動
-                            </Button>
-                          ) : null}
-                        </div>
-                      </div>
-                    ))
-                  )}
-                </CardContent>
-              </Card>
             </TabsContent>
 
             <TabsContent value="rules" className="mt-0 space-y-4">

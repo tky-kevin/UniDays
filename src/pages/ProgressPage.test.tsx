@@ -141,13 +141,48 @@ describe('ProgressPage', () => {
     const user = userEvent.setup()
     render(<ProgressPage />)
     await screen.findByText('測試畢業規則')
-    await user.click(screen.getByRole('button', { name: '未分類課 領域標籤' }))
+    await user.click(screen.getByRole('tab', { name: '課程與分類' }))
+    await user.click(await screen.findByRole('button', { name: '未分類課 領域標籤' }))
     const checkbox = await screen.findByRole('checkbox', { name: '人文探索' })
     expect(checkbox).not.toBeChecked()
     await user.click(checkbox)
     await waitFor(() =>
       expect(setAssignment).toHaveBeenCalledWith({ key: '未分類課', categoryId: null, tags: ['domainHuman'] }),
     )
+  })
+
+  it('課程與分類是獨立分頁；按「前往分類」會切到該分頁', async () => {
+    const user = userEvent.setup()
+    render(<ProgressPage />)
+    await screen.findByText('測試畢業規則')
+    expect(screen.queryByLabelText('搜尋課程')).toBeNull()
+    await user.click(screen.getByRole('button', { name: '前往分類' }))
+    expect(await screen.findByLabelText('搜尋課程')).toBeInTheDocument()
+    expect(screen.getByText('顯示 4／4 筆課程')).toBeInTheDocument()
+  })
+
+  it('修改後重新載入進度時保留目前內容、不顯示載入中（不捲回頁面頂部）', async () => {
+    const user = userEvent.setup()
+    render(<ProgressPage />)
+    await screen.findByText('測試畢業規則')
+    expect(loadProgress).toHaveBeenCalledTimes(1)
+    const deferred: { resolve?: (value: ProgressData) => void } = {}
+    loadProgress.mockImplementationOnce(
+      () =>
+        new Promise<ProgressData>((resolve) => {
+          deferred.resolve = resolve
+        }),
+    )
+    await user.click(screen.getByRole('tab', { name: '課程與分類' }))
+    await user.click(await screen.findByRole('button', { name: '未分類課 領域標籤' }))
+    const checkbox = await screen.findByRole('checkbox', { name: '人文探索' })
+    await user.click(checkbox)
+    await waitFor(() => expect(loadProgress).toHaveBeenCalledTimes(2))
+    // 重新載入尚未完成時，頁面內容仍在、不切換成「載入中…」
+    expect(screen.queryByText('載入中…')).toBeNull()
+    expect(screen.getByLabelText('搜尋課程')).toBeInTheDocument()
+    deferred.resolve?.(fixture())
+    await waitFor(() => expect(screen.getByLabelText('搜尋課程')).toBeInTheDocument())
   })
 
   it('進度總覽可切換 已完成／包含修課中／包含規劃 視角', async () => {

@@ -132,7 +132,7 @@ describe('AdminAccessGate', () => {
     expect(screen.queryByText('管理內容')).toBeNull()
   })
 
-  it('管理員與最高管理員可進入管理端', async () => {
+  it('管理員與系統管理員可進入管理端', async () => {
     mockAuth({ session: makeSession({ role: 'admin' }) })
     window.history.replaceState({}, '', '/admin')
     render(

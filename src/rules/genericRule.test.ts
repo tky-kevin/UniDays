@@ -81,7 +81,7 @@ describe('rule engine and schema are department-agnostic', () => {
   })
 
   it('validates and evaluates the 115 merchant marine seed rule', () => {
-    const raw: unknown = JSON.parse(readFileSync('db/seed/rules/115-mmd.json', 'utf8'))
+    const raw: unknown = JSON.parse(readFileSync('src/rules/fixtures/115-mmd.json', 'utf8'))
     const validation = validateRule(raw)
     expect(validation.ok).toBe(true)
     if (!validation.ok) return

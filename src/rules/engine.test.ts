@@ -42,7 +42,8 @@ describe('isPassed', () => {
     expect(isPassed({ name: 'A', credits: 3, score: 59, status: 'passed', outcome: 'numeric' }, 60)).toBe('failed')
     expect(isPassed({ name: 'A', credits: 3, score: 59, status: 'passed', outcome: 'numeric' }, 50)).toBe('passed')
     expect(isPassed({ name: 'B', credits: 3, score: null, status: 'passed' }, 60)).toBe('passed')
-    expect(isPassed({ name: 'C', credits: 3, score: null, status: 'unknown', outcome: 'exempt' }, 60)).toBe('exempt')
+    expect(isPassed({ name: 'C', credits: 3, score: null, status: 'unknown', outcome: 'exempt' }, 60)).toBe('passed')
+    expect(isPassed({ name: 'C0', credits: 0, score: null, status: 'unknown', outcome: 'exempt' }, 60)).toBe('exempt')
     expect(isPassed({ name: 'D', credits: 0, status: 'inProgress', outcome: 'unpublished' }, 60)).toBe('inProgress')
     expect(isPassed({ name: 'E', credits: 3, status: 'transfer' }, 60)).toBe('passed')
   })
@@ -56,6 +57,42 @@ describe('validateRule', () => {
       advanced: { classify: [{ match: { regex: '.*' }, to: 'REQ' }] },
     })
     expect(invalid.ok).toBe(false)
+  })
+
+  it('validates overflowMaxCredits on caps', () => {
+    const ok = validateRule({
+      ...baseRule,
+      advanced: { caps: [{ scope: 'category', id: 'REQ', maxCredits: 6, overflowTo: 'ELE', overflowMaxCredits: 2 }] },
+    })
+    expect(ok.ok).toBe(true)
+    const tagScope = validateRule({
+      ...baseRule,
+      advanced: { caps: [{ scope: 'tag', id: 'x', maxCredits: 6, overflowTo: 'ELE', overflowMaxCredits: 2 }] },
+    })
+    expect(tagScope.ok).toBe(false)
+    const noTarget = validateRule({
+      ...baseRule,
+      advanced: { caps: [{ scope: 'category', id: 'REQ', maxCredits: 6, overflowMaxCredits: 2 }] },
+    })
+    expect(noTarget.ok).toBe(false)
+  })
+
+  it('validates inCategory on tag caps', () => {
+    const ok = validateRule({
+      ...baseRule,
+      advanced: { caps: [{ scope: 'tag', id: 'x', maxCredits: 4, inCategory: 'ELE' }] },
+    })
+    expect(ok.ok).toBe(true)
+    const wrongScope = validateRule({
+      ...baseRule,
+      advanced: { caps: [{ scope: 'category', id: 'REQ', maxCredits: 4, inCategory: 'ELE' }] },
+    })
+    expect(wrongScope.ok).toBe(false)
+    const unknownCategory = validateRule({
+      ...baseRule,
+      advanced: { caps: [{ scope: 'tag', id: 'x', maxCredits: 4, inCategory: 'NOPE' }] },
+    })
+    expect(unknownCategory.ok).toBe(false)
   })
 })
 
@@ -77,6 +114,31 @@ describe('evaluate', () => {
     expect(result.requirements[0]?.satisfied).toBe(true)
     expect(result.trace.find((t) => t.name === '軍訓')?.classificationSource).toBe('excluded')
     expect(result.total.countedCredits).toBe(15)
+  })
+
+  it('matches course-catalog attributes (primaryArea／secondaryArea／requirementKind／department) through attr', () => {
+    const rule: RuleDefinition = {
+      ...baseRule,
+      advanced: {
+        ...baseRule.advanced,
+        classify: [
+          { match: { attr: 'secondaryArea:人文探索' }, to: 'ELE', tags: ['domainHuman'] },
+          { match: { attr: 'primaryArea:體育課程' }, to: 'ELE', tags: ['pe'] },
+          { match: { attr: 'requirementKind:generalEducation' }, to: 'ELE', tags: ['general'] },
+          { match: { attr: 'department:資訊工程學系' }, to: 'ELE', tags: ['inner'] },
+        ],
+      },
+    }
+    const result = evaluate(rule, [
+      { name: 'A', credits: 2, status: 'passed', score: 90, outcome: 'numeric', secondaryArea: '人文探索' },
+      { name: 'B', credits: 0, status: 'passed', score: 90, outcome: 'numeric', primaryArea: '體育課程' },
+      { name: 'C', credits: 2, status: 'passed', score: 90, outcome: 'numeric', requirementKind: 'generalEducation' },
+      { name: 'D', credits: 3, status: 'passed', score: 90, outcome: 'numeric', department: '資訊工程學系' },
+    ])
+    expect(result.trace.find((t) => t.name === 'A')?.tags).toContain('domainHuman')
+    expect(result.trace.find((t) => t.name === 'B')?.tags).toContain('pe')
+    expect(result.trace.find((t) => t.name === 'C')?.tags).toContain('general')
+    expect(result.trace.find((t) => t.name === 'D')?.tags).toContain('inner')
   })
 
   it('assignment overrides classify and keeps tags', () => {
@@ -101,15 +163,73 @@ describe('evaluate', () => {
     expect(result.trace.find((t) => t.countedCredits > 0)?.rawStatus).toBe('passed')
   })
 
-  it('exempt records are evidence only, never counted or unclassified', () => {
+  it('0-credit exempt is evidence only; credit-bearing exempt (抵免) counts as earned credits', () => {
     const result = evaluate(baseRule, [
       { name: '游泳', credits: 0, status: 'unknown', outcome: 'exempt' },
-      { name: '抵免學分', credits: 3, status: 'unknown', outcome: 'exempt' },
+      { name: '抵免學分', credits: 3, status: 'unknown', outcome: 'exempt', type: '選修' },
     ])
-    expect(result.total.countedCredits).toBe(0)
+    expect(result.total.countedCredits).toBe(3)
     expect(result.unclassified).toEqual([])
+    expect(result.trace.find((t) => t.name === '抵免學分')?.countedCredits).toBe(3)
+    expect(result.trace.find((t) => t.name === '游泳')?.countedCredits).toBe(0)
     expect(result.checklist.find((c) => c.id === 'swim')?.state).toBe('done')
     expect(result.checklist.find((c) => c.id === 'swim')?.source).toBe('derived')
+  })
+
+  it('category overflowMaxCredits caps how many credits flow to the overflow target', () => {
+    const rule: RuleDefinition = {
+      ...baseRule,
+      totalCredits: 10,
+      categories: [
+        { id: 'REQ', name: '必修', minCredits: 0 },
+        { id: 'ELE', name: '選修', minCredits: 0 },
+      ],
+      advanced: {
+        ...baseRule.advanced,
+        caps: [{ scope: 'category', id: 'REQ', maxCredits: 0, overflowTo: 'ELE', overflowMaxCredits: 4 }],
+      },
+    }
+    const result = evaluate(rule, [
+      { code: 'CS101', name: '程式設計', credits: 2, status: 'passed', score: 80, outcome: 'numeric' },
+      { code: 'CS102', name: '程式設計(二)', credits: 2, status: 'passed', score: 80, outcome: 'numeric' },
+      { code: 'CS103', name: '程式設計(三)', credits: 2, status: 'passed', score: 80, outcome: 'numeric' },
+    ])
+    expect(result.categories.find((c) => c.id === 'REQ')?.countedCredits).toBe(0)
+    expect(result.categories.find((c) => c.id === 'ELE')?.countedCredits).toBe(4)
+    expect(result.total.countedCredits).toBe(4)
+  })
+
+  it('tag cap with inCategory only counts credits allocated into that category', () => {
+    const rule: RuleDefinition = {
+      ...baseRule,
+      totalCredits: 20,
+      categories: [
+        { id: 'REQ', name: '必修', minCredits: 0 },
+        { id: 'ELE', name: '選修', minCredits: 0 },
+      ],
+      advanced: {
+        ...baseRule.advanced,
+        caps: [
+          { scope: 'tag', id: 'extraCE', maxCredits: 4, inCategory: 'ELE' },
+          { scope: 'tag', id: 'domainHuman', maxCredits: 2, overflowTo: 'ELE' },
+        ],
+        classify: [
+          { match: { namePrefix: '博雅' }, to: 'REQ', tags: ['extraCE', 'domainHuman'] },
+          { match: { namePrefix: '外文' }, to: 'ELE', tags: ['extraCE'] },
+        ],
+      },
+    }
+    const result = evaluate(rule, [
+      { name: '博雅一', credits: 2, status: 'passed', score: 90, outcome: 'numeric' },
+      { name: '博雅二', credits: 2, status: 'passed', score: 90, outcome: 'numeric' },
+      { name: '外文一', credits: 2, status: 'passed', score: 90, outcome: 'numeric' },
+      { name: '外文二', credits: 2, status: 'passed', score: 90, outcome: 'numeric' },
+    ])
+    // 博雅 4 → REQ 計 2、超額 2 轉 ELE；ELE 的 extraCE 上限 4 先給超額 2＋外文一 2，外文二被丟棄
+    expect(result.categories.find((c) => c.id === 'REQ')?.countedCredits).toBe(2)
+    expect(result.categories.find((c) => c.id === 'ELE')?.countedCredits).toBe(4)
+    expect(result.total.countedCredits).toBe(6)
+    expect(result.trace.find((t) => t.name === '外文二')?.countedCredits).toBe(0)
   })
 
   it('checklist override wins, reports conflict and can be restored by omitting override', () => {

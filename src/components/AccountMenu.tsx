@@ -29,7 +29,7 @@ import { SyncDialog } from './SyncDialog'
 import { DEMO_IDENTITY_LABELS, type DemoResponse } from './demoIdentities'
 
 function roleLabel(role: 'student' | 'admin' | 'sysadmin'): string {
-  if (role === 'sysadmin') return '最高管理員'
+  if (role === 'sysadmin') return '系統管理員'
   if (role === 'admin') return '管理員'
   return '學生'
 }

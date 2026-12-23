@@ -4,6 +4,10 @@ import type { RecordInput } from './types'
 
 export type PassingState = 'passed' | 'failed' | 'inProgress' | 'exempt' | 'unknown'
 
+function hasCredits(record: RecordInput): boolean {
+  return typeof record.credits === 'number' && Number.isFinite(record.credits) && record.credits > 0
+}
+
 function normalizedOutcome(record: RecordInput): string {
   return typeof record.outcome === 'string' ? record.outcome.trim().toLowerCase() : ''
 }
@@ -16,8 +20,8 @@ function validScore(record: RecordInput): number | null {
 
 /**
  * 判定順序：
- * 1. 修課中／未公布、排除、exempt（只作條件證據）
- * 2. 文字通過／不通過 outcome
+ * 1. 修課中／未公布、排除、0 學分 exempt（只作條件證據）
+ * 2. 文字通過／不通過 outcome；有學分的 exempt（AIS「抵」）＝抵免學分，計入取得學分
  * 3. 有百分制分數 → 與 passingScore 比較（唯一及格線）
  * 4. 沒有分數時才依紀錄狀態（transfer／waived 視為通過）
  */
@@ -28,7 +32,8 @@ export function isPassed(record: RecordInput, passingScore: number): PassingStat
 
   if (outcome === 'unpublished' || status === 'inProgress' || status === 'planned') return 'inProgress'
   if (outcome === 'withdrawn' || status === 'excluded') return 'unknown'
-  if (outcome === 'exempt') return 'exempt'
+  // 抵免（AIS「抵」）有給學分：有學分者視為取得學分；0 學分（如英文畢業門檻、游泳免修）只作條件證據。
+  if (outcome === 'exempt') return hasCredits(record) ? 'passed' : 'exempt'
   if (outcome === 'passed') return 'passed'
   if (outcome === 'failed') return 'failed'
 

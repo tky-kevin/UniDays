@@ -13,7 +13,7 @@ export interface DemoResponse {
 }
 
 export const DEMO_IDENTITY_LABELS: Record<string, string> = {
-  'dev-student': '學生（113 資工）',
+  'dev-student': '113級資工學生',
   'dev-admin': '管理員',
-  'dev-sysadmin': '最高管理員',
+  'dev-sysadmin': '系統管理員',
 }

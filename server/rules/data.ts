@@ -24,6 +24,11 @@ export interface RecordRow {
   synced_at: Date | string
   created_at?: Date | string
   updated_at?: Date | string
+  /** 課程主檔（LEFT JOIN courses；未匯入時為 null）。 */
+  primary_area?: string | null
+  secondary_area?: string | null
+  requirement_kind?: string | null
+  department?: string | null
 }
 
 function numberOrNull(value: string | number | null): number | null {
@@ -45,6 +50,10 @@ export function rowToRecordInput(row: RecordRow): RecordInput {
     type: row.type,
     outcome: row.outcome,
     raw: row.raw,
+    primaryArea: row.primary_area ?? null,
+    secondaryArea: row.secondary_area ?? null,
+    requirementKind: row.requirement_kind ?? null,
+    department: row.department ?? null,
   }
 }
 
@@ -91,11 +100,13 @@ export function rowToRecordDto(row: RecordRow, passingScore: number): RecordDto 
 
 export async function loadRecordRows(query: QueryFn, userId: string): Promise<RecordRow[]> {
   const result = await query(
-    `select record_key, code, name, credits, status, term, score, grade, type, outcome, raw, source,
-            synced_at, created_at, updated_at
-       from records
-      where user_id = $1::uuid
-      order by term desc nulls last, name, record_key`,
+    `select r.record_key, r.code, r.name, r.credits, r.status, r.term, r.score, r.grade, r.type, r.outcome,
+            r.raw, r.source, r.synced_at, r.created_at, r.updated_at,
+            c.primary_area, c.secondary_area, c.requirement_kind, c.department
+       from records r
+       left join courses c on c.course_code = r.code
+      where r.user_id = $1::uuid
+      order by r.term desc nulls last, r.name, r.record_key`,
     [userId],
   )
   return result.rows as RecordRow[]
@@ -179,6 +190,11 @@ export interface PlanItemRow {
   meeting_slots: unknown
   captured_at: Date | string | null
   sort: number
+  /** 課程主檔（LEFT JOIN courses；未匯入時為 null）。 */
+  primary_area?: string | null
+  secondary_area?: string | null
+  requirement_kind?: string | null
+  department?: string | null
 }
 
 export function planItemFromRow(row: PlanItemRow): PlanItemInput {
@@ -196,6 +212,10 @@ export function planItemFromRow(row: PlanItemRow): PlanItemInput {
       ? (row.meeting_slots as PlanItemInput['meetingSlots'])
       : [],
     capturedAt: timeOf(row.captured_at),
+    primaryArea: row.primary_area ?? null,
+    secondaryArea: row.secondary_area ?? null,
+    requirementKind: row.requirement_kind ?? null,
+    department: row.department ?? null,
   }
 }
 
@@ -209,9 +229,13 @@ export async function loadPlanRow(query: QueryFn, userId: string, planId: string
 
 export async function loadPlanItemRows(query: QueryFn, planId: string): Promise<PlanItemRow[]> {
   const result = await query(
-    `select id, plan_id, term, code, name, credits, category_hint, offering_id, section_id,
-            instructors, meeting_slots, captured_at, sort
-       from plan_items where plan_id = $1::uuid order by sort, created_at, id`,
+    `select i.id, i.plan_id, i.term, i.code, i.name, i.credits, i.category_hint, i.offering_id, i.section_id,
+            i.instructors, i.meeting_slots, i.captured_at, i.sort,
+            c.primary_area, c.secondary_area, c.requirement_kind, c.department
+       from plan_items i
+       left join courses c on c.course_code = i.code
+      where i.plan_id = $1::uuid
+      order by i.sort, i.created_at, i.id`,
     [planId],
   )
   return result.rows as PlanItemRow[]

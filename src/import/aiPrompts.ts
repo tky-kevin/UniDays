@@ -69,7 +69,7 @@ export function buildRuleGenerationPrompt(context: RulePromptContext = {}): stri
     '- 進階欄位全部放在 advanced，可省略；只能使用下列欄位：',
     '  priority、subCategories、caps、classify、exclude、tagRules、requirements、derive、termCredits。',
     '- 比對只允許欄位：code、codePrefix、name、namePrefix、nameContains、attr。',
-    '  attr 格式為 key:value，key 只允許 outcome、type、status、term、grade、tag、code。',
+    '  attr 格式為 key:value，key 只允許 outcome、type、status、term、grade、tag、code、primaryArea、secondaryArea、requirementKind、department。',
     '- 不允許 regex、萬用字元或任何程式碼；不確定的規則請略過或標在 checklist note，不要猜。',
     '- 分類 id 只能使用 categories 內定義的 id；所有參照（to、overflowTo、parent）也必須存在。',
     '- derive 的 rule.type 只允許 exists、semesterCount、count、tagCredits、credits。',

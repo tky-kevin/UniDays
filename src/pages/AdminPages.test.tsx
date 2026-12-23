@@ -138,16 +138,16 @@ describe('AdminUsersPage', () => {
     await waitFor(() => expect(api.setUserRole).toHaveBeenCalledWith('u1', 'admin'))
   })
 
-  it('非最高管理員顯示無權限', async () => {
+  it('非系統管理員顯示無權限', async () => {
     const api = {
       listAdminUsers: vi.fn(async () => {
-        throw new ProgressApiError('AUTH_FORBIDDEN', '只允許最高管理員管理帳號。', null)
+        throw new ProgressApiError('AUTH_FORBIDDEN', '只允許系統管理員管理帳號。', null)
       }),
       setUserRole: vi.fn(),
     }
     render(<AdminUsersPage api={api as never} />)
     expect(await screen.findByText('沒有權限')).toBeInTheDocument()
-    expect(screen.getByText('只有最高管理員可以指派管理員。')).toBeInTheDocument()
+    expect(screen.getByText('只有系統管理員可以指派管理員。')).toBeInTheDocument()
   })
 
   it('problemTitle 會區分規則驗證失敗（400/422）與一般操作失敗', () => {

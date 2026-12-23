@@ -1,7 +1,8 @@
 // GPA 計算：通用百分制透明化規則。
 // 學期平均 = Σ(分數 × 學分) ÷ Σ學分；取得學分只計 isPassed() 判為 passed 的科目；
 // 及格線唯一來源是套用規則的 passingScore（沒有規則時用 DEFAULT_PASSING_SCORE）。
-// 不及格科目仍計入平均；預估（inProgress/planned/excluded/unknown）與 exempt 不計入取得學分。
+// 不及格科目仍計入平均；預估（inProgress/planned/excluded/unknown）與 0 學分 exempt 不計入取得學分；
+// 有學分的 exempt（抵免，AIS「抵」）計入取得學分但不進平均。
 import { isPassed } from '../rules/passing'
 import { DEFAULT_PASSING_SCORE } from '../rules/types'
 import {
@@ -126,6 +127,7 @@ function summarize(
     const state = passingState(record, passingScore)
     const gradable =
       (state === 'passed' || state === 'failed') &&
+      record.outcome !== 'exempt' &&
       Number.isFinite(record.credits) &&
       record.credits > 0 &&
       isValidScore(record.score, scheme.maxScore)

@@ -1,645 +1,640 @@
 [
   {
-    "recordKey": "dev-01",
-    "courseCode": "國文(上)",
-    "courseName": "國文(上)",
-    "credits": 2,
-    "category": "CE",
-    "status": "passed",
-    "tags": [
-      "chinese"
-    ],
-    "owner": "own",
-    "term": "113-1"
-  },
-  {
-    "recordKey": "dev-02",
-    "courseCode": "國文(下)",
-    "courseName": "國文(下)",
-    "credits": 2,
-    "category": "CE",
-    "status": "passed",
-    "tags": [
-      "chinese"
-    ],
-    "owner": "own",
-    "term": "113-1"
-  },
-  {
-    "recordKey": "dev-03",
-    "courseCode": "大一英文(上)",
-    "courseName": "大一英文(上)",
-    "credits": 2,
-    "category": "CE",
-    "status": "passed",
-    "tags": [
-      "english"
-    ],
-    "owner": "own",
-    "term": "113-1"
-  },
-  {
-    "recordKey": "dev-04",
-    "courseCode": "大一英文(下)",
-    "courseName": "大一英文(下)",
-    "credits": 2,
-    "category": "CE",
-    "status": "passed",
-    "tags": [
-      "english"
-    ],
-    "owner": "own",
-    "term": "113-1"
-  },
-  {
-    "recordKey": "dev-05",
-    "courseCode": "進階英文",
-    "courseName": "進階英文",
-    "credits": 2,
-    "category": "CE",
-    "status": "passed",
-    "tags": [
-      "advancedEnglish"
-    ],
-    "owner": "own",
-    "term": "113-1"
-  },
-  {
-    "recordKey": "dev-06",
-    "courseCode": "海洋科學概論",
-    "courseName": "海洋科學概論",
-    "credits": 2,
-    "category": "CE",
-    "status": "passed",
-    "tags": [
-      "ocean"
-    ],
-    "owner": "own",
-    "term": "113-1"
-  },
-  {
-    "recordKey": "dev-07",
-    "courseCode": "人工智慧概論",
-    "courseName": "人工智慧概論",
-    "credits": 2,
-    "category": "CE",
-    "status": "passed",
-    "tags": [
-      "ai"
-    ],
-    "owner": "own",
-    "term": "113-1"
-  },
-  {
-    "recordKey": "dev-08",
-    "courseCode": "博雅-人文A",
-    "courseName": "博雅-人文A",
-    "credits": 2,
-    "category": "CE",
-    "status": "passed",
-    "tags": [
-      "general",
-      "domainHuman"
-    ],
-    "owner": "own",
-    "term": "113-1"
-  },
-  {
-    "recordKey": "dev-09",
-    "courseCode": "博雅-人文B",
-    "courseName": "博雅-人文B",
-    "credits": 2,
-    "category": "CE",
-    "status": "passed",
-    "tags": [
-      "general",
-      "domainHuman"
-    ],
-    "owner": "own",
-    "term": "113-1"
-  },
-  {
-    "recordKey": "dev-10",
-    "courseCode": "博雅-社會A",
-    "courseName": "博雅-社會A",
-    "credits": 2,
-    "category": "CE",
-    "status": "passed",
-    "tags": [
-      "general",
-      "domainSociety"
-    ],
-    "owner": "own",
-    "term": "113-1"
-  },
-  {
-    "recordKey": "dev-11",
-    "courseCode": "博雅-社會B",
-    "courseName": "博雅-社會B",
-    "credits": 2,
-    "category": "CE",
-    "status": "passed",
-    "tags": [
-      "general",
-      "domainSociety"
-    ],
-    "owner": "own",
-    "term": "113-1"
-  },
-  {
-    "recordKey": "dev-12",
-    "courseCode": "博雅-科技A",
-    "courseName": "博雅-科技A",
-    "credits": 2,
-    "category": "CE",
-    "status": "passed",
-    "tags": [
-      "general",
-      "domainTech"
-    ],
-    "owner": "own",
-    "term": "113-1"
-  },
-  {
-    "recordKey": "dev-13",
-    "courseCode": "博雅-科技B",
-    "courseName": "博雅-科技B",
-    "credits": 2,
-    "category": "CE",
-    "status": "passed",
-    "tags": [
-      "general",
-      "domainTech"
-    ],
-    "owner": "own",
-    "term": "113-1"
-  },
-  {
-    "recordKey": "dev-14",
-    "courseCode": "博雅-永續A",
-    "courseName": "博雅-永續A",
-    "credits": 2,
-    "category": "CE",
-    "status": "passed",
-    "tags": [
-      "general",
-      "domainSustain"
-    ],
-    "owner": "own",
-    "term": "113-1"
-  },
-  {
-    "recordKey": "dev-15",
-    "courseCode": "程式設計",
-    "courseName": "程式設計",
-    "credits": 3,
-    "category": "REQ",
-    "status": "passed",
-    "tags": [],
-    "owner": "own",
-    "term": "113-1"
-  },
-  {
-    "recordKey": "dev-16",
-    "courseCode": "離散數學",
-    "courseName": "離散數學",
-    "credits": 3,
-    "category": "REQ",
-    "status": "passed",
-    "tags": [],
-    "owner": "own",
-    "term": "113-1"
-  },
-  {
-    "recordKey": "dev-17",
-    "courseCode": "計算機概論",
+    "recordKey": "ais:grade:1131-B57011RQ-B",
+    "courseCode": "B57011RQ",
     "courseName": "計算機概論",
     "credits": 3,
-    "category": "REQ",
-    "status": "passed",
-    "tags": [],
-    "owner": "own",
-    "term": "113-1"
+    "status": "unknown",
+    "term": "113-1",
+    "score": 80,
+    "type": "必修",
+    "outcome": "numeric"
   },
   {
-    "recordKey": "dev-18",
-    "courseCode": "微積分(上)",
-    "courseName": "微積分(上)",
+    "recordKey": "ais:grade:1131-B57011RR-B",
+    "courseCode": "B57011RR",
+    "courseName": "計算機概論實習",
+    "credits": 1,
+    "status": "unknown",
+    "term": "113-1",
+    "score": 80,
+    "type": "選修",
+    "outcome": "numeric"
+  },
+  {
+    "recordKey": "ais:grade:1131-B570124O-A",
+    "courseCode": "B570124O",
+    "courseName": "產學巡禮導論",
+    "credits": 1,
+    "status": "unknown",
+    "term": "113-1",
+    "score": 80,
+    "type": "選修",
+    "outcome": "numeric"
+  },
+  {
+    "recordKey": "ais:grade:1131-B5701M30-D",
+    "courseCode": "B5701M30",
+    "courseName": "程式設計實習",
+    "credits": 1,
+    "status": "unknown",
+    "term": "113-1",
+    "score": 80,
+    "type": "選修",
+    "outcome": "numeric"
+  },
+  {
+    "recordKey": "ais:grade:1131-B5701M33-D",
+    "courseCode": "B5701M33",
+    "courseName": "程式設計",
     "credits": 3,
-    "category": "REQ",
-    "status": "passed",
-    "tags": [],
-    "owner": "own",
-    "term": "113-1"
+    "status": "unknown",
+    "term": "113-1",
+    "score": 80,
+    "type": "必修",
+    "outcome": "numeric"
   },
   {
-    "recordKey": "dev-19",
-    "courseCode": "微積分(下)",
-    "courseName": "微積分(下)",
+    "recordKey": "ais:grade:1131-B5701V75-B",
+    "courseCode": "B5701V75",
+    "courseName": "離散數學",
     "credits": 3,
-    "category": "REQ",
-    "status": "passed",
-    "tags": [],
-    "owner": "own",
-    "term": "113-1"
+    "status": "unknown",
+    "term": "113-1",
+    "score": 80,
+    "type": "必修",
+    "outcome": "numeric"
   },
   {
-    "recordKey": "dev-20",
-    "courseCode": "程式設計(二)",
+    "recordKey": "ais:grade:1131-B5711M97-B",
+    "courseCode": "B5711M97",
+    "courseName": "微積分",
+    "credits": 3,
+    "status": "unknown",
+    "term": "113-1",
+    "score": 80,
+    "type": "必修",
+    "outcome": "numeric"
+  },
+  {
+    "recordKey": "ais:grade:1131-B92D2G65-D",
+    "courseCode": "B92D2G65",
+    "courseName": "重量訓練",
+    "credits": 0,
+    "status": "unknown",
+    "term": "113-1",
+    "score": 80,
+    "type": "必修",
+    "outcome": "numeric"
+  },
+  {
+    "recordKey": "ais:grade:1131-B9D01968-O",
+    "courseCode": "B9D01968",
+    "courseName": "英文(大一英文)",
+    "credits": 2,
+    "status": "unknown",
+    "term": "113-1",
+    "score": 80,
+    "type": "必修",
+    "outcome": "numeric"
+  },
+  {
+    "recordKey": "ais:grade:1131-B9K014DF-4",
+    "courseCode": "B9K014DF",
+    "courseName": "國文（上）（國文領域）",
+    "credits": 2,
+    "status": "unknown",
+    "term": "113-1",
+    "score": 80,
+    "type": "必修",
+    "outcome": "numeric"
+  },
+  {
+    "recordKey": "ais:grade:1131-B9M01024-T",
+    "courseCode": "B9M01024",
+    "courseName": "人工智慧概論",
+    "credits": 2,
+    "status": "unknown",
+    "term": "113-1",
+    "score": 80,
+    "type": "必修",
+    "outcome": "numeric"
+  },
+  {
+    "recordKey": "ais:grade:1131-B9M014TT-A",
+    "courseCode": "B9M014TT",
+    "courseName": "書法藝術進階【人文探索】",
+    "credits": 2,
+    "status": "unknown",
+    "term": "113-1",
+    "score": 80,
+    "type": "通識",
+    "outcome": "numeric"
+  },
+  {
+    "recordKey": "ais:grade:1132-B570132V-B",
+    "courseCode": "B570132V",
+    "courseName": "程式設計(二)實習",
+    "credits": 1,
+    "status": "unknown",
+    "term": "113-2",
+    "score": 80,
+    "type": "選修",
+    "outcome": "numeric"
+  },
+  {
+    "recordKey": "ais:grade:1132-B5701M3J-B",
+    "courseCode": "B5701M3J",
     "courseName": "程式設計(二)",
     "credits": 3,
-    "category": "REQ",
-    "status": "passed",
-    "tags": [],
-    "owner": "own",
-    "term": "113-1"
+    "status": "unknown",
+    "term": "113-2",
+    "score": 80,
+    "type": "必修",
+    "outcome": "numeric"
   },
   {
-    "recordKey": "dev-21",
-    "courseCode": "線性代數",
-    "courseName": "線性代數",
-    "credits": 3,
-    "category": "REQ",
-    "status": "passed",
-    "tags": [],
-    "owner": "own",
-    "term": "113-1"
-  },
-  {
-    "recordKey": "dev-22",
-    "courseCode": "數位邏輯",
+    "recordKey": "ais:grade:1132-B5701R9E-B",
+    "courseCode": "B5701R9E",
     "courseName": "數位邏輯",
     "credits": 3,
-    "category": "REQ",
-    "status": "passed",
-    "tags": [],
-    "owner": "own",
-    "term": "113-1"
+    "status": "unknown",
+    "term": "113-2",
+    "score": 80,
+    "type": "必修",
+    "outcome": "numeric"
   },
   {
-    "recordKey": "dev-23",
-    "courseCode": "數位邏輯實驗",
+    "recordKey": "ais:grade:1132-B5701R9F-B",
+    "courseCode": "B5701R9F",
     "courseName": "數位邏輯實驗",
     "credits": 1,
-    "category": "REQ",
-    "status": "passed",
-    "tags": [],
-    "owner": "own",
-    "term": "113-1"
+    "status": "unknown",
+    "term": "113-2",
+    "score": 80,
+    "type": "必修",
+    "outcome": "numeric"
   },
   {
-    "recordKey": "dev-24",
-    "courseCode": "資料結構",
-    "courseName": "資料結構",
+    "recordKey": "ais:grade:1132-B5701S60-B",
+    "courseCode": "B5701S60",
+    "courseName": "線性代數",
     "credits": 3,
-    "category": "REQ",
-    "status": "passed",
-    "tags": [],
-    "owner": "own",
-    "term": "113-1"
+    "status": "unknown",
+    "term": "113-2",
+    "score": 80,
+    "type": "必修",
+    "outcome": "numeric"
   },
   {
-    "recordKey": "dev-25",
-    "courseCode": "機率論",
-    "courseName": "機率論",
+    "recordKey": "ais:grade:1132-B5721M97-B",
+    "courseCode": "B5721M97",
+    "courseName": "微積分",
     "credits": 3,
-    "category": "REQ",
-    "status": "passed",
-    "tags": [],
-    "owner": "own",
-    "term": "113-1"
+    "status": "unknown",
+    "term": "113-2",
+    "score": 80,
+    "type": "必修",
+    "outcome": "numeric"
   },
   {
-    "recordKey": "dev-26",
-    "courseCode": "計算機組織學",
+    "recordKey": "ais:grade:1132-B92J3G04-J",
+    "courseCode": "B92J3G04",
+    "courseName": "羽球(初)",
+    "credits": 0,
+    "status": "unknown",
+    "term": "113-2",
+    "score": 80,
+    "type": "必修",
+    "outcome": "numeric"
+  },
+  {
+    "recordKey": "ais:grade:1132-B9603TVS-",
+    "courseCode": "B9603TVS",
+    "courseName": "英文畢業門檻",
+    "credits": 0,
+    "status": "unknown",
+    "term": "113-2",
+    "score": null,
+    "type": "抵",
+    "outcome": "exempt"
+  },
+  {
+    "recordKey": "ais:grade:1132-B9D01969-O",
+    "courseCode": "B9D01969",
+    "courseName": "英文(大一英文)",
+    "credits": 2,
+    "status": "unknown",
+    "term": "113-2",
+    "score": 80,
+    "type": "必修",
+    "outcome": "numeric"
+  },
+  {
+    "recordKey": "ais:grade:1132-B9K014HC-4",
+    "courseCode": "B9K014HC",
+    "courseName": "國文（下）（國文領域）",
+    "credits": 2,
+    "status": "unknown",
+    "term": "113-2",
+    "score": 80,
+    "type": "必修",
+    "outcome": "numeric"
+  },
+  {
+    "recordKey": "ais:grade:1132-B9K0203T-A",
+    "courseCode": "B9K0203T",
+    "courseName": "韓文(一)",
+    "credits": 2,
+    "status": "unknown",
+    "term": "113-2",
+    "score": 80,
+    "type": "選修",
+    "outcome": "numeric"
+  },
+  {
+    "recordKey": "ais:grade:1132-B9M01Z64-2",
+    "courseCode": "B9M01Z64",
+    "courseName": "海洋科學概論",
+    "credits": 2,
+    "status": "unknown",
+    "term": "113-2",
+    "score": 80,
+    "type": "必修",
+    "outcome": "numeric"
+  },
+  {
+    "recordKey": "ais:grade:1141-B570218K-A",
+    "courseCode": "B570218K",
+    "courseName": "數位系統設計",
+    "credits": 3,
+    "status": "unknown",
+    "term": "114-1",
+    "score": 80,
+    "type": "選修",
+    "outcome": "numeric"
+  },
+  {
+    "recordKey": "ais:grade:1141-B57021RP-A",
+    "courseCode": "B57021RP",
+    "courseName": "網頁程式設計",
+    "credits": 3,
+    "status": "unknown",
+    "term": "114-1",
+    "score": 80,
+    "type": "選修",
+    "outcome": "numeric"
+  },
+  {
+    "recordKey": "ais:grade:1141-B57022TS-A",
+    "courseCode": "B57022TS",
+    "courseName": "Python程式語言",
+    "credits": 3,
+    "status": "unknown",
+    "term": "114-1",
+    "score": 80,
+    "type": "選修",
+    "outcome": "numeric"
+  },
+  {
+    "recordKey": "ais:grade:1141-B5702988-B",
+    "courseCode": "B5702988",
     "courseName": "計算機組織學",
     "credits": 3,
-    "category": "REQ",
-    "status": "passed",
-    "tags": [],
-    "owner": "own",
-    "term": "113-1"
+    "status": "unknown",
+    "term": "114-1",
+    "score": 80,
+    "type": "必修",
+    "outcome": "numeric"
   },
   {
-    "recordKey": "dev-27",
-    "courseCode": "演算法",
-    "courseName": "演算法",
+    "recordKey": "ais:grade:1141-B5702D81-A",
+    "courseCode": "B5702D81",
+    "courseName": "訊號與系統",
     "credits": 3,
-    "category": "REQ",
-    "status": "passed",
-    "tags": [],
-    "owner": "own",
-    "term": "113-1"
+    "status": "unknown",
+    "term": "114-1",
+    "score": 80,
+    "type": "選修",
+    "outcome": "numeric"
   },
   {
-    "recordKey": "dev-28",
-    "courseCode": "電腦網路",
+    "recordKey": "ais:grade:1141-B5702M57-B",
+    "courseCode": "B5702M57",
+    "courseName": "資料結構實習",
+    "credits": 1,
+    "status": "unknown",
+    "term": "114-1",
+    "score": 80,
+    "type": "選修",
+    "outcome": "numeric"
+  },
+  {
+    "recordKey": "ais:grade:1141-B5702N57-B",
+    "courseCode": "B5702N57",
+    "courseName": "資料結構",
+    "credits": 3,
+    "status": "unknown",
+    "term": "114-1",
+    "score": 80,
+    "type": "必修",
+    "outcome": "numeric"
+  },
+  {
+    "recordKey": "ais:grade:1141-B5702T0E-B",
+    "courseCode": "B5702T0E",
+    "courseName": "機率論",
+    "credits": 3,
+    "status": "unknown",
+    "term": "114-1",
+    "score": 80,
+    "type": "必修",
+    "outcome": "numeric"
+  },
+  {
+    "recordKey": "ais:grade:1141-B92B4G31-B",
+    "courseCode": "B92B4G31",
+    "courseName": "潛水",
+    "credits": 0,
+    "status": "unknown",
+    "term": "114-1",
+    "score": 80,
+    "type": "必修",
+    "outcome": "numeric"
+  },
+  {
+    "recordKey": "ais:grade:1141-B9K023GS-A",
+    "courseCode": "B9K023GS",
+    "courseName": "越南文(一)",
+    "credits": 2,
+    "status": "unknown",
+    "term": "114-1",
+    "score": 80,
+    "type": "選修",
+    "outcome": "numeric"
+  },
+  {
+    "recordKey": "ais:grade:1141-B9M015L3-A",
+    "courseCode": "B9M015L3",
+    "courseName": "『跨校線上課程』大數據：資料採集與視覺化【科技創新】",
+    "credits": 2,
+    "status": "unknown",
+    "term": "114-1",
+    "score": 80,
+    "type": "通識",
+    "outcome": "numeric"
+  },
+  {
+    "recordKey": "ais:grade:1142-B570124N-A",
+    "courseCode": "B570124N",
+    "courseName": "程式競賽技巧導論",
+    "credits": 3,
+    "status": "unknown",
+    "term": "114-2",
+    "score": 80,
+    "type": "選修",
+    "outcome": "numeric"
+  },
+  {
+    "recordKey": "ais:grade:1142-B5702009-A",
+    "courseCode": "B5702009",
+    "courseName": "JAVA程式設計",
+    "credits": 3,
+    "status": "unknown",
+    "term": "114-2",
+    "score": 80,
+    "type": "選修",
+    "outcome": "numeric"
+  },
+  {
+    "recordKey": "ais:grade:1142-B5702021-A",
+    "courseCode": "B5702021",
+    "courseName": "人工智慧",
+    "credits": 3,
+    "status": "unknown",
+    "term": "114-2",
+    "score": 80,
+    "type": "選修",
+    "outcome": "numeric"
+  },
+  {
+    "recordKey": "ais:grade:1142-B57021EB-A",
+    "courseCode": "B57021EB",
+    "courseName": "ASP.NET程式設計",
+    "credits": 3,
+    "status": "unknown",
+    "term": "114-2",
+    "score": 80,
+    "type": "選修",
+    "outcome": "numeric"
+  },
+  {
+    "recordKey": "ais:grade:1142-B57021Y4-A",
+    "courseCode": "B57021Y4",
+    "courseName": "MATLAB 程式設計",
+    "credits": 3,
+    "status": "unknown",
+    "term": "114-2",
+    "score": 80,
+    "type": "選修",
+    "outcome": "numeric"
+  },
+  {
+    "recordKey": "ais:grade:1142-B5702P36-B",
+    "courseCode": "B5702P36",
     "courseName": "電腦網路",
     "credits": 3,
-    "category": "REQ",
-    "status": "passed",
-    "tags": [],
-    "owner": "own",
-    "term": "113-1"
+    "status": "unknown",
+    "term": "114-2",
+    "score": 80,
+    "type": "必修",
+    "outcome": "numeric"
   },
   {
-    "recordKey": "dev-29",
-    "courseCode": "作業系統",
+    "recordKey": "ais:grade:1142-B5702P98-B",
+    "courseCode": "B5702P98",
+    "courseName": "演算法",
+    "credits": 3,
+    "status": "unknown",
+    "term": "114-2",
+    "score": 80,
+    "type": "必修",
+    "outcome": "numeric"
+  },
+  {
+    "recordKey": "ais:grade:1142-B92A5G0C-A",
+    "courseCode": "B92A5G0C",
+    "courseName": "有氧舞蹈",
+    "credits": 0,
+    "status": "unknown",
+    "term": "114-2",
+    "score": 80,
+    "type": "必修",
+    "outcome": "numeric"
+  },
+  {
+    "recordKey": "ais:grade:1142-B9M014TO-A",
+    "courseCode": "B9M014TO",
+    "courseName": "原創音樂歌曲旋律寫作實務【人文探索】",
+    "credits": 2,
+    "status": "unknown",
+    "term": "114-2",
+    "score": 80,
+    "type": "通識",
+    "outcome": "numeric"
+  },
+  {
+    "recordKey": "ais:grade:1142-B9M014V1-A",
+    "courseCode": "B9M014V1",
+    "courseName": "音樂編曲製作與創作應用【人文探索】",
+    "credits": 2,
+    "status": "unknown",
+    "term": "114-2",
+    "score": 80,
+    "type": "通識",
+    "outcome": "numeric"
+  },
+  {
+    "recordKey": "ais:grade:1142-M5701N5J-A",
+    "courseCode": "M5701N5J",
+    "courseName": "資料探勘",
+    "credits": 3,
+    "status": "unknown",
+    "term": "114-2",
+    "score": 80,
+    "type": "選修",
+    "outcome": "numeric"
+  },
+  {
+    "recordKey": "ais:grade:1151-B57030OI-A",
+    "courseCode": "B57030OI",
+    "courseName": "圖論演算法",
+    "credits": 3,
+    "status": "unknown",
+    "term": "115-1",
+    "score": 80,
+    "type": "選修",
+    "outcome": "numeric"
+  },
+  {
+    "recordKey": "ais:grade:1151-B57032PA-A",
+    "courseCode": "B57032PA",
+    "courseName": "物聯網技術與應用",
+    "credits": 3,
+    "status": "unknown",
+    "term": "115-1",
+    "score": 80,
+    "type": "選修",
+    "outcome": "numeric"
+  },
+  {
+    "recordKey": "ais:grade:1151-B570332J-A",
+    "courseCode": "B570332J",
+    "courseName": "系統與網路管理實務",
+    "credits": 3,
+    "status": "unknown",
+    "term": "115-1",
+    "score": 80,
+    "type": "選修",
+    "outcome": "numeric"
+  },
+  {
+    "recordKey": "ais:grade:1151-B5703660-B",
+    "courseCode": "B5703660",
     "courseName": "作業系統",
     "credits": 3,
-    "category": "REQ",
-    "status": "passed",
-    "tags": [],
-    "owner": "own",
-    "term": "113-1"
+    "status": "unknown",
+    "term": "115-1",
+    "score": 80,
+    "type": "必修",
+    "outcome": "numeric"
   },
   {
-    "recordKey": "dev-30",
-    "courseCode": "資工系專題(一)",
-    "courseName": "資工系專題(一)",
+    "recordKey": "ais:grade:1151-B5703K59-A",
+    "courseCode": "B5703K59",
+    "courseName": "軟體工程",
     "credits": 3,
-    "category": "REQ",
-    "status": "passed",
-    "tags": [],
-    "owner": "own",
-    "term": "113-1"
+    "status": "unknown",
+    "term": "115-1",
+    "score": 80,
+    "type": "選修",
+    "outcome": "numeric"
   },
   {
-    "recordKey": "dev-31",
-    "courseCode": "資工系專題(二)",
-    "courseName": "資工系專題(二)",
+    "recordKey": "ais:grade:1151-B5703M36-A",
+    "courseCode": "B5703M36",
+    "courseName": "程式語言",
     "credits": 3,
-    "category": "REQ",
-    "status": "passed",
-    "tags": [],
-    "owner": "own",
-    "term": "113-1"
+    "status": "unknown",
+    "term": "115-1",
+    "score": 80,
+    "type": "選修",
+    "outcome": "numeric"
   },
   {
-    "recordKey": "dev-32",
-    "courseCode": "資訊專題討論",
-    "courseName": "資訊專題討論",
-    "credits": 1,
-    "category": "REQ",
-    "status": "passed",
-    "tags": [],
-    "owner": "own",
-    "term": "113-1"
-  },
-  {
-    "recordKey": "dev-33",
-    "courseCode": "核心選修1",
-    "courseName": "核心選修1",
+    "recordKey": "ais:grade:1151-B5703N54-B",
+    "courseCode": "B5703N54",
+    "courseName": "資料庫系統",
     "credits": 3,
-    "category": "ELE",
-    "status": "passed",
-    "tags": [
-      "inner",
-      "core"
-    ],
-    "owner": "own",
-    "term": "113-1"
+    "status": "unknown",
+    "term": "115-1",
+    "score": 80,
+    "type": "選修",
+    "outcome": "numeric"
   },
   {
-    "recordKey": "dev-34",
-    "courseCode": "核心選修2",
-    "courseName": "核心選修2",
-    "credits": 3,
-    "category": "ELE",
-    "status": "passed",
-    "tags": [
-      "inner",
-      "core"
-    ],
-    "owner": "own",
-    "term": "113-1"
+    "recordKey": "ais:grade:1151-B92K6G07-K",
+    "courseCode": "B92K6G07",
+    "courseName": "網球(初)",
+    "credits": 0,
+    "status": "unknown",
+    "term": "115-1",
+    "score": 80,
+    "type": "必修",
+    "outcome": "numeric"
   },
   {
-    "recordKey": "dev-35",
-    "courseCode": "核心選修3",
-    "courseName": "核心選修3",
-    "credits": 3,
-    "category": "ELE",
-    "status": "passed",
-    "tags": [
-      "inner",
-      "core"
-    ],
-    "owner": "own",
-    "term": "113-1"
-  },
-  {
-    "recordKey": "dev-36",
-    "courseCode": "核心選修4",
-    "courseName": "核心選修4",
-    "credits": 3,
-    "category": "ELE",
-    "status": "passed",
-    "tags": [
-      "inner",
-      "core"
-    ],
-    "owner": "own",
-    "term": "113-1"
-  },
-  {
-    "recordKey": "dev-37",
-    "courseCode": "系內選修1",
-    "courseName": "系內選修1",
-    "credits": 3,
-    "category": "ELE",
-    "status": "passed",
-    "tags": [
-      "inner"
-    ],
-    "owner": "own",
-    "term": "113-1"
-  },
-  {
-    "recordKey": "dev-38",
-    "courseCode": "系內選修2",
-    "courseName": "系內選修2",
-    "credits": 3,
-    "category": "ELE",
-    "status": "passed",
-    "tags": [
-      "inner"
-    ],
-    "owner": "own",
-    "term": "113-1"
-  },
-  {
-    "recordKey": "dev-39",
-    "courseCode": "系內選修3",
-    "courseName": "系內選修3",
-    "credits": 3,
-    "category": "ELE",
-    "status": "passed",
-    "tags": [
-      "inner"
-    ],
-    "owner": "own",
-    "term": "113-1"
-  },
-  {
-    "recordKey": "dev-40",
-    "courseCode": "系內選修4",
-    "courseName": "系內選修4",
-    "credits": 3,
-    "category": "ELE",
-    "status": "passed",
-    "tags": [
-      "inner"
-    ],
-    "owner": "own",
-    "term": "113-1"
-  },
-  {
-    "recordKey": "dev-41",
-    "courseCode": "系內選修5",
-    "courseName": "系內選修5",
-    "credits": 3,
-    "category": "ELE",
-    "status": "passed",
-    "tags": [
-      "inner"
-    ],
-    "owner": "own",
-    "term": "113-1"
-  },
-  {
-    "recordKey": "dev-42",
-    "courseCode": "系內選修6",
-    "courseName": "系內選修6",
-    "credits": 3,
-    "category": "ELE",
-    "status": "passed",
-    "tags": [
-      "inner"
-    ],
-    "owner": "own",
-    "term": "113-1"
-  },
-  {
-    "recordKey": "dev-43",
-    "courseCode": "系內選修7",
-    "courseName": "系內選修7",
-    "credits": 3,
-    "category": "ELE",
-    "status": "passed",
-    "tags": [
-      "inner"
-    ],
-    "owner": "own",
-    "term": "113-1"
-  },
-  {
-    "recordKey": "dev-44",
-    "courseCode": "系內選修8",
-    "courseName": "系內選修8",
-    "credits": 3,
-    "category": "ELE",
-    "status": "passed",
-    "tags": [
-      "inner"
-    ],
-    "owner": "own",
-    "term": "113-1"
-  },
-  {
-    "recordKey": "dev-45",
-    "courseCode": "系內選修9",
-    "courseName": "系內選修9",
-    "credits": 3,
-    "category": "ELE",
-    "status": "passed",
-    "tags": [
-      "inner"
-    ],
-    "owner": "own",
-    "term": "113-1"
-  },
-  {
-    "recordKey": "dev-46",
-    "courseCode": "系內選修10",
-    "courseName": "系內選修10",
-    "credits": 3,
-    "category": "ELE",
-    "status": "passed",
-    "tags": [
-      "inner"
-    ],
-    "owner": "own",
-    "term": "113-1"
-  },
-  {
-    "recordKey": "dev-47",
-    "courseCode": "系內選修11",
-    "courseName": "系內選修11",
-    "credits": 3,
-    "category": "ELE",
-    "status": "passed",
-    "tags": [
-      "inner"
-    ],
-    "owner": "own",
-    "term": "113-1"
-  },
-  {
-    "recordKey": "dev-48",
-    "courseCode": "系內選修12",
-    "courseName": "系內選修12",
-    "credits": 1,
-    "category": "ELE",
-    "status": "passed",
-    "tags": [
-      "inner"
-    ],
-    "owner": "own",
-    "term": "113-1"
-  },
-  {
-    "recordKey": "dev-49",
-    "courseCode": "外系A",
-    "courseName": "外系A",
-    "credits": 3,
-    "category": "ELE",
-    "status": "passed",
-    "tags": [],
-    "owner": "other",
-    "term": "113-1"
-  },
-  {
-    "recordKey": "dev-50",
-    "courseCode": "外系B",
-    "courseName": "外系B",
-    "credits": 3,
-    "category": "ELE",
-    "status": "passed",
-    "tags": [],
-    "owner": "other",
-    "term": "113-1"
-  },
-  {
-    "recordKey": "dev-51",
-    "courseCode": "外系C",
-    "courseName": "外系C",
-    "credits": 3,
-    "category": "ELE",
-    "status": "passed",
-    "tags": [],
-    "owner": "other",
-    "term": "113-1"
-  },
-  {
-    "recordKey": "dev-52",
-    "courseCode": "外系D",
-    "courseName": "外系D",
+    "recordKey": "ais:grade:1151-B990159U-A",
+    "courseCode": "B990159U",
+    "courseName": "[聯盟線上]創新創業創造力養成工作坊【科技創新】",
     "credits": 2,
-    "category": "ELE",
-    "status": "passed",
-    "tags": [],
-    "owner": "other",
-    "term": "113-1"
+    "status": "unknown",
+    "term": "115-1",
+    "score": 80,
+    "type": "選修",
+    "outcome": "numeric"
+  },
+  {
+    "recordKey": "ais:grade:1151-B990159W-A",
+    "courseCode": "B990159W",
+    "courseName": "[聯盟線上]生態永續綜論【跨域永續】",
+    "credits": 1,
+    "status": "unknown",
+    "term": "115-1",
+    "score": 80,
+    "type": "選修",
+    "outcome": "numeric"
+  },
+  {
+    "recordKey": "ais:grade:1151-B9M014LV-B",
+    "courseCode": "B9M014LV",
+    "courseName": "氣候變遷與科技創新(科技)",
+    "credits": 2,
+    "status": "unknown",
+    "term": "115-1",
+    "score": 80,
+    "type": "通識",
+    "outcome": "numeric"
+  },
+  {
+    "recordKey": "ais:grade:1151-B9M01ZKU-A",
+    "courseCode": "B9M01ZKU",
+    "courseName": "社會企業經營與行銷〈全球〉",
+    "credits": 2,
+    "status": "unknown",
+    "term": "115-1",
+    "score": 80,
+    "type": "通識",
+    "outcome": "numeric"
   }
 ]

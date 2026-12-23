@@ -16,7 +16,9 @@
 - `priority`
 - `subCategories[{ id, name, parent, minCredits, maxCredits?, courses?, tags?, note? }]`
   - `tags` 可由 classify／手動 assignments 合併命中；`maxCredits` 限制子分類認列上限。
-- `caps[{ scope: 'category' | 'tag', id, maxCredits, overflowTo? }]`
+- `caps[{ scope: 'category' | 'tag', id, maxCredits, overflowTo?, overflowMaxCredits?, inCategory? }]`
+  - `overflowMaxCredits` 只用於 `scope: 'category'` 且需搭配 `overflowTo`：限制該分類最多轉出的學分數，其餘不計。
+  - `inCategory` 只用於 `scope: 'tag'`：此標籤上限只累計「計入指定分類」的學分，其餘分類不消耗額度（例：`{ scope: 'tag', id: 'extraCE', maxCredits: 8, inCategory: 'ELE' }`＝額外共同教育只在計入選修時共用 8 學分上限；同一標籤在共同教育內不佔額度）。
 - `classify[{ match, to, tags? }]`、`exclude[RuleMatch]`
 - `tagRules[{ tag, minCredits?, maxCredits? }]`
 - `requirements[{ id, label, courses, chooseAtLeast?, aliases? }]`
@@ -24,7 +26,9 @@
 - `derive[{ checklistId, rule }]`；`rule.type` 只允許 `exists`、`semesterCount`、`count`、`tagCredits`、`credits`
 - `termCredits{ min?, max? }`（規劃驗證器用）
 
-比對白名單 only：`code`、`codePrefix`、`name`、`namePrefix`、`nameContains`、`attr`；`attr` 只接受 `outcome/type/status/term/grade/tag/code` 的 `key:value`。欄位不存在視為不命中；不支援 regex、程式碼或未知欄位。
+比對白名單 only：`code`、`codePrefix`、`name`、`namePrefix`、`nameContains`、`attr`；`attr` 只接受 `outcome/type/status/term/grade/tag/code/primaryArea/secondaryArea/requirementKind/department` 的 `key:value`（後四者為課程主檔欄位，由 `records`／`plan_items` LEFT JOIN `courses` 補上，缺主檔為 null 不命中）。欄位不存在視為不命中；不支援 regex、程式碼或未知欄位。
+
+113 資工規則的分類資料來源（依優先順序）：(1) 課號前 3 碼與首碼（學制／開課單位硬規則）；(2) 課程主檔欄位（`secondaryArea` 博雅四領域、`primaryArea` 體育／通識）；(3) 官方白名單（18 門系訂必修、14 門核心、共同教育指定課號、已停開歷史博雅課號）；(4) 推不出或主檔缺漏者列待分類，不用課名推測。分析見 [課程主檔的課號與屬性分析](course-code-attribute-analysis.md) 與 SDD 第 9 章。
 
 ## 2. 引擎 `evaluate(rule, records, ctx)`
 
@@ -32,9 +36,10 @@
 
 - 分類順序：排除 `exclude` → 學生指定 `assignments` → `classify`（依 `priority`）→ `typeMap` → 待分類（不預設自由選修）。
 - 及格判定：`isPassed(record, rule.passingScore)` 回傳 `passed/failed/inProgress/exempt/unknown`；數字分數一律與 `passingScore` 比較，不看同步時寫入的 status。
+- 抵免／免修（`outcome = exempt`，AIS「抵」）：有學分者視為 `passed`（抵免學分計入取得學分），0 學分者維持 `exempt` 只作 checklist 證據。
 - 去重：同科目（有課號用正規化課號，無課號用正規化課名）重修只取最佳及格紀錄；已通過 > 修課中 > 規劃中，重複項目不重複計入。
-- 分類上限：`min(學分和, maxCredits)`；超額依 `overflowTo` 流入指定分類，否則記超額不計。tag cap 同理；超額若無 overflowTo 則不計。子分類另依 `maxCredits` 裁剪並回報 `overflowCredits`。
-- `exempt`／抵免 0 學分只作 checklist 證據，不計入分類、總學分或待分類清單。
+- 分類上限：`min(學分和, maxCredits)`；超額依 `overflowTo` 流入指定分類（`overflowMaxCredits` 可限制最多轉出學分，其餘不計），否則記超額不計。tag cap 同理（`inCategory` 可讓 tag 上限只計入指定分類）；超額若無 overflowTo 則不計。子分類另依 `maxCredits` 裁剪並回報 `overflowCredits`。
+- 0 學分的 `exempt` 只作 checklist 證據，不計入分類、總學分或待分類清單。
 - Checklist 優先序：明確設定（`checklist_states`）> 自動推導（`derive`）> 待確認（pending）；override 與 derived 衝突時 `conflict: true` 並保留 override，可清除 override 恢復自動。`exists` 只認 passed／exempt，不認 failed。
 - 總計與 `byStatus` 都以分類實際計入學分為主；待分類僅列在 `unclassified`，不佔進度條。
 - `overall = complete` 需：總學分、分類、子分類、requirements、tagRules、checklist 全部達標。
@@ -60,7 +65,7 @@
 
 - `GradingScheme` 不再有 `passScore`；`bands` 只保留分數 → 等第／績點（`points`）對照。
 - `/api/me/gpa` 使用目前選定規則的 `passingScore`（沒有規則用系統預設 60），移除 `passScore` 查詢參數。
-- `computeGpa(records, scheme, passingScore)` 與引擎共用 `isPassed`；`earnedCredits` 只計 `passed`，`exempt`、`inProgress`、`unknown` 不計；`transfer`／`waived` 無分數時視為通過。
+- `computeGpa(records, scheme, passingScore)` 與引擎共用 `isPassed`；`earnedCredits` 只計 `passed`（含有學分的抵免 `exempt`），`inProgress`、`unknown` 與 0 學分 `exempt` 不計；`transfer`／`waived` 無分數時視為通過；`exempt` 不進平均。
 - AIS 同步只保存原始分數與 outcome；`AIS_GRADE_PASSING_SCORE` 與分類表已移除。
 
 ## 5. API 與權限

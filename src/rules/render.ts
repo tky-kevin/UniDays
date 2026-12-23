@@ -97,9 +97,15 @@ export function renderRuleZh(rule: RuleDefinition): RuleNarrative {
     }
     for (const cap of advanced.caps ?? []) {
       const scope = cap.scope === 'category' ? '分類' : '標籤'
-      advancedLines.push(
-        `${scope}「${cap.id}」最多採計 ${cap.maxCredits} 學分${cap.overflowTo ? `，超出部分轉入分類「${cap.overflowTo}」` : '，超出部分不計入'}。`,
-      )
+      const scopeText = cap.inCategory
+        ? `（僅計入分類「${rule.categories.find((item) => item.id === cap.inCategory)?.name ?? cap.inCategory}」時）`
+        : ''
+      const overflowText = cap.overflowTo
+        ? cap.overflowMaxCredits !== undefined && cap.overflowMaxCredits !== null
+          ? `，超出部分至多 ${cap.overflowMaxCredits} 學分轉入分類「${cap.overflowTo}」，其餘不計入`
+          : `，超出部分轉入分類「${cap.overflowTo}」`
+        : '，超出部分不計入'
+      advancedLines.push(`${scope}「${cap.id}」${scopeText}最多採計 ${cap.maxCredits} 學分${overflowText}。`)
     }
     for (const entry of advanced.classify ?? []) {
       const category = rule.categories.find((item) => item.id === entry.to)?.name ?? entry.to

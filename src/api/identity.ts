@@ -62,7 +62,7 @@ export function resolveEffectiveIdentity(
   return null
 }
 
-/** 管理端只保留平台管理員（admin）與最高管理員（sysadmin）；系所管理員機制已移除。 */
+/** 管理端只保留平台管理員（admin）與系統管理員（sysadmin）；系所管理員機制已移除。 */
 export function canAccessAdmin(identity: EffectiveIdentity | null): boolean {
   if (!identity) return false
   if (identity.kind === 'demo') return isDemoAdmin(identity.sub)
